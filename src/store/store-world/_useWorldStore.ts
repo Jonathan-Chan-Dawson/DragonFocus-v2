@@ -24,6 +24,11 @@ export type WorldSlice<Keys extends keyof WorldStoreState> = StateCreator<WorldS
 
 const initialWorldState = () => ({ claimedMilestones: [0] as number[] });
 
+const hydrateDragonState = (stored: Partial<DragonStoreState> | undefined, current: DragonStoreState): DragonStoreState => {
+	const { clickRest: _removedClickRest, ...persisted } = (stored ?? {}) as Partial<DragonStoreState> & { clickRest?: unknown };
+	return { ...current, ...persisted };
+};
+
 const createWorldCoreSlice: StateCreator<WorldStoreState, [], [], WorldCoreState> = (set, get) => ({
 	...initialWorldState(),
 	claimMilestone: milestoneId => {
@@ -73,7 +78,7 @@ export const useWorldStore = create<WorldStoreState>()(
 					resourceStore: hydrateResourceState(stored.resourceStore, current.resourceStore),
 					populationStore: hydratePopulationState(stored.populationStore, current.populationStore),
 					destructionStore: { ...current.destructionStore, ...stored.destructionStore },
-					dragonStore: { ...current.dragonStore, ...stored.dragonStore },
+					dragonStore: hydrateDragonState(stored.dragonStore, current.dragonStore),
 					optionsStore: { ...current.optionsStore, ...stored.optionsStore },
 				};
 			},

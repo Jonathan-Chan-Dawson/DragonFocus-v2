@@ -4,7 +4,6 @@ import { LairPurchaseButton, formatPurchaseCosts, missingPurchaseCosts } from '@
 import { LAIR_TABS, PRESTIGE_TABS, PRODUCTION_TABS, SPECIAL_PRODUCTION_TABS, UPGRADE_TABS, type LairTab, type PrestigeTab, type ProductionTab, type SpecialProductionTab, type UpgradeTab } from '@/components/pages/lair/lair-tabs';
 import { styles } from '@/components/pages/lair/lair.styles';
 import { ActionButton, Card, Chip, EmptyState, PageIntro, ProgressBar, SectionTitle, Stat, TabStrip, uiStyles } from '@/components/ui/DragonUI';
-import { ClickRestOverlay } from '@/components/ui/ClickRestOverlay';
 import { dragonTheme } from '@/constants/dragon-theme';
 import { WORLD_CONSTANTS } from '@/constants/world.constants';
 import { calculateProgressionPreview } from '@/data/calculations/progression-preview';
@@ -134,9 +133,7 @@ function Nexus() {
 			<Pressable
 				accessibilityRole="button"
 				accessibilityLabel="Gather Energy from the dragon"
-				accessibilityState={{ disabled: worldDragon.clickRest.dragon.ticksRemaining > 0 }}
 				style={styles.dragonStage}
-				disabled={worldDragon.clickRest.dragon.ticksRemaining > 0}
 				onLayout={event => setStageWidth(event.nativeEvent.layout.width)}
 				onPress={event => {
 					// Reanimated shared values are intentionally mutable animation handles.
@@ -164,7 +161,6 @@ function Nexus() {
 				<Text style={styles.dragonMeta}>
 					{dragon.stage.replaceAll('-', ' ')} · age {dragon.ageDays.toFixed(2)} days · {cosmetic} cosmetic
 				</Text>
-				<ClickRestOverlay label="Dragon" rest={worldDragon.clickRest.dragon} />
 			</Pressable>
 			<Card accent="gold">
 				<SectionTitle title={nextMilestone ? `Approaching Milestone ${milestoneLabel(nextMilestone.id)}` : 'All known milestones reached'} detail={nextMilestone ? `${formatDecimal(totalAllTimeEnergy)} / ${formatDecimal(nextMilestone.energy)} lifetime Energy` : 'The horizon is yours.'} />

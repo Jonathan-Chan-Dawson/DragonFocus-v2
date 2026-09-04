@@ -142,7 +142,6 @@ export const createOnlineTickSlice: OnlineProgressSlice<'tickWorld' | 'giveOffli
 		const heartRate = heartTarget < heartAtStart ? special.crimsonHeart.getDischargeRate() : special.crimsonHeart.getChargeRate();
 		const nextHeart = special.crimsonHeart.tick(activity, seconds);
 		const averageHeart = calculateAverageCrimsonHeartCharge(heartAtStart, nextHeart, seconds, heartRate);
-		dragon.advanceClickRest(Math.max(WORLD_CONSTANTS.clickRest.minimumTicksPerSecond, averageHeart) * seconds);
 		const extraGoals = Math.max(0, goals.incompleteHabits.length - 20) + Math.max(0, goals.incompleteTasks.length - 20);
 		const lateGoals = [...goals.incompleteHabits, ...goals.incompleteTasks].filter(goal => goal.dueAt && Date.parse(goal.dueAt) < Date.now()).length;
 		const rawFuryDelta = calculateFuryChange(furyRates[activity], WORLD_CONSTANTS.gameModes.furyMultiplier[mode], seconds, extraGoals + lateGoals * 4, titanomachyMultiplier).times(Math.max(1, averageHeart));

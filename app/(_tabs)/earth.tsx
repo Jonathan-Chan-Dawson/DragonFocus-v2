@@ -1,5 +1,4 @@
 import { ActionButton, Card, Chip, EmptyState, PageIntro, ProgressBar, SectionTitle, TabStrip, uiStyles } from '@/components/ui/DragonUI';
-import { ClickRestOverlay } from '@/components/ui/ClickRestOverlay';
 import { displayFuryStage } from '@/components/ui/fury-display';
 import { DragonAppScreen } from '@/components/app-shell/DragonAppScreen';
 import { ClickerList } from '@/components/pages/lair/ClickerList';
@@ -70,7 +69,6 @@ function CommandCenter() {
 	const heartCharge = useProductionSpecialStore(state => state.crimsonHeart.charge);
 	const progression = calculateProgressionPreview(heartCharge);
 	const clickWorld = useWorldStore(state => state.dragonStore.clickWorld);
-	const worldClickRest = useWorldStore(state => state.dragonStore.clickRest.world);
 	const furyBand = getFuryBand();
 	const furyStage = displayFuryStage(furyBand, angerShields);
 	const furyThreshold = dragon.furyThreshold.toNumber();
@@ -126,8 +124,6 @@ function CommandCenter() {
 			<Pressable
 				accessibilityRole="button"
 				accessibilityLabel="Grow the world"
-				accessibilityState={{ disabled: worldClickRest.ticksRemaining > 0 }}
-				disabled={worldClickRest.ticksRemaining > 0}
 				onLayout={event => setStageWidth(event.nativeEvent.layout.width)}
 				onPress={event => tapEarth(event.nativeEvent.locationX, event.nativeEvent.locationY)}
 				style={styles.earthStage}>
@@ -143,7 +139,6 @@ function CommandCenter() {
 					</Animated.Text>
 				:	null}
 				<Text style={styles.tapHint}>Tap the Earth for growth</Text>
-				<ClickRestOverlay label="Earth" rest={worldClickRest} />
 			</Pressable>
 			<Card accent="crimson">
 				<SectionTitle title="Dragon's Fury / Anger Level" detail={`Milestone 1 · ${furyStage} · ${angerShields.toFixed(0)} / ${formatDecimal(furyThreshold, 0)} shields`} />
