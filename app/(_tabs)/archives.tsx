@@ -14,9 +14,9 @@ import { useProductionSpecialStore } from '@/store/store-production-special/_use
 import { useProductivityStore } from '@/store/store-productivity/_useProductivityStore';
 import { useWorldStore } from '@/store/store-world/_useWorldStore';
 import { useStatsStore } from '@/store/useStatsStore';
-import { formatDecimal } from '@/utils/decimal';
+import { decimal, formatDecimal } from '@/utils/decimal';
 import { Redirect, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { useShallow } from 'zustand/react/shallow';
 
@@ -214,8 +214,44 @@ function Chronicles() {
 
 function Records() {
 	const stats = useStatsStore();
+	const refreshAchievements = stats.refreshAchievements;
 	const milestone = milestoneForEnergy(useWorldStore(state => state.resourceStore.totalAllTime.energy));
+	const surveyStreaks = useProductivityStore(useShallow(state => ({ checkIn: state.surveys.checkInStreak, checkOut: state.surveys.checkOutStreak })));
 	const [subtab, setSubtab] = useState<'achievements' | 'statistics' | 'graveyard'>('achievements');
+	const [achievementFilter, setAchievementFilter] = useState<'all' | 'earned' | 'locked'>('all');
+	useEffect(() => {
+		refreshAchievements();
+	}, [refreshAchievements]);
+	const unlockedIds = new Set(stats.unlockedAchievementIds);
+	const unlockedCount = ACHIEVEMENTS.filter(achievement => unlockedIds.has(achievement.id)).length;
+	const shownAchievements = ACHIEVEMENTS.filter(achievement => achievementFilter === 'all' || (achievementFilter === 'earned') === unlockedIds.has(achievement.id));
+	const focusAverage = stats.pomodoroSessions ? stats.pomodoroSeconds / stats.pomodoroSessions : 0;
+	const coreStats = [
+		['Current Milestone', milestoneLabel(milestone)],
+		['Goals harvested', `${stats.totalGoalsCompleted}`],
+		['Focus sessions', `${stats.pomodoroSessions}`],
+		['Total focus', formatRecordedDuration(stats.pomodoroSeconds)],
+		['Average focus', formatRecordedDuration(focusAverage)],
+		['Longest focus', formatRecordedDuration(stats.longestPomodoroSeconds)],
+		['Best habit streak', `${stats.longestHabitStreak} days`],
+		['Check-in streak', `${surveyStreaks.checkIn} days`],
+		['Check-out streak', `${surveyStreaks.checkOut} days`],
+		['Lifetime check-ins', `${stats.checkIns}`],
+		['Lifetime check-outs', `${stats.checkOuts}`],
+		['Armageddons', `${stats.armageddons}`],
+		['Transcensions', `${stats.transcensions}`],
+		['Dragons memorialized', `${stats.dragonGraveyard.length}`],
+	] as const;
+	const resourceStats = [
+		['Energy', stats.bestResources.energy],
+		['Dark Energy', stats.bestResources.darkEnergy],
+		['Plasma', stats.bestResources.plasma],
+		['Dark Plasma', stats.bestResources.darkPlasma],
+		['Anomalies', stats.bestResources.anomaly],
+		['Chaos Energy', stats.bestResources.chaosEnergy],
+		['Crimson Shards', stats.bestResources.shards],
+		['Quarks', stats.bestResources.quarks],
+	] as const;
 	return (
 		<>
 			<PageIntro eyebrow="Legacy" title="Records" description="Achievements, lifetime statistics, and every dragon remembered by the Nexus." />
@@ -230,52 +266,52 @@ function Records() {
 				milestone={milestone}
 			/>
 			{subtab === 'achievements' ?
-				<View style={styles.achievementGrid}>
-					{ACHIEVEMENTS.map(achievement => {
+				<>
+					<Card accent="gold">
+						<SectionTitle title={`${unlockedCount} / ${ACHIEVEMENTS.length} achievements earned`} detail="Rewards are granted automatically when a tracked value reaches its target." />
+						<ProgressBar value={unlockedCount} max={ACHIEVEMENTS.length} color={colors.gold} label={`${Math.round((unlockedCount / ACHIEVEMENTS.length) * 100)}% complete`} />
+					</Card>
+					<TabStrip tabs={[{ id: 'all', label: 'All' }, { id: 'earned', label: 'Earned' }, { id: 'locked', label: 'Locked' }]} value={achievementFilter} onChange={setAchievementFilter} />
+					<View style={styles.achievementGrid}>
+					{shownAchievements.map(achievement => {
 						const unlocked = stats.unlockedAchievementIds.includes(achievement.id);
 						const metric = stats.metricValue(achievement.metric);
-						const progress = typeof metric === 'number' ? metric : metric.toNumber();
+						const hidden = Boolean(achievement.secret && !unlocked);
+						const progress = decimal(metric).min(achievement.target);
+						const progressPercent = progress.div(achievement.target).times(100).toNumber();
 						return (
 							<View key={achievement.id} style={[styles.achievement, unlocked && styles.achievementUnlocked]}>
-								<Text style={styles.achievementIcon}>{unlocked ? '✦' : '◇'}</Text>
+								<Text style={styles.achievementIcon}>{unlocked ? '✦' : hidden ? '⌾' : '◇'}</Text>
 								<Text numberOfLines={2} style={styles.achievementTitle}>
-									{achievement.title}
+									{hidden ? 'Secret achievement' : achievement.title}
 								</Text>
 								<Text numberOfLines={3} style={uiStyles.muted}>
-									{achievement.description}
+									{hidden ? 'Requirement and progress remain encrypted.' : achievement.description}
 								</Text>
-								<Text style={uiStyles.muted}>
-									{Math.min(progress, achievement.target).toLocaleString()} / {achievement.target.toLocaleString()} · +{achievement.shards} ◆
-								</Text>
+								{!hidden ? <><ProgressBar value={progressPercent} color={unlocked ? colors.gold : colors.violet} /><Text style={uiStyles.muted}>{formatDecimal(progress)} / {formatDecimal(achievement.target)} · +{achievement.shards} ◆</Text></> : <Text style={uiStyles.muted}>Reward encrypted</Text>}
 							</View>
 						);
 					})}
-				</View>
+					</View>
+					{!shownAchievements.length ? <EmptyState icon="◇" title="No achievements in this view" description="Choose another filter to review the full archive." /> : null}
+				</>
 			: subtab === 'statistics' ?
-				<View style={styles.marketGrid}>
-					{[
-						['Goals complete', `${stats.totalGoalsCompleted}`],
-						['Focus sessions', `${stats.pomodoroSessions}`],
-						['Focus time', `${Math.floor(stats.pomodoroSeconds / 60)}m`],
-						['Longest focus', `${Math.floor(stats.longestPomodoroSeconds / 60)}m`],
-						['Check-ins', `${stats.checkIns}`],
-						['Check-outs', `${stats.checkOuts}`],
-						['Armageddons', `${stats.armageddons}`],
-						['Transcensions', `${stats.transcensions}`],
-						['Best Energy', formatDecimal(stats.bestResources.energy)],
-					].map(([label, value]) => (
-						<Card key={label}>
-							<Text style={styles.metricLabel}>{label}</Text>
-							<Text style={styles.statLarge}>{value}</Text>
-						</Card>
-					))}
-				</View>
+				<>
+					<SectionTitle title="Lifetime activity" detail="Completed and harvested records that survive resets." />
+					<View style={styles.statsGrid}>{coreStats.map(([label, value]) => <RecordStat key={label} label={label} value={value} />)}</View>
+					<SectionTitle title="Best resource balances" detail="Highest observed balance for each tracked resource." />
+					<View style={styles.statsGrid}>{resourceStats.map(([label, value]) => <RecordStat key={label} label={label} value={formatDecimal(value)} />)}</View>
+					<View style={styles.distributionGrid}>
+						<DistributionCard title="Goals by archetype" values={stats.goalsByArchetype} />
+						<DistributionCard title="Goals by category" values={stats.goalsByCategory} />
+					</View>
+				</>
 			: stats.dragonGraveyard.length ?
 				stats.dragonGraveyard.map(entry => (
 					<Card key={`${entry.name}-${entry.diedAt}`} accent="crimson">
-						<SectionTitle title={entry.name} detail={`Age ${entry.ageDays.toFixed(1)} days`} />
+						<SectionTitle title={entry.name} detail={`Age ${entry.ageDays.toFixed(1)} days${entry.stage ? ` · ${entry.stage.replaceAll('-', ' ')}` : ''}`} />
 						<Text style={uiStyles.muted}>
-							Died {new Date(entry.diedAt).toLocaleDateString()} · {entry.respawnAt}
+							Died {new Date(entry.diedAt).toLocaleDateString()}{entry.cause ? ` · ${entry.cause}` : ''} · {entry.respawnAt}
 						</Text>
 					</Card>
 				))
@@ -284,17 +320,54 @@ function Records() {
 	);
 }
 
+function RecordStat({ label, value }: { label: string; value: string }) {
+	return (
+		<Card style={styles.statCard}>
+			<Text style={styles.metricLabel}>{label}</Text>
+			<Text numberOfLines={1} adjustsFontSizeToFit style={styles.statLarge}>{value}</Text>
+		</Card>
+	);
+}
+
+function DistributionCard({ title, values }: { title: string; values: Record<string, number> }) {
+	const entries = Object.entries(values).sort(([, left], [, right]) => right - left);
+	return (
+		<Card style={styles.distributionCard}>
+			<SectionTitle title={title} detail={`${entries.reduce((sum, [, value]) => sum + value, 0)} recorded`} />
+			{entries.length ? entries.map(([label, value]) => (
+				<View key={label} style={styles.distributionRow}>
+					<Text style={uiStyles.body}>{label.replaceAll('-', ' ')}</Text>
+					<Text style={styles.distributionValue}>{value}</Text>
+				</View>
+			)) : <Text style={uiStyles.muted}>Harvest a goal to begin this distribution.</Text>}
+		</Card>
+	);
+}
+
+const formatRecordedDuration = (seconds: number) => {
+	const safeSeconds = Math.max(0, Math.floor(seconds));
+	const days = Math.floor(safeSeconds / 86_400);
+	const hours = Math.floor((safeSeconds % 86_400) / 3_600);
+	const minutes = Math.floor((safeSeconds % 3_600) / 60);
+	if (days) return `${days}d ${hours}h`;
+	if (hours) return `${hours}h ${minutes}m`;
+	if (minutes) return `${minutes}m`;
+	return `${safeSeconds}s`;
+};
+
 function SecretLogs() {
-	const unlocked = useStatsStore(state => state.unlockedAchievementIds.length);
+	const unlockedIds = useStatsStore(state => state.unlockedAchievementIds);
 	const totalEnergy = useWorldStore(state => state.resourceStore.totalAllTime.energy);
 	const milestone = milestoneForEnergy(totalEnergy);
 	const logs = GOVERNMENT_LOGS.filter(log => milestone >= log.milestone);
+	const recognizedAchievements = ACHIEVEMENTS.filter(achievement => unlockedIds.includes(achievement.id)).length;
+	const nextLog = GOVERNMENT_LOGS.find(log => milestone < log.milestone);
 	return (
 		<>
 			<PageIntro eyebrow="Government archive" title="Secret Logs" description="Milestones and rare achievements decrypt fragments of the hidden record." />
 			<Card accent="violet">
-				<SectionTitle title="Clearance status" detail={`${unlocked} achievements recognized`} />
-				<ProgressBar value={Math.min(100, unlocked * 5)} color={colors.violet} />
+				<SectionTitle title={`${logs.length} / ${GOVERNMENT_LOGS.length} files declassified`} detail={`${recognizedAchievements} / ${ACHIEVEMENTS.length} achievements recognized${nextLog ? ` · next file at Milestone ${milestoneLabel(nextLog.milestone)}` : ''}`} />
+				<ProgressBar value={logs.length} max={GOVERNMENT_LOGS.length} color={colors.violet} label={`Archive clearance through Milestone ${milestoneLabel(milestone)}`} />
 			</Card>
 			{logs.map(log => (
 				<Card key={log.id} accent="violet">

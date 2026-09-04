@@ -48,7 +48,7 @@ const challengeFailureFury = (goal: Goal) => (hasHarvestChallenge(goal) ? 5 : 0)
 const specialHabitDetails: Record<SpecialHabitKind, { title: string; description: string; minimumPomodoroSeconds?: number }> = {
 	'survey-check-in': { title: 'Complete Check-In Survey', description: 'Complete today’s check-in survey.' },
 	'survey-check-out': { title: 'Complete Check-Out Survey', description: 'Complete today’s check-out survey.' },
-	'pomodoro-30-seconds': { title: 'Complete a Pomodoro Session', description: 'Complete a focused Pomodoro session of any duration.', minimumPomodoroSeconds: 1 },
+	'pomodoro-30-seconds': { title: 'Focus for 30 Seconds', description: 'Complete a focused Pomodoro session lasting at least 30 seconds.', minimumPomodoroSeconds: 30 },
 	'pomodoro-15-minutes': { title: 'Focus for 15 Minutes', description: 'Complete a focused Pomodoro session lasting at least 15 minutes.', minimumPomodoroSeconds: 15 * 60 },
 	'pomodoro-30-minutes': { title: 'Focus for 30 Minutes', description: 'Complete a focused Pomodoro session lasting at least 30 minutes.', minimumPomodoroSeconds: 30 * 60 },
 	'pomodoro-45-minutes': { title: 'Focus for 45 Minutes', description: 'Complete a focused Pomodoro session lasting at least 45 minutes.', minimumPomodoroSeconds: 45 * 60 },
@@ -90,7 +90,7 @@ const isSpecialHabitReady = (goal: SpecialHabitGoal, productivity: ProductivityS
 	if (goal.specialKind === 'survey-check-in') return productivity.surveys.checkInCompleted;
 	if (goal.specialKind === 'survey-check-out') return productivity.surveys.checkOutCompleted;
 	const minimumSeconds = specialHabitDetails[goal.specialKind].minimumPomodoroSeconds ?? Number.POSITIVE_INFINITY;
-	return productivity.pomodoro.lastCompletedSessionSeconds >= minimumSeconds;
+	return productivity.pomodoro.dailyFocusDate === new Date().toISOString().slice(0, 10) && productivity.pomodoro.dailyFocusedSeconds >= minimumSeconds;
 };
 interface HarvestPremiumMultipliers {
 	xp: number;
@@ -113,9 +113,9 @@ const calculateGoalReward = (
 	if (goal.rewardBlocked) return { xp: '0', darkEnergy: '0', shards: '0', furyReduction: '0', quarks: '0' };
 
 	const difficulty = difficultyXp[goal.difficulty];
-	const streak = goal.type === 'task' ? 0 : goal.streak;
+	const streak = goal.type === 'task' ? 0 : (goal.streakBeforeCompletion ?? Math.max(0, goal.streak - 1));
 	if (goal.type === 'special-habit') {
-		const completedStreak = goal.streak;
+		const completedStreak = streak;
 		const isCheckIn = goal.specialKind === 'survey-check-in';
 		const isCheckOut = goal.specialKind === 'survey-check-out';
 		const baseDarkEnergy = isCheckIn || isCheckOut ? 10 + 2 * completedStreak : 5 + completedStreak;
@@ -136,7 +136,7 @@ const calculateGoalReward = (
 		: 5 + difficulty + daysToComplete + goal.subgoals.length;
 	const harvestChallenge = hasHarvestChallenge(goal) && !late;
 	const quantumChallenge = hasQuantumChallenge(goal) && !late;
-	const challengeMultiplier = (harvestChallenge ? 2 : 1) * (quantumChallenge ? 2 : 1);
+	const challengeMultiplier = harvestChallenge ? 2 : 1;
 	const artemisMultiplier = artemisLevel > 0 ? decimal(2).times(decimal(1.5).pow(artemisLevel - 1)) : decimal(1);
 	const totalXp = decimal(baseXp)
 		.times(challengeMultiplier)
@@ -146,17 +146,20 @@ const calculateGoalReward = (
 		.times(premiumMultipliers.xp);
 	const darkEnergy = totalXp.times(goalMultiplier).times(darkEnergyEffectMultiplier).times(premiumMultipliers.darkEnergy);
 	const baseShards = late ? 0 : goal.type === 'habit' ? streak : daysToComplete;
-	const bonusShards = harvestChallenge ? 6 : 0;
+	const challengeShardBonus = { trivial: 0, easy: 0, medium: 1, hard: 2, 'hard-plus': 3 } as const;
+	const quantumQuarks = { trivial: 0, easy: 0, medium: 4, hard: 8, 'hard-plus': 12 } as const;
+	const bonusShards = harvestChallenge ? challengeShardBonus[goal.difficulty] : 0;
 
 	return {
 		xp: totalXp.toString(),
 		darkEnergy: darkEnergy.toString(),
 		shards: decimal(baseShards + bonusShards).toString(),
 		furyReduction: decimal(baseXp)
+			.times(challengeMultiplier)
 			.times(1 + aphroditeLevel * 0.1)
 			.times(premiumMultipliers.furyReduction)
 			.toString(),
-		quarks: quantumChallenge ? '12' : '0',
+		quarks: quantumChallenge ? quantumQuarks[goal.difficulty].toString() : '0',
 	};
 };
 
@@ -164,6 +167,12 @@ export interface SpecialRewardNotification {
 	id: string;
 	title: string;
 	streak: number;
+	reward: GoalReward;
+}
+
+export interface HarvestRewardNotification {
+	id: string;
+	title: string;
 	reward: GoalReward;
 }
 
@@ -185,6 +194,7 @@ export interface GoalStoreState {
 	lastMidnightDate?: string;
 	lastWarning?: string;
 	specialRewardNotifications: SpecialRewardNotification[];
+	harvestRewardNotifications: HarvestRewardNotification[];
 	addGoal: (input: GoalInput) => Goal | undefined;
 	removeGoal: (id: string) => void;
 	updateGoal: (id: string, changes: Partial<Goal>) => void;
@@ -192,8 +202,10 @@ export interface GoalStoreState {
 	completeGoal: (id: string, now?: Date, automaticSpecial?: boolean) => boolean;
 	completeSpecialHabit: (kind: SpecialHabitKind, now?: Date) => boolean;
 	dismissSpecialRewardNotification: () => void;
+	dismissHarvestRewardNotification: () => void;
 	restoreGoal: (id: string) => boolean;
 	harvestGoal: (id: string, mode: GameMode) => GoalReward | undefined;
+	previewGoalReward: (id: string, mode: GameMode) => GoalReward | undefined;
 	harvestAllPending: (mode: GameMode) => GoalReward[];
 	setAutoHarvest: (enabled: boolean) => void;
 	getGoal: (id: string) => Goal | undefined;
@@ -221,7 +233,14 @@ const initialState = () => ({
 	maxTasks: 20,
 	lastMidnightDate: undefined as string | undefined,
 	specialRewardNotifications: [] as SpecialRewardNotification[],
+	harvestRewardNotifications: [] as HarvestRewardNotification[],
 });
+
+const totalGoalRewards = (rewards: GoalReward[]): GoalReward =>
+	(['xp', 'darkEnergy', 'shards', 'furyReduction', 'quarks'] as const).reduce(
+		(total, key) => ({ ...total, [key]: rewards.reduce((sum, reward) => sum.plus(reward[key]), decimal(0)).toString() }),
+		{ xp: '0', darkEnergy: '0', shards: '0', furyReduction: '0', quarks: '0' },
+	);
 
 const withoutGoal = (goals: Goal[], id: string) => goals.filter(goal => goal.id !== id);
 
@@ -237,6 +256,48 @@ const defaultArchetypeForCategory = (category: string | undefined): GoalArchetyp
 
 export const createGoalSlice: ProductivitySlice<'goals'> = (set, get) => {
 	const { setSlice, getSlice, getRoot } = scopeNestedSlice<ProductivityStoreState, 'goals', GoalStoreState>('goals', set, get);
+	const rewardForGoal = (goal: Goal, mode: GameMode) => {
+		const production = useProductionStore.getState();
+		const deityLevels = getDeityLevels(production.levels, getSlice().incompleteHabits.some(habit => habit.streakState === 'active' && habit.streak > 0));
+		const premium = usePremiumStore.getState().isPremium;
+		const premiumMultipliers: HarvestPremiumMultipliers = premium ? {
+			xp: DRAGON_PACT_BENEFITS.harvestXpMultiplier,
+			darkEnergy: DRAGON_PACT_BENEFITS.harvestDarkEnergyMultiplier,
+			furyReduction: DRAGON_PACT_BENEFITS.harvestFuryReductionMultiplier,
+		} : STANDARD_HARVEST_MULTIPLIERS;
+		const goalMultipliers = production.goalMultiplierStore;
+		const goalMultiplier = decimal(goalMultipliers.getDarkEnergyMultiplier(goal.archetype));
+		const prestige = usePrestigeStore.getState();
+		const dragonAge = useWorldStore.getState().resourceStore.dragon.ageDays;
+		const titanomachyHarvestMultiplier = calculateTitanomachyMultiplier(prestige.titanomachyActive, dragonAge, WORLD_CONSTANTS.titanomachyProductionAdditivePerAge * (production.isEffectActive('chaos-unleashed') ? 2 : 1));
+		const activeSpells = useProductionSpecialStore.getState().spells.activeSpells;
+		const poseidonHarvestMultiplier = decimal(2).pow(deityLevels.poseidon ?? 0).toNumber();
+		const oceanusHarvestMultiplier = decimal(1).plus(useWorldStore.getState().resourceStore.resources.chaosEnergy.sqrt().times(0.001 * (deityLevels.oceanus ?? 0))).toNumber();
+		const darkEnergySpellMultiplier = calculateSpellMultiplier(activeSpells, 'darkEnergy').toNumber();
+		const calmSpellMultiplier = calculateSpellMultiplier(activeSpells, 'furyReduction').toNumber();
+		return calculateGoalReward(
+			goal,
+			mode,
+			deityLevels.artemis ?? 0,
+			deityLevels.aphrodite ?? 0,
+			goalMultiplier,
+			poseidonHarvestMultiplier * oceanusHarvestMultiplier * darkEnergySpellMultiplier,
+			titanomachyHarvestMultiplier,
+			{ ...premiumMultipliers, furyReduction: premiumMultipliers.furyReduction * calmSpellMultiplier },
+		);
+	};
+	const capRewardShards = (goal: Goal, reward: GoalReward) => {
+		const state = getSlice();
+		const harvestDate = today();
+		const shardsHarvestedToday = state.shardHarvestDate === harvestDate ? state.shardsHarvestedToday : 0;
+		const shardCap = usePremiumStore.getState().isPremium ? PREMIUM_SHARD_HARVEST_CAP : FREE_SHARD_HARVEST_CAP;
+		const challengeBypassesShardCap = goal.challenge !== 'none' && !isLate(goal);
+		return {
+			reward: { ...reward, shards: challengeBypassesShardCap ? reward.shards : decimal(reward.shards).min(Math.max(0, shardCap - shardsHarvestedToday)).toString() },
+			cappedShards: challengeBypassesShardCap ? decimal(0) : decimal(reward.shards),
+			shardsHarvestedToday,
+		};
+	};
 
 	return {
 		goals: {
@@ -315,6 +376,10 @@ export const createGoalSlice: ProductivitySlice<'goals'> = (set, get) => {
 				const target = [...state.incompleteHabits, ...state.incompleteTasks].find(goal => goal.id === id);
 				if (!target) return false;
 				if (target.challenge === challenge) return true;
+				if (challenge !== 'none' && !usePremiumStore.getState().isPremium) {
+					setSlice({ lastWarning: 'Goal challenges require Dragon Pact Premium.' });
+					return false;
+				}
 				const wantsHarvest = challenge === 'harvest' || challenge === 'both';
 				const wantsQuantum = challenge === 'quantum' || challenge === 'both';
 				if (wantsHarvest && difficultyXp[target.difficulty] < difficultyXp.easy) {
@@ -445,6 +510,7 @@ export const createGoalSlice: ProductivitySlice<'goals'> = (set, get) => {
 				return true;
 			},
 			dismissSpecialRewardNotification: () => setSlice(state => ({ specialRewardNotifications: state.specialRewardNotifications.slice(1) })),
+			dismissHarvestRewardNotification: () => setSlice(state => ({ harvestRewardNotifications: state.harvestRewardNotifications.slice(1) })),
 			restoreGoal: id => {
 				const specialHabit = getSlice().specialHabits.find(candidate => candidate.id === id && candidate.status === 'completed');
 				const goal = specialHabit ?? getSlice().completed.find(candidate => candidate.id === id);
@@ -486,47 +552,11 @@ export const createGoalSlice: ProductivitySlice<'goals'> = (set, get) => {
 					return undefined;
 				}
 
-				const production = useProductionStore.getState();
-				const levels = production.levels;
-				const deityLevels = getDeityLevels(levels);
-				const premium = usePremiumStore.getState().isPremium;
-				const premiumMultipliers: HarvestPremiumMultipliers =
-					premium ?
-						{
-							xp: DRAGON_PACT_BENEFITS.harvestXpMultiplier,
-							darkEnergy: DRAGON_PACT_BENEFITS.harvestDarkEnergyMultiplier,
-							furyReduction: DRAGON_PACT_BENEFITS.harvestFuryReductionMultiplier,
-						}
-					: STANDARD_HARVEST_MULTIPLIERS;
-				const goalMultipliers = useProductionStore.getState().goalMultiplierStore;
-				const goalMultiplier = decimal(goalMultipliers.getDarkEnergyMultiplier(goal.archetype));
-				const prestige = usePrestigeStore.getState();
-				const dragonAge = useWorldStore.getState().resourceStore.dragon.ageDays;
-				const titanomachyHarvestMultiplier = calculateTitanomachyMultiplier(prestige.titanomachyActive, dragonAge, WORLD_CONSTANTS.titanomachyProductionAdditivePerAge);
-				const activeSpells = useProductionSpecialStore.getState().spells.activeSpells;
-				const poseidonHarvestMultiplier = decimal(2).pow(deityLevels.poseidon ?? 0).toNumber();
-				const darkEnergySpellMultiplier = calculateSpellMultiplier(activeSpells, 'darkEnergy').toNumber();
-				const calmSpellMultiplier = calculateSpellMultiplier(activeSpells, 'furyReduction').toNumber();
-				const reward = calculateGoalReward(
-					goal,
-					mode,
-					deityLevels.artemis ?? 0,
-					deityLevels.aphrodite ?? 0,
-					goalMultiplier,
-					poseidonHarvestMultiplier * darkEnergySpellMultiplier,
-					titanomachyHarvestMultiplier,
-					{ ...premiumMultipliers, furyReduction: premiumMultipliers.furyReduction * calmSpellMultiplier },
-				);
-				goalMultipliers.recordXp(goal.archetype, decimal(reward.xp).toNumber());
-				const state = getSlice();
+				const rawReward = rewardForGoal(goal, mode);
+				const { reward: harvestedReward, cappedShards, shardsHarvestedToday } = capRewardShards(goal, rawReward);
+				const grantedCappedShards = cappedShards.min(decimal(harvestedReward.shards));
+				useProductionStore.getState().goalMultiplierStore.recordXp(goal.archetype, decimal(harvestedReward.xp).toNumber());
 				const harvestDate = today();
-				const shardsHarvestedToday = state.shardHarvestDate === harvestDate ? state.shardsHarvestedToday : 0;
-				const shardCap = premium ? PREMIUM_SHARD_HARVEST_CAP : FREE_SHARD_HARVEST_CAP;
-				const challengeBypassesShardCap = goal.challenge !== 'none' && !isLate(goal);
-				const cappedShards = challengeBypassesShardCap ? decimal(0) : decimal(reward.shards);
-				const grantedCappedShards = cappedShards.min(Math.max(0, shardCap - shardsHarvestedToday));
-				const grantedShards = challengeBypassesShardCap ? decimal(reward.shards) : grantedCappedShards;
-				const harvestedReward = { ...reward, shards: grantedShards.toString() };
 				const resources = useWorldStore.getState().resourceStore;
 
 				// Rewards are applied before a special habit is readied for its next daily cycle.
@@ -550,6 +580,11 @@ export const createGoalSlice: ProductivitySlice<'goals'> = (set, get) => {
 				}
 				return harvestedReward;
 			},
+			previewGoalReward: (id, mode) => {
+				const goal = getSlice().specialHabits.find(candidate => candidate.id === id && candidate.status === 'completed') ?? getSlice().completed.find(candidate => candidate.id === id);
+				if (!goal || mode === 'lock-in') return undefined;
+				return capRewardShards(goal, rewardForGoal(goal, mode)).reward;
+			},
 			harvestAllPending: mode => [...getSlice().pendingHarvestIds].map(id => getSlice().harvestGoal(id, mode)).filter((reward): reward is GoalReward => Boolean(reward)),
 			setAutoHarvest: enabled => setSlice({ autoHarvestEnabled: enabled }),
 			getGoal: id => allGoals(getSlice()).find(goal => goal.id === id),
@@ -565,8 +600,14 @@ export const createGoalSlice: ProductivitySlice<'goals'> = (set, get) => {
 					useWorldStore.getState().resourceStore.addResource('fury', expiredChallengeTasks.reduce((sum, task) => sum + challengeFailureFury(task), 0));
 				}
 				if (previousMidnightDate === midnightDate) return;
-				if (previousMidnightDate && getSlice().autoHarvestEnabled && useWorldStore.getState().optionsStore.gameMode !== 'lock-in') getSlice().harvestAllPending(useWorldStore.getState().optionsStore.gameMode);
-				const hestiaLevel = useProductionStore.getState().levels.hestia ?? 0;
+				if (previousMidnightDate && getSlice().autoHarvestEnabled && useWorldStore.getState().optionsStore.gameMode !== 'lock-in') {
+					const rewards = getSlice().harvestAllPending(useWorldStore.getState().optionsStore.gameMode);
+					if (rewards.length) setSlice(state => ({ harvestRewardNotifications: [...state.harvestRewardNotifications, { id: `auto-harvest-${Date.now()}`, title: 'Daily Auto-Harvest', reward: totalGoalRewards(rewards) }] }));
+				}
+				const productionLevels = useProductionStore.getState().levels;
+				const forgedDeityLevels = getDeityLevels(productionLevels);
+				const streakActive = getSlice().incompleteHabits.some(habit => habit.streakState === 'active' && habit.streak > 0);
+				const hestiaLevel = (forgedDeityLevels.hestia ?? 0) * (streakActive ? 1 + 0.1 * (forgedDeityLevels.dionysus ?? 0) : 1);
 				const crackAfterMs = (24 + hestiaLevel * 12) * 60 * 60 * 1_000;
 				let challengeFuryPenalty = 0;
 				const freezeExpiredHabit = <Habit extends HabitGoal | SpecialHabitGoal>(habit: Habit): Habit => {

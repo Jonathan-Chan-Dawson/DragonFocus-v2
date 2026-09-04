@@ -125,9 +125,11 @@ export const createMonumentsSlice: ProductionSpecialSlice<'monuments'> = (set, g
 				const state = getSlice();
 				const resources = useWorldStore.getState().resourceStore;
 				for (const monument of FUELABLE_MONUMENT_IDS) {
+					const remainingFuelPlasma = decimal(1.5).pow(Math.max(1, state.upgradeLevels[monument])).times(state.fuelSeconds[monument]);
+					if (remainingFuelPlasma.gt(0)) resources.addConvertedResource('plasma', remainingFuelPlasma);
 					for (let level = 1; level < state.upgradeLevels[monument]; level += 1) {
 						const cost = upgradeCost();
-						resources.addResource(cost.resource, calculateExponentialGrowth(cost, level - 1));
+						resources.addConvertedResource(cost.resource, calculateExponentialGrowth(cost, level - 1));
 					}
 				}
 				setSlice({ fuelSeconds: initialFuelSeconds(), upgradeLevels: initialUpgradeLevels() });

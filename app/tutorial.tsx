@@ -1,16 +1,20 @@
-import { ActionButton, Card, PageIntro, SectionTitle, TabStrip, uiStyles } from '@/components/ui/DragonUI';
+import { ActionButton, Card, PageIntro, ProgressBar, SectionTitle, TabStrip, uiStyles } from '@/components/ui/DragonUI';
 import { TUTORIAL_CHAPTERS, type TutorialChapter } from '@/components/pages/tutorial/tutorial-chapters';
 import { styles } from '@/components/pages/tutorial/tutorial.styles';
 import { SPELL_SNACKBOXES } from '@/data/world-data/spell-snackboxes';
 import { SPELL_SIZES } from '@/data/world-data/spells';
+import { dragonTheme } from '@/constants/dragon-theme';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 export default function TutorialRoute() {
-	const [chapter, setChapter] = useState<TutorialChapter>('goals');
+	const [chapter, setChapter] = useState<TutorialChapter>('start');
 	const current = TUTORIAL_CHAPTERS.find(item => item.id === chapter)!;
+	const chapterIndex = TUTORIAL_CHAPTERS.findIndex(item => item.id === chapter);
+	const previous = TUTORIAL_CHAPTERS[chapterIndex - 1];
+	const next = TUTORIAL_CHAPTERS[chapterIndex + 1];
 	return (
 		<SafeAreaView style={styles.safe}>
 			<View style={styles.header}>
@@ -19,7 +23,8 @@ export default function TutorialRoute() {
 				<View style={{ width: 60 }} />
 			</View>
 			<ScrollView contentContainerStyle={styles.content}>
-				<PageIntro eyebrow="Field guide" title={current.title} description="The essential rules, kept short enough to use while playing." />
+				<PageIntro eyebrow={`Field guide · ${chapterIndex + 1}/${TUTORIAL_CHAPTERS.length}`} title={current.title} description="Current rules and unlocks, kept short enough to reference while playing." />
+				<ProgressBar value={chapterIndex + 1} max={TUTORIAL_CHAPTERS.length} color={dragonTheme.colors.gold} label={`${Math.round(((chapterIndex + 1) / TUTORIAL_CHAPTERS.length) * 100)}% through the guide`} />
 				<TabStrip tabs={TUTORIAL_CHAPTERS} value={chapter} onChange={setChapter} />
 				<Card accent="gold">
 					<SectionTitle title={current.label} />
@@ -30,6 +35,10 @@ export default function TutorialRoute() {
 						</View>
 					))}
 				</Card>
+				<View style={styles.chapterActions}>
+					<ActionButton tone="quiet" label={previous ? `← ${previous.label}` : 'First chapter'} disabled={!previous} onPress={() => previous && setChapter(previous.id)} />
+					<ActionButton label={next ? `${next.label} →` : 'Guide complete'} disabled={!next} onPress={() => next && setChapter(next.id)} />
+				</View>
 				{chapter === 'snackboxes' ?
 					<SnackboxOdds />
 				:	null}

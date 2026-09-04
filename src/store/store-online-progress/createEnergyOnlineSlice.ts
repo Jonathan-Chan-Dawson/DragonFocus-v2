@@ -80,7 +80,6 @@ const metamorphosisSpecialMultiplier = (producerId: string, statistic: ReturnTyp
 export const createEnergyOnlineSlice: OnlineProgressSlice<'calculateProducerEnergy' | 'calculateAmplification' | 'calculateOtherEnergyMultipliers'> = () => ({
 	calculateProducerEnergy: (seconds, heartMultiplier, activity) => {
 		const production = useProductionStore.getState();
-		const pantheonLevels = getDeityLevels(production.levels);
 		const stats = useStatsStore.getState();
 		return PRODUCERS.reduce((total, producer) => {
 			const owned = production.levels[producer.id] ?? 0;
@@ -106,13 +105,7 @@ export const createEnergyOnlineSlice: OnlineProgressSlice<'calculateProducerEner
 					.times(progress.metamorphosed ? decimal(producer.metamorphosis.productionMultiplier).times(metamorphosisSpecialMultiplier(producer.id, statistic)) : 1)
 					.times(seconds / producer.tickInterval)
 					.times(heartMultiplier)
-					.times(
-						producer.id === 'solar-panel' && (pantheonLevels.apollo ?? 0) > 0 ? 2
-						: producer.id === 'lunar-panel' && (pantheonLevels.artemis ?? 0) > 0 ? 2
-						: producer.id === 'wind-turbine' && activity === 'pomodoro' ? 2
-						: producer.id === 'lightning-rod' && (pantheonLevels.zeus ?? 0) > 0 ? 2
-						: 1,
-					),
+					.times(producer.id === 'wind-turbine' && activity === 'pomodoro' ? 2 : 1),
 			);
 		}, decimal(0));
 	},
@@ -133,17 +126,18 @@ export const createEnergyOnlineSlice: OnlineProgressSlice<'calculateProducerEner
 		const production = useProductionStore.getState();
 		const resources = useWorldStore.getState().resourceStore;
 		const levels = production.levels;
-		const pantheonLevels = getDeityLevels(levels);
+		const pantheonLevels = getDeityLevels(levels, activeStreakCount() > 0);
 		const armageddonSeconds = Math.max(0, (Date.now() - Date.parse(usePrestigeStore.getState().armageddonStartedAt)) / 1_000);
 		const kronos = usePrestigeStore.getState().tartarusActive ? 0 : (pantheonLevels.kronos ?? 0);
 		const zeusBase = kronos ? 2.5 : 10;
 		const prometheus = (pantheonLevels.prometheus ?? 0) > 0 ? Math.min(5, 1 + 0.2 * onlineLog10(decimalMax(resources.resources.chaosEnergy, 1))) : 1;
 		const populationLog = Math.max(0, onlineLog10(decimalMax(resources.resources.population, 1)) / 9);
-		const demeterFactor = Math.max(1, populationLog * Math.max(1, pantheonLevels.demeter ?? 0));
-		const populationEfficiencyBase = decimal(1).plus(populationLog * 0.1 * (levels['population-efficiency'] ?? 0) * demeterFactor);
+		const populationEfficiencyBase = decimal(1).plus(populationLog * 0.1 * (levels['population-efficiency'] ?? 0));
+		const demeterFactor = (pantheonLevels.demeter ?? 0) > 0 ? decimal(Math.max(1, populationLog)).pow(pantheonLevels.demeter) : decimal(1);
+		const populationEfficiency = populationEfficiencyBase.times(resources.resources.energy.lt(resources.resources.population) ? demeterFactor.pow(2) : demeterFactor);
 		return decimal(1)
 			.plus(resources.resources.shards.times(0.01 * (levels['crimson-efficiency'] ?? 0)).times(decimal(1.5).pow(pantheonLevels.athena ?? 0)))
-			.times(resources.resources.energy.lt(resources.resources.population) ? populationEfficiencyBase.pow(2) : populationEfficiencyBase)
+			.times(populationEfficiency)
 			.times(decimal(1).plus(resources.totalThisTranscension.plasma.times(0.001 * (levels['plasma-efficiency'] ?? 0))))
 			.times(decimal(1).plus(resources.totalAllTime.darkPlasma.times(0.005 * (levels['anomaly-efficiency'] ?? 0))))
 			.times(decimal(1).plus((levels['age-efficiency'] ?? 0) * resources.dragon.ageDays * 0.01))
@@ -151,6 +145,6 @@ export const createEnergyOnlineSlice: OnlineProgressSlice<'calculateProducerEner
 			.times(decimal(1).plus(resources.resources.chaosEnergy.times(0.001)))
 			.times(production.isEffectActive('gaia-awakened') ? 5 : 1)
 			.times(decimal(zeusBase * prometheus).pow(pantheonLevels.zeus ?? 0))
-			.times(activeStreakCount() > 0 ? decimal(1.1).pow(pantheonLevels.dionysus ?? 0) : 1);
+			;
 	},
 });

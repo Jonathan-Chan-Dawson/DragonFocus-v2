@@ -1,12 +1,17 @@
 import type { StateCreator } from 'zustand';
 
 export type ApocalypseType = 'sacrifice' | 'shadow' | 'freeze' | 'wrath' | 'reincarnation' | 'invasion' | 'roulette';
+export type PantheonKind = 'deity' | 'titan';
 
 export interface PrestigeStoreState {
 	armageddonCount: number;
 	transcensionCount: number;
 	titanomachyActive: boolean;
 	tartarusActive: boolean;
+	deityRerolls: number;
+	titanRerolls: number;
+	deityChoiceOffset: number;
+	titanChoiceOffset: number;
 	selectedApocalypse: ApocalypseType;
 	armageddonStartedAt: string;
 	completedApocalypses: ApocalypseType[];
@@ -27,6 +32,8 @@ export interface PrestigeStoreState {
 	unlockProducerSpecial: (itemId: string) => boolean;
 	unlockDeity: (itemId: string) => boolean;
 	unlockTitan: (itemId: string) => boolean;
+	rerollPantheon: (kind: PantheonKind) => boolean;
+	resetPantheonRerolls: (kind: PantheonKind) => void;
 	setTitanomachyActive: (active: boolean) => boolean;
 	setTartarusActive: (active: boolean) => boolean;
 	reset: () => void;
@@ -37,6 +44,10 @@ export const initialPrestigeState = () => ({
 	transcensionCount: 0,
 	titanomachyActive: false,
 	tartarusActive: false,
+	deityRerolls: 0,
+	titanRerolls: 0,
+	deityChoiceOffset: 0,
+	titanChoiceOffset: 0,
 	selectedApocalypse: 'sacrifice' as ApocalypseType,
 	armageddonStartedAt: new Date().toISOString(),
 	completedApocalypses: ['sacrifice'] as ApocalypseType[],

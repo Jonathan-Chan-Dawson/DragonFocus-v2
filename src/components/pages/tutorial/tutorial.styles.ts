@@ -11,6 +11,7 @@ export const styles = StyleSheet.create({
 	content: { width: '100%', maxWidth: 800, alignSelf: 'center', padding: space.lg, paddingBottom: 60, gap: space.lg },
 	rule: { flexDirection: 'row', gap: space.md, alignItems: 'flex-start', borderTopColor: colors.line, borderTopWidth: 1, paddingTop: space.md },
 	number: { color: colors.gold, fontFamily: appFonts.black, fontSize: 16, width: 22 },
+	chapterActions: { flexDirection: 'row', justifyContent: 'space-between', flexWrap: 'wrap', gap: space.sm },
 	oddsGroup: { gap: space.sm, borderTopColor: colors.line, borderTopWidth: 1, paddingTop: space.md },
 	oddsTitle: { color: colors.gold, fontFamily: appFonts.semibold, fontSize: 12, textTransform: 'uppercase', letterSpacing: 0.8 },
 	oddsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },

@@ -3,7 +3,7 @@ export const WORLD_CONSTANTS = {
 	secondsPerDay: 86_400,
 	initialPopulation: 8_000_000_000,
 	resourceTickSeconds: 1,
-	crimsonHeartRatePerSecond: 1,
+	crimsonHeartRatePerSecond: 0.5,
 	crimsonHeartDischargeRatePerSecond: 0.25,
 	clickRest: {
 		minimumClicks: 100,

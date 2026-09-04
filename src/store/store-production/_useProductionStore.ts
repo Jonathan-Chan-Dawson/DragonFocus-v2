@@ -7,6 +7,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create, type StateCreator } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { useWorldStore } from '../store-world/_useWorldStore';
+import { useProductivityStore } from '../store-productivity/_useProductivityStore';
 import { mergePersistedNestedState } from '../nested-slice';
 import { createAmplifierSlice, type AmplifierStoreState } from './createAmplifierSlice';
 import { createGoalMultiplierSlice, type GoalMultiplierStoreState } from './createGoalMultiplierSlice';
@@ -99,6 +100,8 @@ const requirementsMet = (item: ProductionItem, state: ProductionStoreState) => {
 			case 'owned-producer':
 			case 'owned-item':
 				return (state.levels[requirement.itemId ?? ''] ?? 0) >= (requirement.amount ?? 0);
+			case 'unlocked-item':
+				return state.unlockedItemIds.includes(requirement.itemId ?? '');
 			case 'armageddons':
 				return state.unlockState.armageddons >= (requirement.amount ?? 0);
 			case 'transcensions':
@@ -178,7 +181,9 @@ const createProductionSlice: StateCreator<ProductionStoreState, [], [], Producti
 		if (!item) return {};
 		const owned = get().levels[itemId] ?? 0;
 		const levels = get().levels;
-		const hermesDiscount = (levels.hermes ?? 0) * 0.01;
+		const streakActive = useProductivityStore.getState().goals.incompleteHabits.some(habit => habit.streakState === 'active' && habit.streak > 0);
+		const deityLevels = getDeityLevels(levels, streakActive);
+		const hermesDiscount = (deityLevels.hermes ?? 0) * 0.01;
 		const repairDiscount = item.kind === 'producer' ? Math.min(1, (levels['producer-discount'] ?? 0) * 0.25) : 0;
 		const amplifierDiscountLevels = item.kind === 'amplifier' ? (levels['amplifier-discount-glitch'] ?? 0) : 0;
 		const producerDiscountLevels = item.kind === 'producer' ? (levels['producer-discount-glitch'] ?? 0) : 0;
@@ -188,18 +193,25 @@ const createProductionSlice: StateCreator<ProductionStoreState, [], [], Producti
 		const paidLevel = get().paidCostLevels[itemId] ?? 0;
 		const totals: Partial<Record<SpendableResourceId, ReturnType<typeof decimal>>> = {};
 		for (const cost of [...item.costs, ...(item.activationCosts ?? [])]) {
-			if (cost.resource === 'anomaly' && item.kind === 'deity' && item.id !== 'hecate') {
+			if (cost.resource === 'anomaly' && item.kind === 'deity') {
 				const summoned = DEITIES.filter(deity => (levels[deity.id] ?? 0) > 0).length;
 				const value = Array.from({ length: amount }, (_, index) => {
 					const level = owned + index;
-					return level === 0 ? decimal(Math.floor(Math.pow(2.5, summoned))) : calculateExponentialGrowth(cost, level - 1);
+					return level === 0 ? decimal(Math.floor(Math.pow(2.5, summoned))) : calculateExponentialGrowth(cost, level - 1).floor();
 				}).reduce((total, levelCost) => total.plus(levelCost), decimal(0));
 				totals.anomaly = (totals.anomaly ?? decimal(0)).plus(value);
 				continue;
 			}
-			if (cost.resource === 'anomaly' && item.kind === 'titan' && item.id !== 'kronos' && owned === 0) {
+			if (cost.resource === 'anomaly' && item.kind === 'titan' && item.id !== 'kronos') {
 				const titanEquivalents = TITANS.filter(titan => titan.id !== 'kronos').reduce((total, titan) => total + (levels[titan.id] ?? 0), 0);
-				const value = decimal(125).times(decimal(2).pow(titanEquivalents));
+				const value = Array.from({ length: amount }, (_, index) => decimal(125).times(decimal(2).pow(titanEquivalents + index)).floor())
+					.reduce((total, levelCost) => total.plus(levelCost), decimal(0));
+				totals.anomaly = (totals.anomaly ?? decimal(0)).plus(value);
+				continue;
+			}
+			if (cost.resource === 'anomaly' && item.kind === 'titan') {
+				const value = Array.from({ length: amount }, (_, index) => calculateExponentialGrowth(cost, owned + index).floor())
+					.reduce((total, levelCost) => total.plus(levelCost), decimal(0));
 				totals.anomaly = (totals.anomaly ?? decimal(0)).plus(value);
 				continue;
 			}
@@ -233,7 +245,9 @@ const createProductionSlice: StateCreator<ProductionStoreState, [], [], Producti
 	canPurchase: itemId => {
 		const item = PRODUCTION_BY_ID[itemId];
 		if (!item || (item.maxLevel !== undefined && (get().levels[itemId] ?? 0) >= item.maxLevel)) return false;
-		return get().isItemUnlocked(itemId);
+		if (!get().isItemUnlocked(itemId)) return false;
+		const resources = useWorldStore.getState().resourceStore.resources;
+		return Object.entries(get().getCosts(itemId, 1)).every(([resource, cost]) => resources[resource as SpendableResourceId].gte(cost));
 	},
 	isItemUnlocked: itemId => {
 		const item = PRODUCTION_BY_ID[itemId];
@@ -337,8 +351,8 @@ export const useProductionStore = create<ProductionStoreState>()(
 );
 
 export const getLevel = (levels: Record<string, number>, itemId: string) => levels[itemId] ?? 0;
-export const getDeityLevels = (levels: Record<string, number>) =>
-	Object.fromEntries(
+export const getDeityLevels = (levels: Record<string, number>, streakActive = false) => {
+	const forgedLevels = Object.fromEntries(
 		['zeus', 'poseidon', 'hades', 'hera', 'demeter', 'athena', 'apollo', 'artemis', 'aphrodite', 'hermes', 'dionysus', 'hestia', 'hecate', 'kronos', 'oceanus', 'hyperion', 'iapetus', 'coeus', 'crius', 'atlas', 'prometheus', 'rhea', 'themis', 'mnemosyne', 'phoebe', 'tethys', 'theia'].map(id => {
 			const level = levels[id] ?? 0;
 			const kind = PRODUCTION_BY_ID[id]?.kind;
@@ -348,4 +362,7 @@ export const getDeityLevels = (levels: Record<string, number>) =>
 				: undefined;
 			return [id, target ? level * useProductionStore.getState().forgingStore.getForgeMultiplier(id, target) : level];
 		}),
-	);
+	) as Record<string, number>;
+	const dionysusMultiplier = streakActive ? Math.pow(1.1, forgedLevels.dionysus ?? 0) : 1;
+	return Object.fromEntries(Object.entries(forgedLevels).map(([id, level]) => [id, PRODUCTION_BY_ID[id]?.kind === 'deity' && id !== 'dionysus' ? level * dionysusMultiplier : level]));
+};

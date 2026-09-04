@@ -11,6 +11,7 @@ import { useOfflineProgressStore } from '@/store/store-offline-progress/_useOffl
 import { useOnlineProgressStore } from '@/store/store-online-progress/_useOnlineProgressStore';
 import { useProductionSpecialStore } from '@/store/store-production-special/_useProductionSpecialStore';
 import { useProductivityStore } from '@/store/store-productivity/_useProductivityStore';
+import { pomodoroActivity } from '@/store/store-productivity/createPomodoroSlice';
 import { useAppStore } from '@/store/useAppStore';
 import { useWorldStore } from '@/store/store-world/_useWorldStore';
 import type { AppActivity } from '@/types/world.types';
@@ -68,7 +69,7 @@ export function SecondaryPanel({ mode }: { mode: PanelMode }) {
 	const furyBand = getFuryBand();
 	const furyStage = displayFuryStage(furyBand, angerShields);
 	const milestone = milestoneForEnergy(totalAllTime.energy);
-	const activity: AppActivity = pomodoro.status === 'countdown-active' || pomodoro.status === 'count-up' ? 'pomodoro' : pomodoro.status === 'countdown-break' ? 'pomodoro-break' : configuredActivity;
+	const activity: AppActivity = pomodoroActivity(pomodoro, configuredActivity);
 	const activeGoalPressure = Math.max(0, goals.incompleteHabits.length - 20) + Math.max(0, goals.incompleteTasks.length - 20);
 	const heartTarget = mode === 'world' ? heart.getTargetCharge(activity) : 0;
 	const heartRate = heartTarget < heart.charge ? heart.getDischargeRate() : heart.getChargeRate();

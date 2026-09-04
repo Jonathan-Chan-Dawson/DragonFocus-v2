@@ -27,7 +27,7 @@ export interface ProducerStoreState {
 	recordPurchase: (producerId: string, nextLevel: number, quantity: number) => void;
 	recordLevel: (producerId: string, level: number) => void;
 	resetGrowthsAndEvolutions: () => void;
-	applyDragonMassDestruction: (dragonAgeDays: number) => number;
+	applyDragonMassDestruction: (dragonAgeDays: number, damageMultiplier?: number) => number;
 	applyArmageddonDestruction: (armageddonLevel: number) => number;
 	repair: (producerId: string, quantity?: number) => boolean;
 	resetForTranscension: () => void;
@@ -198,7 +198,7 @@ export const createProducerSlice: ProductionSlice<'producerStore'> = (set, get) 
 			},
 			recordLevel: (producerId, level) => setSlice(state => ({ bestLevels: { ...state.bestLevels, [producerId]: Math.max(state.bestLevels[producerId] ?? 0, level) } })),
 			resetGrowthsAndEvolutions: () => setSlice(state => ({ progress: Object.fromEntries(Object.entries(state.progress).map(([id, progress]) => [id, { ...progress, quantumGrowths: 0, evolutions: 0 }])) as Record<string, ProducerProgress> })),
-			applyDragonMassDestruction: dragonAgeDays => (!Number.isFinite(dragonAgeDays) || dragonAgeDays < 0 ? 0 : applyDestruction(Math.pow(dragonAgeDays * 0.5, 2), 0.5)),
+			applyDragonMassDestruction: (dragonAgeDays, damageMultiplier = 1) => (!Number.isFinite(dragonAgeDays) || dragonAgeDays < 0 ? 0 : applyDestruction(Math.pow(dragonAgeDays * 0.5, 2) * Math.max(1, damageMultiplier), 0.5)),
 			applyArmageddonDestruction: armageddonLevel => (!Number.isFinite(armageddonLevel) || armageddonLevel < 0 ? 0 : applyDestruction(Math.pow(armageddonLevel, 2), 0.1)),
 			repair: (producerId, quantity = 1) => {
 				const repairable = getSlice().destroyedLevels[producerId] ?? 0;

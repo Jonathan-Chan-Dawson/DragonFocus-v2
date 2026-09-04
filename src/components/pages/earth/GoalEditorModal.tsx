@@ -3,6 +3,7 @@ import { appFonts, dragonTheme } from '@/constants/dragon-theme';
 import { DEFAULT_GOAL_CATEGORIES } from '@/store/store-productivity/createSurveyPreferencesSlice';
 import { useProductivityStore } from '@/store/store-productivity/_useProductivityStore';
 import { useProductionStore } from '@/store/store-production/_useProductionStore';
+import { usePremiumStore } from '@/store/store-premium/_usePremiumStore';
 import type { Goal, GoalArchetype, GoalCategory, GoalDifficulty, GoalImportance, SubGoal, Weekday } from '@/types/goals.types';
 import { useMemo, useState } from 'react';
 import { Modal, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
@@ -19,17 +20,20 @@ const IMPORTANCE: readonly GoalImportance[] = ['important-plus', 'important', 'n
 const REPEATS = ['daily', 'weekdays', 'weekly', 'biweekly', 'custom'] as const;
 const WEEKDAYS: readonly Weekday[] = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
 const CHALLENGES: readonly Goal['challenge'][] = ['none', 'harvest', 'quantum', 'both'];
-const challengeLabel = (challenge: Goal['challenge']) =>
+const challengeShardBonus = { trivial: 0, easy: 0, medium: 1, hard: 2, 'hard-plus': 3 } as const;
+const challengeQuarkBonus = { trivial: 0, easy: 0, medium: 4, hard: 8, 'hard-plus': 12 } as const;
+const challengeLabel = (challenge: Goal['challenge'], difficulty: GoalDifficulty) =>
 	challenge === 'none' ? 'No challenge'
-	: challenge === 'harvest' ? 'Harvest · 3 shards'
-	: challenge === 'quantum' ? 'Quantum · 6 shards'
-	: 'Both · 9 shards';
+	: challenge === 'harvest' ? `Harvest · cost 3 · ×2 rewards${challengeShardBonus[difficulty] ? ` · +${challengeShardBonus[difficulty]} shard` : ''}`
+	: challenge === 'quantum' ? `Quantum · cost 6 · +${challengeQuarkBonus[difficulty]} quarks`
+	: `Both · cost 9 · ×2 rewards · +${challengeShardBonus[difficulty]} shard${challengeShardBonus[difficulty] === 1 ? '' : 's'} · +${challengeQuarkBonus[difficulty]} quarks`;
 
 export function GoalEditorModal({ target, customCategories, onClose, onSaved }: { target: EditorTarget; customCategories: GoalCategory[]; onClose: () => void; onSaved?: () => void }) {
 	const existing = target.kind === 'edit' ? target.goal : undefined;
 	const type: EditableGoalType = target.kind === 'create' ? target.type : target.goal.type === 'task' ? 'task' : 'habit';
 	const actions = useProductivityStore(useShallow(state => ({ addGoal: state.goals.addGoal, updateGoal: state.goals.updateGoal, setGoalChallenge: state.goals.setGoalChallenge })));
 	const milestone = useProductionStore(state => state.unlockState.milestone);
+	const isPremium = usePremiumStore(state => state.isPremium);
 	const [title, setTitle] = useState(existing?.title ?? '');
 	const [description, setDescription] = useState(existing?.description ?? '');
 	const [category, setCategory] = useState<GoalCategory>(existing?.category ?? 'custom');
@@ -132,12 +136,13 @@ export function GoalEditorModal({ target, customCategories, onClose, onSaved }: 
 						<View style={styles.inputRow}><TextInput value={subgoalTitle} onChangeText={setSubgoalTitle} onSubmitEditing={addSubgoal} placeholder="Add a subgoal" placeholderTextColor={colors.muted} style={styles.input} /><ActionButton compact tone="quiet" label="Add" onPress={addSubgoal} /></View>
 					</Card>
 					<Card accent="violet">
-						<SectionTitle title="Challenge" detail="Harvest doubles XP and grants 6 cap-free shards. Quantum grants 12 Quarks. Missing the goal adds Fury." />
+						<SectionTitle title="Challenge" detail="Premium only. Harvest doubles non-shard rewards and adds 1/2/3 cap-free shards at Medium/Hard/Hard+. Quantum adds 4/8/12 Quarks." />
 						<View style={uiStyles.wrap}>{CHALLENGES.map(item => {
 							const harvestUnavailable = (item === 'harvest' || item === 'both') && difficulty === 'trivial';
 							const quantumUnavailable = (item === 'quantum' || item === 'both') && (quantumLocked || ['trivial', 'easy'].includes(difficulty));
-							return <Chip key={item} label={challengeLabel(item)} selected={challenge === item} disabled={harvestUnavailable || quantumUnavailable} onPress={() => setChallenge(item)} />;
+							return <Chip key={item} label={challengeLabel(item, difficulty)} selected={challenge === item} disabled={(item !== 'none' && !isPremium) || harvestUnavailable || quantumUnavailable} onPress={() => setChallenge(item)} />;
 						})}</View>
+						{!isPremium ? <Text style={uiStyles.muted}>Dragon Pact Premium is required to enable challenges.</Text> : null}
 						{quantumLocked ? <Text style={uiStyles.muted}>Quantum Challenge unlocks at Milestone 6.</Text> : null}
 					</Card>
 					{error ? <Text style={styles.error}>{error}</Text> : null}

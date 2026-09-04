@@ -6,7 +6,7 @@ export interface DestructionStoreState {
 	lastCause?: 'dragon-death' | 'armageddon';
 	lastDestroyed: number;
 	totalDestroyed: number;
-	applyDragonMassDestruction: (dragonAgeDays: number) => number;
+	applyDragonMassDestruction: (dragonAgeDays: number, damageMultiplier?: number) => number;
 	applyArmageddonDestruction: (armageddonLevel: number) => number;
 	repairProducer: (producerId: string, quantity?: number) => boolean;
 	reset: () => void;
@@ -21,8 +21,8 @@ export const createDestructionSlice: WorldSlice<'destructionStore'> = (set, get)
 			lastCause: undefined,
 			lastDestroyed: 0,
 			totalDestroyed: 0,
-			applyDragonMassDestruction: dragonAgeDays => {
-				const destroyed = useProductionStore.getState().producerStore.applyDragonMassDestruction(dragonAgeDays);
+			applyDragonMassDestruction: (dragonAgeDays, damageMultiplier = 1) => {
+				const destroyed = useProductionStore.getState().producerStore.applyDragonMassDestruction(dragonAgeDays, damageMultiplier);
 				setSlice(state => ({ lastCause: 'dragon-death', lastDestroyed: destroyed, totalDestroyed: state.totalDestroyed + destroyed }));
 				return destroyed;
 			},

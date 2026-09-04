@@ -1,4 +1,4 @@
-import { AMPLIFIERS, PRODUCTION_BY_ID, TITANS } from '@/data/production-data';
+import { AMPLIFIERS, PRODUCTION_BY_ID } from '@/data/production-data';
 import { GOAL_MULTIPLIER_ARCHETYPES, type GoalMultiplierArchetype } from '@/types/goal-multiplier.types';
 import { decimal } from '@/utils/decimal';
 import { scopeNestedSlice } from '../nested-slice';
@@ -65,7 +65,7 @@ export const createForgingSlice: ProductionSlice<'forgingStore'> = (set, get) =>
 				const production = getRoot();
 				const forgeLevel = production.levels[target === 'deity' ? 'olympian-cyclopes-forge' : 'titan-cyclopes-forge'] ?? 0;
 				if (!forgeLevel) return;
-				const allowed = [...new Set(ids)].filter(id => PRODUCTION_BY_ID[id]?.kind === target).slice(0, Math.min(3, forgeLevel));
+				const allowed = [...new Set(ids)].filter(id => PRODUCTION_BY_ID[id]?.kind === target && (production.levels[id] ?? 0) > 0).slice(0, Math.min(3, forgeLevel));
 				setSlice(target === 'deity' ? { forgedDeityIds: allowed } : { forgedTitanIds: allowed });
 			},
 			clearForgedTargets: target => setSlice(target === 'deity' ? { forgedDeityIds: [] } : { forgedTitanIds: [] }),
@@ -91,13 +91,7 @@ export const createForgingSlice: ProductionSlice<'forgingStore'> = (set, get) =>
 				const selected = target === 'deity' ? forging.forgedDeityIds : forging.forgedTitanIds;
 				if (!level || !selected.includes(itemId)) return 1;
 
-				let multiplier = Math.pow(1.5, level);
-				if (target === 'titan') {
-					const titan = TITANS.find(candidate => candidate.id === itemId);
-					const owned = production.levels[itemId] ?? 0;
-					if (titan?.maxLevel !== undefined && Number.isFinite(titan.maxLevel) && owned > 0) multiplier = Math.min(multiplier, titan.maxLevel / owned);
-				}
-				return multiplier;
+				return level <= 3 ? 1.5 : 1.5 * Math.pow(1.5, level - 3);
 			},
 			resetForTranscension: () => setSlice({ gildedAmplifierIds: [], gildedGoalArchetypes: [] }),
 			reset: () => setSlice(initialState()),

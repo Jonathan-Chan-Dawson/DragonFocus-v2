@@ -4,7 +4,8 @@ import { SPELL_SNACKBOX_BY_ID, rollWeightedSpellSize, type SpellSnackboxId } fro
 import { scopeNestedSlice } from '../nested-slice';
 import type { ProductionSpecialSlice, ProductionSpecialStoreState } from './_useProductionSpecialStore';
 import { useWorldStore } from '../store-world/_useWorldStore';
-import { useProductionStore } from '../store-production/_useProductionStore';
+import { getDeityLevels, useProductionStore } from '../store-production/_useProductionStore';
+import { useProductivityStore } from '../store-productivity/_useProductivityStore';
 
 const snackboxSpellTypes = ['energy', 'dark-energy', 'calm', 'armageddon', 'mega'] as const;
 
@@ -22,9 +23,15 @@ export interface SpellsStoreState {
 
 const initialState = () => ({ spellInventory: [] as Spell[], activeSpells: [] as ActiveSpell[] });
 
+const effectiveHecateLevel = () => {
+	const levels = useProductionStore.getState().levels;
+	const streakActive = useProductivityStore.getState().goals.incompleteHabits.some(habit => habit.streakState === 'active' && habit.streak > 0);
+	return getDeityLevels(levels, streakActive).hecate ?? 0;
+};
+
 const rollSnackbox = (id: SpellSnackboxId, random: () => number) => {
 	const box = SPELL_SNACKBOX_BY_ID[id];
-	const hecateLevel = useProductionStore.getState().levels.hecate ?? 0;
+	const hecateLevel = effectiveHecateLevel();
 	const luck = getSpellLuckMultiplier(hecateLevel);
 	const weights = hecateLevel > 0 ? box.hecateWeights : box.standardWeights;
 	const rolls = box.minimumRolls + Math.floor(random() * (box.maximumRolls - box.minimumRolls + 1));
@@ -49,7 +56,7 @@ export const createSpellsSlice: ProductionSpecialSlice<'spells'> = (set, get) =>
 			activateSpell: (id, durationMultiplier = 1) => {
 				const spell = getSlice().spellInventory.find(candidate => candidate.id === id);
 				if (!spell) return false;
-				const hecateLevel = useProductionStore.getState().levels.hecate ?? 0;
+				const hecateLevel = effectiveHecateLevel();
 				const effectMultiplier = hecateLevel > 0 ? 2 * hecateLevel : 1;
 				const activatedSpell = { ...spell, effects: spell.effects.map(effect => ({ ...effect, multiplier: effect.multiplier * effectMultiplier })) };
 				setSlice(state => ({

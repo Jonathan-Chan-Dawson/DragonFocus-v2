@@ -9,17 +9,19 @@ import { dragonTheme } from '@/constants/dragon-theme';
 import { WORLD_CONSTANTS } from '@/constants/world.constants';
 import { calculateProgressionPreview } from '@/data/calculations/progression-preview';
 import { goalMultiplierValue, goalMultiplierXpRequirement } from '@/data/calculations/formula-goal-multipliers';
-import { AMPLIFIERS, AMPLIFIER_EFFICIENCY_UPGRADES, AMPLIFIER_UNLOCK_LEVEL, APOCALYPSE_BOOST_UPGRADES, CRIMSON_HEART_UPGRADES, DEITIES, DRAGON_CLICKERS, FORGES, PRODUCERS, PRODUCER_GLOBAL_UPGRADES, PRODUCER_UPGRADES, SPECIAL_GENERATORS, TITANS } from '@/data/production-data';
+import { AMPLIFIERS, AMPLIFIER_EFFICIENCY_UPGRADES, AMPLIFIER_UNLOCK_LEVEL, APOCALYPSE_BOOST_UPGRADES, ARMAGEDDON_MONUMENTS, CRIMSON_HEART_UPGRADES, DEITIES, DRAGON_CLICKERS, FORGES, PRODUCERS, PRODUCER_GLOBAL_UPGRADES, PRODUCER_UPGRADES, RESPEC_POWERS, SPECIAL_GENERATORS, TITANS, TRANSCENSION_MONUMENTS } from '@/data/production-data';
 import { DRAGON_QUOTES } from '@/data/statistics-data/dragon-quotes';
 import { MILESTONES, milestoneForEnergy, milestoneLabel } from '@/data/world-data/milestones';
 import { useOnlineProgressStore } from '@/store/store-online-progress/_useOnlineProgressStore';
 import { usePrestigeStore } from '@/store/store-prestige/_usePrestigeStore';
 import { APOCALYPSE_GOAL_REQUIREMENTS, apocalypseUnlockCost } from '@/store/store-prestige/createArmageddonSlice';
+import { calculateTranscensionRewards } from '@/store/store-prestige/createTrascensionSlice';
 import { useProductionSpecialStore } from '@/store/store-production-special/_useProductionSpecialStore';
 import type { SpellConversionMode } from '@/store/store-production-special/createConvertorSlice';
 import { FUELABLE_MONUMENT_IDS } from '@/store/store-production-special/createMonumentsSlice';
 import { useProductionStore, type ProductionStoreState } from '@/store/store-production/_useProductionStore';
 import { getProducerDisplayName } from '@/store/store-production/createProducerSlice';
+import type { RespecPowerId } from '@/store/store-production/createRespecSlice';
 import { useProductivityStore } from '@/store/store-productivity/_useProductivityStore';
 import { useWorldStore } from '@/store/store-world/_useWorldStore';
 import { useAppStore } from '@/store/useAppStore';
@@ -30,7 +32,7 @@ import { decimal, formatDecimal } from '@/utils/decimal';
 import { SPELL_SIZES } from '@/data/world-data/spells';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Image, Pressable, Text, TextInput, View } from 'react-native';
+import { Alert, Image, Pressable, Text, TextInput, View } from 'react-native';
 import Animated, { FadeInDown, FadeOutUp, useAnimatedStyle, useSharedValue, withSequence, withSpring } from 'react-native-reanimated';
 import { useShallow } from 'zustand/react/shallow';
 
@@ -312,7 +314,7 @@ function GoalMultiplierList() {
 	);
 }
 
-function ItemList({ items, quantity = 1, revealSequentially = false }: { items: readonly ProductionItem[]; quantity?: number; revealSequentially?: boolean }) {
+function ItemList({ items, quantity = 1, revealSequentially = false, purchaseItem }: { items: readonly ProductionItem[]; quantity?: number; revealSequentially?: boolean; purchaseItem?: (itemId: string, quantity: number) => boolean }) {
 	const reverseItemLayout = useAppStore(state => state.reverseItemLayout);
 	const online = useOnlineProgressStore.getState();
 	const totalProducerRate = online.calculateProducerEnergy(1, 1, 'idle');
@@ -320,11 +322,14 @@ function ItemList({ items, quantity = 1, revealSequentially = false }: { items: 
 	const store = useProductionStore(
 		useShallow(state => ({
 			levels: state.levels,
+			unlockedItemIds: state.unlockedItemIds,
 			unlockState: state.unlockState,
 			effects: state.effects,
 			producerStore: state.producerStore,
+			forgedDeityIds: state.forgingStore.forgedDeityIds,
+			forgedTitanIds: state.forgingStore.forgedTitanIds,
+			setForgedTargets: state.forgingStore.setForgedTargets,
 			getItem: state.getItem,
-			getCost: state.getCost,
 			getCosts: state.getCosts,
 			canPurchase: state.canPurchase,
 			isItemUnlocked: state.isItemUnlocked,
@@ -346,11 +351,15 @@ function ItemList({ items, quantity = 1, revealSequentially = false }: { items: 
 				const requestedCount = quantity === 999 ? maximumAffordable(store, item.id, resources) : quantity;
 				const remainingLevels = item.maxLevel === undefined ? Number.POSITIVE_INFINITY : Math.max(0, item.maxLevel - level);
 				const count = Math.min(requestedCount, remainingLevels);
-				const cost = store.getCost(item.id, count);
 				const costs = store.getCosts(item.id, count);
 				const maxed = remainingLevels === 0;
 				const missing = maxed ? ['Maximum level reached.'] : missingPurchaseCosts(costs, resources);
 				const progress = store.producerStore.progress[item.id];
+				const forgeTarget = item.kind === 'deity' ? 'deity' : item.kind === 'titan' ? 'titan' : undefined;
+				const forgeLevel = forgeTarget ? (store.levels[forgeTarget === 'deity' ? 'olympian-cyclopes-forge' : 'titan-cyclopes-forge'] ?? 0) : 0;
+				const forgedIds = forgeTarget === 'deity' ? store.forgedDeityIds : store.forgedTitanIds;
+				const forged = forgedIds.includes(item.id);
+				const forgeSlotsFull = !forged && forgedIds.length >= Math.min(3, forgeLevel);
 				const itemRate = item.kind === 'producer' && 'baseProduction' in item ? decimal(item.baseProduction).times(level) : decimal(0);
 				const itemAmplification = item.kind === 'amplifier' && 'amplification' in item ? decimal(item.amplification).times(level) : decimal(0);
 				const contribution =
@@ -419,20 +428,29 @@ function ItemList({ items, quantity = 1, revealSequentially = false }: { items: 
 											</Text>
 										:	null}
 										<Text numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.58} style={styles.cost}>
-											{maxed ? 'Maximum level reached' : formatPurchaseCosts(costs) || `${formatDecimal(cost)} ${item.costs[0]?.resource ?? 'resource'}`}
+											{maxed ? 'Maximum level reached' : formatPurchaseCosts(costs) || 'Free'}
 										</Text>
 									</View>
 									<View style={styles.itemActions}>
 										{maxed ? <Text style={styles.maxedText}>MAXXED</Text> : <LairPurchaseButton
 											compact
-											label={item.maxLevel === 1 ? 'Unlock' : quantity === 999 ? `Buy MAX (${formatDecimal(count, 0)})` : `Buy ${formatDecimal(count, 0)}`}
+											label={item.kind === 'deity' || item.kind === 'titan' ? (level > 0 ? 'Upgrade' : 'Summon') : item.maxLevel === 1 ? 'Unlock' : quantity === 999 ? `Buy MAX (${formatDecimal(count, 0)})` : `Buy ${formatDecimal(count, 0)}`}
 											disabled={!count || !store.canPurchase(item.id) || missing.length > 0}
 											missing={missing}
-											onPress={() => store.purchase(item.id, count)}
+											onPress={() => (purchaseItem ?? store.purchase)(item.id, count)}
 										/>}
-										{item.kind === 'producer' || item.kind === 'amplifier' ?
+									{item.kind === 'producer' || item.kind === 'amplifier' ?
 											<ActionButton compact tone="quiet" label="Sell 1" disabled={!level} onPress={() => store.sell(item.id, 1)} />
 										:	null}
+									{forgeTarget && level > 0 && forgeLevel > 0 ?
+										<ActionButton
+											compact
+											tone={forged ? 'secondary' : 'quiet'}
+											disabled={forgeSlotsFull}
+											label={forged ? 'Forged' : forgeSlotsFull ? 'Forge slots full' : 'Forge'}
+											onPress={() => store.setForgedTargets(forgeTarget, forged ? forgedIds.filter(id => id !== item.id) : [...forgedIds, item.id])}
+										/>
+									:	null}
 									</View>
 								</View>
 							</Card>
@@ -444,7 +462,7 @@ function ItemList({ items, quantity = 1, revealSequentially = false }: { items: 
 	);
 }
 
-type BlueprintProgressStore = Pick<ProductionStoreState, 'levels' | 'unlockState' | 'effects' | 'getItem'>;
+type BlueprintProgressStore = Pick<ProductionStoreState, 'levels' | 'unlockedItemIds' | 'unlockState' | 'effects' | 'getItem'>;
 
 const blueprintRequirementProgress = (requirement: UnlockRequirement, store: BlueprintProgressStore, resources: ResourceAmounts, totalAllTime: ResourceAmounts) => {
 	const target = Math.max(1, requirement.amount ?? 1);
@@ -473,6 +491,10 @@ const blueprintRequirementProgress = (requirement: UnlockRequirement, store: Blu
 		case 'owned-item': {
 			const itemId = requirement.itemId ?? '';
 			return count(`${store.getItem(itemId)?.name ?? itemId.replaceAll('-', ' ')} item level`, store.levels[itemId] ?? 0);
+		}
+		case 'unlocked-item': {
+			const itemId = requirement.itemId ?? '';
+			return complete(`${store.getItem(itemId)?.name ?? itemId.replaceAll('-', ' ')} previously unlocked`, store.unlockedItemIds.includes(itemId));
 		}
 		case 'armageddons': return count('Armageddons committed', store.unlockState.armageddons);
 		case 'transcensions': return count('Transcensions committed', store.unlockState.transcensions);
@@ -759,13 +781,48 @@ function Prestige() {
 	const [tab, setTab] = useState<PrestigeTab>('armageddon');
 	const prestige = usePrestigeStore(
 		useShallow(state => ({
-			respecApocalypseUpgrades: state.respecApocalypseUpgrades,
 			titanomachyActive: state.titanomachyActive,
 			tartarusActive: state.tartarusActive,
 			setTitanomachyActive: state.setTitanomachyActive,
 			setTartarusActive: state.setTartarusActive,
+			deityRerolls: state.deityRerolls,
+			titanRerolls: state.titanRerolls,
+			deityChoiceOffset: state.deityChoiceOffset,
+			titanChoiceOffset: state.titanChoiceOffset,
+			unlockDeity: state.unlockDeity,
+			unlockTitan: state.unlockTitan,
+			rerollPantheon: state.rerollPantheon,
 		})),
 	);
+	const production = useProductionStore(useShallow(state => ({ levels: state.levels, isItemUnlocked: state.isItemUnlocked, isEffectActive: state.isEffectActive, purchase: state.purchase })));
+	const darkPlasma = useWorldStore(state => state.resourceStore.resources.darkPlasma);
+	const pantheonChoices = (kind: 'deity' | 'titan') => {
+		const catalogue = kind === 'deity' ? DEITIES : TITANS;
+		const firstId = kind === 'deity' ? 'zeus' : 'kronos';
+		const summoned = catalogue.filter(item => (production.levels[item.id] ?? 0) > 0);
+		if ((production.levels[firstId] ?? 0) === 0) return catalogue.filter(item => item.id === firstId);
+		const pool = catalogue.filter(item => (production.levels[item.id] ?? 0) === 0 && production.isItemUnlocked(item.id));
+		const offset = (kind === 'deity' ? prestige.deityChoiceOffset : prestige.titanChoiceOffset) % Math.max(1, pool.length);
+		const choices = Array.from({ length: Math.min(3, pool.length) }, (_, index) => pool[(offset + index) % pool.length]!);
+		return [...summoned, ...choices];
+	};
+	const deityItems = pantheonChoices('deity');
+	const titanItems = pantheonChoices('titan');
+	const deityChoicesRemain = DEITIES.filter(item => (production.levels[item.id] ?? 0) === 0 && production.isItemUnlocked(item.id)).length > 3;
+	const titanChoicesRemain = TITANS.filter(item => (production.levels[item.id] ?? 0) === 0 && production.isItemUnlocked(item.id)).length > 3;
+	const rerollCost = (kind: 'deity' | 'titan') => decimal(4).pow(kind === 'deity' ? prestige.deityRerolls : prestige.titanRerolls);
+	const purchaseTitan = (itemId: string, quantity: number) => {
+		if (itemId === 'kronos' && (production.levels.kronos ?? 0) === 0) {
+			Alert.alert('Summon Kronos?', 'Kronos weakens Zeus to ×2.5, begins Chaos Energy production, and opens the risky Titan path.', [
+				{ text: 'Cancel', style: 'cancel' },
+				{ text: 'Summon', style: 'destructive', onPress: () => prestige.unlockTitan(itemId) },
+			]);
+			return false;
+		}
+		return quantity === 1 && TITANS.some(item => item.id === itemId) ? prestige.unlockTitan(itemId) : production.purchase(itemId, quantity);
+	};
+	const canBeginTitanomachy = production.isEffectActive('chaos-awakened') && !prestige.tartarusActive && (production.levels.zeus ?? 0) > 0 && (production.levels.kronos ?? 0) > 0;
+	const canOpenTartarus = production.isEffectActive('tartarus-unlocked') && (production.levels.kronos ?? 0) > 0;
 	return (
 		<>
 			<PageIntro eyebrow="Beyond the world" title="Prestige & Pantheons" description="Sacrifice a run for Plasma, transcend for Dark Plasma and Anomalies, then negotiate with gods and Titans." />
@@ -776,23 +833,24 @@ function Prestige() {
 				<Transcension />
 			: tab === 'olympians' ?
 				<>
-					<ItemList items={[...DEITIES, ...FORGES.filter(item => item.forgeTarget === 'deity')]} />
+					{(production.levels.zeus ?? 0) > 0 && deityChoicesRemain ? <Card><LairPurchaseButton label={`Reroll choices · ${formatDecimal(rerollCost('deity'))} Dark Plasma`} disabled={darkPlasma.lt(rerollCost('deity'))} missing={darkPlasma.lt(rerollCost('deity')) ? [`Need ${formatDecimal(rerollCost('deity').minus(darkPlasma))} more Dark Plasma.`] : []} onPress={() => prestige.rerollPantheon('deity')} /></Card> : null}
+					<ItemList items={[...deityItems, ...FORGES.filter(item => item.forgeTarget === 'deity')]} purchaseItem={(itemId, quantity) => quantity === 1 && DEITIES.some(item => item.id === itemId) ? prestige.unlockDeity(itemId) : production.purchase(itemId, quantity)} />
 				</>
 			: tab === 'titans' ?
-				<ItemList items={[...TITANS, ...FORGES.filter(item => item.forgeTarget === 'titan')]} />
+				<>
+					{(production.levels.kronos ?? 0) > 0 && titanChoicesRemain ? <Card><LairPurchaseButton label={`Reroll choices · ${formatDecimal(rerollCost('titan'))} Dark Plasma`} disabled={darkPlasma.lt(rerollCost('titan'))} missing={darkPlasma.lt(rerollCost('titan')) ? [`Need ${formatDecimal(rerollCost('titan').minus(darkPlasma))} more Dark Plasma.`] : []} onPress={() => prestige.rerollPantheon('titan')} /></Card> : null}
+					<ItemList items={[...titanItems, ...FORGES.filter(item => item.forgeTarget === 'titan')]} purchaseItem={purchaseTitan} />
+				</>
 			: tab === 'respec' ?
-				<Card>
-					<SectionTitle title="Respec Monolith" detail="Refund eligible upgrade families without erasing the world." />
-					<ActionButton tone="secondary" label="Respec Apocalypse upgrades" onPress={prestige.respecApocalypseUpgrades} />
-				</Card>
+				<RespecMonolith />
 			:	<Card accent="violet">
 					<SectionTitle title="Titanomachy & Tartarus" detail="A dangerous accord between Olympians and Titans." />
 					<Text style={uiStyles.body}>
 						Titanomachy: {prestige.titanomachyActive ? 'active' : 'inactive'} · Tartarus: {prestige.tartarusActive ? 'open' : 'sealed'}
 					</Text>
 					<View style={uiStyles.wrap}>
-						<ActionButton label={prestige.titanomachyActive ? 'End Titanomachy' : 'Begin Titanomachy'} onPress={() => prestige.setTitanomachyActive(!prestige.titanomachyActive)} />
-						<ActionButton tone="danger" label={prestige.tartarusActive ? 'Seal Tartarus' : 'Open Tartarus'} onPress={() => prestige.setTartarusActive(!prestige.tartarusActive)} />
+						<ActionButton disabled={!prestige.titanomachyActive && !canBeginTitanomachy} label={prestige.titanomachyActive ? 'End Titanomachy' : canBeginTitanomachy ? 'Begin Titanomachy' : 'Titanomachy requirements unmet'} onPress={() => prestige.setTitanomachyActive(!prestige.titanomachyActive)} />
+						<ActionButton disabled={!prestige.tartarusActive && !canOpenTartarus} tone="danger" label={prestige.tartarusActive ? 'Seal Tartarus' : canOpenTartarus ? 'Open Tartarus' : 'Tartarus unavailable'} onPress={() => prestige.setTartarusActive(!prestige.tartarusActive)} />
 					</View>
 				</Card>
 			}
@@ -858,6 +916,7 @@ function Armageddon() {
 					</View>
 				);})}
 			</Card>
+			<ItemList items={ARMAGEDDON_MONUMENTS} />
 			<MonumentBars />
 		</>
 	);
@@ -880,11 +939,12 @@ function MonumentBars() {
 	);
 }
 function Transcension() {
-	const prestige = usePrestigeStore(useShallow(state => ({ transcensionCount: state.transcensionCount, commitTranscension: state.commitTranscension })));
-	const resourceState = useWorldStore(useShallow(state => ({ resources: state.resourceStore.resources, totalThisTranscension: state.resourceStore.totalThisTranscension })));
+	const prestige = usePrestigeStore(useShallow(state => ({ transcensionCount: state.transcensionCount, anomaliesFromPlasma: state.anomaliesFromPlasma, commitTranscension: state.commitTranscension })));
+	const resourceState = useWorldStore(useShallow(state => ({ resources: state.resourceStore.resources, totalThisTranscension: state.resourceStore.totalThisTranscension, totalAllTime: state.resourceStore.totalAllTime })));
 	const darkEnergyRequired = WORLD_CONSTANTS.transcensionDarkEnergyBase;
 	const darkEnergyEarned = resourceState.totalThisTranscension.darkEnergy;
 	const canTranscend = darkEnergyEarned.gte(darkEnergyRequired);
+	const rewards = calculateTranscensionRewards(resourceState.totalAllTime.plasma, resourceState.totalAllTime.quarks, darkEnergyEarned, prestige.anomaliesFromPlasma);
 	return (
 		<>
 			<Card accent="violet">
@@ -893,12 +953,86 @@ function Transcension() {
 					<Stat label="Current Plasma" value={formatDecimal(resourceState.resources.plasma)} tone="gold" />
 					<Stat label="Current Dark Energy" value={formatDecimal(resourceState.resources.darkEnergy)} tone="blue" />
 					<Stat label="Potential Dark Plasma" value={formatDecimal(darkEnergyEarned)} tone="crimson" />
+					<Stat label="Potential Anomalies" value={formatDecimal(rewards.anomalies)} tone="gold" />
 				</View>
 				<ProgressBar value={darkEnergyEarned.min(darkEnergyRequired).toNumber()} max={darkEnergyRequired} color={colors.violet} label={`${formatDecimal(darkEnergyEarned)} / ${formatDecimal(darkEnergyRequired)} Dark Energy earned this Transcension`} />
 				<ActionButton tone="danger" disabled={!canTranscend} label={canTranscend ? 'Transcend' : `Earn ${formatDecimal(decimal(darkEnergyRequired).minus(darkEnergyEarned))} more Dark Energy`} onPress={prestige.commitTranscension} />
 			</Card>
+			<ItemList items={TRANSCENSION_MONUMENTS} />
 			<MonumentBars />
 		</>
+	);
+}
+
+const RESPEC_POWER_IDS: Partial<Record<string, RespecPowerId>> = {
+	'respec-dark-energy': 'dark-energy',
+	'respec-amplifiers': 'amplifiers',
+	'respec-goal-multipliers': 'goal-multipliers',
+	'respec-boost-upgrades': 'boost-upgrades',
+	'respec-primordial-monuments': 'primordial-monuments',
+	'respec-pantheons': 'pantheons',
+	'respec-chaos-growths': 'chaos-growths',
+	'respec-cyclopes-forge': 'cyclopes-forge',
+};
+
+function RespecMonolith() {
+	const production = useProductionStore(useShallow(state => ({
+		levels: state.levels,
+		effects: state.effects,
+		getCosts: state.getCosts,
+		canPurchase: state.canPurchase,
+		purchase: state.purchase,
+		canRespec: state.respecStore.canRespec,
+		performRespec: state.respecStore.performRespec,
+	})));
+	const prestige = usePrestigeStore(useShallow(state => ({
+		apocalypseLevels: state.apocalypseLevels,
+		respecApocalypseUpgrades: state.respecApocalypseUpgrades,
+		setTitanomachyActive: state.setTitanomachyActive,
+		setTartarusActive: state.setTartarusActive,
+		resetPantheonRerolls: state.resetPantheonRerolls,
+	})));
+	const resources = useWorldStore(state => state.resourceStore.resources);
+	const apocalypseProgress = Object.entries(prestige.apocalypseLevels).some(([type, level]) => level > (type === 'sacrifice' ? 1 : 0));
+	return (
+		<View style={styles.itemList}>
+			<Card accent="violet">
+				<SectionTitle title="Respec Monolith" detail="Unlock each power once, then refund its eligible purchases in full without an additional use fee." />
+			</Card>
+			{RESPEC_POWERS.map(item => {
+				const unlocked = (production.levels[item.id] ?? 0) > 0;
+				const costs = production.getCosts(item.id, 1);
+				const missing = missingPurchaseCosts(costs, resources);
+				const power = RESPEC_POWER_IDS[item.id];
+				const apocalypse = item.id === 'respec-apocalypse-upgrades';
+				const canPerform = apocalypse ? Boolean(production.effects['apocalypse-respec']) && apocalypseProgress : Boolean(power && production.canRespec(power));
+				const perform = () => {
+					if (apocalypse) return prestige.respecApocalypseUpgrades();
+					if (!power) return false;
+					const completed = production.performRespec(power);
+					if (completed && power === 'pantheons') {
+						prestige.setTitanomachyActive(false);
+						prestige.setTartarusActive(false);
+						prestige.resetPantheonRerolls('deity');
+						prestige.resetPantheonRerolls('titan');
+					}
+					return completed;
+				};
+				return (
+					<Card key={item.id}>
+						<SectionTitle title={item.name} detail={item.description} />
+						{unlocked ?
+							<ActionButton tone="secondary" disabled={!canPerform} label={canPerform ? 'Respec now' : 'Nothing eligible to respec'} onPress={perform} />
+						: <LairPurchaseButton
+							label={`Unlock · ${formatPurchaseCosts(costs) || 'Free'}`}
+							disabled={!production.canPurchase(item.id) || missing.length > 0}
+							missing={missing}
+							onPress={() => production.purchase(item.id)}
+						/>}
+					</Card>
+				);
+			})}
+		</View>
 	);
 }
 

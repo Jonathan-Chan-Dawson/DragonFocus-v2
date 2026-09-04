@@ -8,13 +8,15 @@ import { styles } from '@/components/pages/earth/earth.styles';
 import { GoalBoard } from '@/components/pages/earth/GoalBoard';
 import { dragonTheme } from '@/constants/dragon-theme';
 import { calculateProgressionPreview } from '@/data/calculations/progression-preview';
-import { EARTH_CLICKERS } from '@/data/production-data';
+import { EARTH_CLICKERS, POMODORO_BOOST_UPGRADES } from '@/data/production-data';
 import { milestoneForEnergy, milestoneLabel } from '@/data/world-data/milestones';
 import { useOfflineProgressStore } from '@/store/store-offline-progress/_useOfflineProgressStore';
 import { useProductionSpecialStore } from '@/store/store-production-special/_useProductionSpecialStore';
+import { useProductionStore } from '@/store/store-production/_useProductionStore';
 import { useProductivityStore } from '@/store/store-productivity/_useProductivityStore';
 import { useWorldStore } from '@/store/store-world/_useWorldStore';
 import { useAppStore } from '@/store/useAppStore';
+import { useStatsStore } from '@/store/useStatsStore';
 import { formatDecimal } from '@/utils/decimal';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
@@ -190,39 +192,88 @@ function SurveyCenter() {
 
 function FocusCave() {
 	const pomodoro = useProductivityStore(state => state.pomodoro);
+	const goals = useProductivityStore(useShallow(state => [...state.goals.incompleteHabits, ...state.goals.incompleteTasks]));
+	const levels = useProductionStore(state => state.levels);
+	const offline = useOfflineProgressStore(
+		useShallow(state => ({
+			offAppSeconds: state.offAppSeconds,
+			allowedAppSeconds: state.allowedAppSeconds,
+			blockedAppSeconds: state.blockedAppSeconds,
+			offlineRewardSeconds: state.offlineRewardSeconds,
+			activeBoostIds: state.activeBoostIds,
+			unlockedOfflineBoostSlots: state.unlockedOfflineBoostSlots,
+			setOfflineBoosts: state.setOfflineBoosts,
+		})),
+	);
+	const mode = useWorldStore(state => state.optionsStore.gameMode);
 	const [focusTab, setFocusTab] = useState<'pomodoro' | 'stopwatch' | 'timer' | 'wall'>('pomodoro');
+	const [focusMinutes, setFocusMinutes] = useState(25);
 	const focusTabs = [
 		{ id: 'pomodoro', label: 'Pomodoro' },
 		{ id: 'stopwatch', label: 'Stopwatch' },
 		{ id: 'timer', label: 'Timer' },
 		{ id: 'wall', label: 'Stare at a Wall' },
 	] as const;
-	const startSession = (mode: typeof focusTab, wallCountdown = false) => {
-		const started = mode === 'stopwatch' || (mode === 'wall' && !wallCountdown) ? pomodoro.startCountUp() : pomodoro.startCountdown(25);
-		if (started) router.push({ pathname: '/focus-session', params: { mode, wallCountdown: wallCountdown ? 'true' : 'false' } });
+	const startSession = (sessionMode: typeof focusTab, wallCountdown = false) => {
+		const started = sessionMode === 'stopwatch' || (sessionMode === 'wall' && !wallCountdown) ? pomodoro.startCountUp(sessionMode) : pomodoro.startCountdown(focusMinutes, sessionMode);
+		if (started) router.push({ pathname: '/focus-session', params: { mode: sessionMode, wallCountdown: wallCountdown ? 'true' : 'false' } });
 	};
+	const selectableBoosts = POMODORO_BOOST_UPGRADES.filter(boost => boost.id !== 'dual-boost' && boost.id !== 'trio-boost' && (levels[boost.id] ?? 0) > 0);
+	const toggleSessionBoost = (id: string) => pomodoro.setActiveBoosts(pomodoro.activeBoostIds.includes(id) ? pomodoro.activeBoostIds.filter(boostId => boostId !== id) : [...pomodoro.activeBoostIds, id]);
+	const toggleOfflineBoost = (id: string) => offline.setOfflineBoosts(offline.activeBoostIds.includes(id) ? offline.activeBoostIds.filter(boostId => boostId !== id) : [...offline.activeBoostIds, id]);
+	const activeSession = pomodoro.status !== 'idle';
 	return (
 		<>
 			<PageIntro eyebrow="Focus chamber" title="Pomodoro Cave" description="Choose a focus format, then enter its dedicated full-screen session. The normal app tabs disappear until you exit." />
+			{pomodoro.lastSessionReward ?
+				<Card accent="gold">
+					<SectionTitle title="Last session rewards" detail={`${formatDuration(pomodoro.lastSessionReward.seconds)} ${pomodoro.lastSessionReward.mode} session`} action={<ActionButton compact tone="quiet" label="Dismiss" onPress={pomodoro.clearLastSessionReward} />} />
+					<Text style={uiStyles.body}>{formatSessionGains(pomodoro.lastSessionReward.gains)}</Text>
+					<Text style={uiStyles.muted}>{pomodoro.lastSessionReward.bonusGoals.length ? `Daily rituals completed: ${pomodoro.lastSessionReward.bonusGoals.join(', ')}` : 'No new daily Pomodoro ritual reached this session.'}</Text>
+				</Card>
+			: null}
+			{activeSession ?
+				<Card accent="crimson">
+					<SectionTitle title="Containment active" detail={`${pomodoro.sessionMode} · ${pomodoro.isPaused ? 'paused' : 'running'} · ${formatDuration(pomodoro.elapsedSeconds)} focused`} />
+					<ActionButton label="Return to session" onPress={() => router.push({ pathname: '/focus-session', params: { mode: pomodoro.sessionMode === 'break' ? 'pomodoro' : pomodoro.sessionMode } })} />
+				</Card>
+			: null}
 			<TabStrip tabs={focusTabs} value={focusTab} onChange={setFocusTab} />
 			<Card accent={focusTab === 'pomodoro' || focusTab === 'timer' ? 'gold' : 'violet'}>
-					<SectionTitle
-						title={
-							focusTab === 'pomodoro' ? '25-minute Pomodoro'
-							: focusTab === 'stopwatch' ?
-								'Open stopwatch'
-							: focusTab === 'timer' ?
-								'25-minute timer'
-							:	'Quiet focus'
-						}
-						detail={focusTab === 'wall' ? 'Choose an untimed session or an optional hidden countdown.' : 'Timer and control visibility can be changed inside the session.'}
-					/>
-					{focusTab === 'wall' ?
-						<View style={styles.timerActions}>
-							<ActionButton label="Start without countdown" onPress={() => startSession('wall', false)} />
-							<ActionButton tone="secondary" label="Start 25-minute countdown" onPress={() => startSession('wall', true)} />
+				<SectionTitle title={focusTab === 'pomodoro' ? `${focusMinutes}-minute Pomodoro` : focusTab === 'stopwatch' ? 'Open stopwatch' : focusTab === 'timer' ? `${focusMinutes}-minute timer` : 'Quiet focus'} detail={focusTab === 'wall' ? 'Choose an untimed session or an optional hidden countdown.' : 'Timer and control visibility can be changed inside the session.'} />
+				{focusTab !== 'stopwatch' ? <View style={styles.adjustments}>{[-10, -1, 1, 10].map(minutes => <Chip key={minutes} label={`${minutes > 0 ? '+' : ''}${minutes}m`} onPress={() => setFocusMinutes(current => Math.max(1, current + minutes))} />)}</View> : null}
+				{focusTab === 'pomodoro' ?
+					<>
+						<Text style={uiStyles.muted}>Short break {pomodoro.shortBreakSeconds / 60}m · Long break {pomodoro.longBreakSeconds / 60}m</Text>
+						<View style={styles.adjustments}>
+							<Chip label="Short −1m" disabled={pomodoro.shortBreakSeconds <= 60} onPress={() => pomodoro.setBreakDurations(pomodoro.shortBreakSeconds / 60 - 1, pomodoro.longBreakSeconds / 60)} />
+							<Chip label="Short +1m" disabled={pomodoro.shortBreakSeconds + 60 >= pomodoro.longBreakSeconds} onPress={() => pomodoro.setBreakDurations(pomodoro.shortBreakSeconds / 60 + 1, pomodoro.longBreakSeconds / 60)} />
+							<Chip label="Long −5m" disabled={pomodoro.longBreakSeconds <= 15 * 60 || pomodoro.longBreakSeconds - 300 <= pomodoro.shortBreakSeconds} onPress={() => pomodoro.setBreakDurations(pomodoro.shortBreakSeconds / 60, pomodoro.longBreakSeconds / 60 - 5)} />
+							<Chip label="Long +5m" onPress={() => pomodoro.setBreakDurations(pomodoro.shortBreakSeconds / 60, pomodoro.longBreakSeconds / 60 + 5)} />
 						</View>
-					:	<ActionButton label={`Start ${focusTab}`} onPress={() => startSession(focusTab)} />}
+					</>
+				: null}
+				{focusTab === 'wall' ?
+					<View style={styles.timerActions}>
+						<ActionButton label="Start without countdown" disabled={activeSession} onPress={() => startSession('wall', false)} />
+						<ActionButton tone="secondary" label={`Start ${focusMinutes}-minute countdown`} disabled={activeSession} onPress={() => startSession('wall', true)} />
+					</View>
+				: <ActionButton label={`Start ${focusTab}`} disabled={activeSession} onPress={() => startSession(focusTab)} />}
+			</Card>
+			<Card>
+				<SectionTitle title="Session boosts" detail={mode === 'lock-in' ? 'Boosts are disabled during Lock-In.' : 'Choose up to 3 owned boosts. Choices lock when containment starts.'} />
+				<View style={uiStyles.wrap}>{selectableBoosts.length ? selectableBoosts.map(boost => <Chip key={boost.id} label={`${boost.name} Lv ${levels[boost.id]}`} selected={pomodoro.activeBoostIds.includes(boost.id)} onPress={() => toggleSessionBoost(boost.id)} disabled={activeSession || mode === 'lock-in'} />) : <Text style={uiStyles.muted}>Purchase Pomodoro boosts in Production to select them here.</Text>}</View>
+				<Text style={uiStyles.muted}>First boost activates at 30 seconds; Dual activates at 15 minutes with 2 selections; Trio activates at 30 minutes with 3.</Text>
+			</Card>
+			<Card accent="violet">
+				<SectionTitle title="Pinned session goals" detail={`${pomodoro.pinnedGoalIds.length} pinned · ${formatDuration(pomodoro.dailyFocusedSeconds)} focused today · complete them without leaving the timer.`} />
+				<View style={uiStyles.wrap}>{goals.length ? goals.map(goal => <Chip key={goal.id} label={goal.title} selected={pomodoro.pinnedGoalIds.includes(goal.id)} onPress={() => pomodoro.pinnedGoalIds.includes(goal.id) ? pomodoro.unpinGoal(goal.id) : pomodoro.pinGoal(goal.id)} />) : <Text style={uiStyles.muted}>Create an active habit or task to pin it here.</Text>}</View>
+			</Card>
+			<Card accent="gold">
+				<SectionTitle title="Offline rewards" detail={`${formatDuration(offline.offAppSeconds + offline.allowedAppSeconds + offline.blockedAppSeconds)} stored · weekly spell progress ${formatDuration(offline.offlineRewardSeconds)}`} />
+				<Text style={uiStyles.muted}>Off-phone and allowed-app time earn progress. Blocked-app time is tracked but does not earn production.</Text>
+				<SectionTitle title="Offline boosts" detail={`${offline.activeBoostIds.length}/${offline.unlockedOfflineBoostSlots} slots selected`} />
+				<View style={uiStyles.wrap}>{selectableBoosts.length ? selectableBoosts.map(boost => <Chip key={boost.id} label={boost.name} selected={offline.activeBoostIds.includes(boost.id)} onPress={() => toggleOfflineBoost(boost.id)} disabled={offline.unlockedOfflineBoostSlots === 0 || mode === 'lock-in'} />) : <Text style={uiStyles.muted}>Owned Pomodoro boosts also become available for offline slots.</Text>}</View>
 			</Card>
 		</>
 	);
@@ -242,6 +293,11 @@ function HoardCave() {
 		})),
 	);
 	const mode = useWorldStore(state => state.optionsStore.gameMode);
+	const shards = useWorldStore(state => state.resourceStore.resources.shards);
+	const pomodoroSeconds = useStatsStore(state => state.pomodoroSeconds);
+	const slotRequirements = [{ hours: 25, shards: 25 }, { hours: 250, shards: 250 }, { hours: 2_500, shards: 500 }] as const;
+	const nextSlotRequirement = slotRequirements[offline.unlockedOfflineBoostSlots];
+	const canUnlockSlot = Boolean(nextSlotRequirement && pomodoroSeconds >= nextSlotRequirement.hours * 3_600 && shards.gte(nextSlotRequirement.shards));
 	return (
 		<>
 			<PageIntro eyebrow="Offline focus" title="Hoard's Cave" description="The Hoard records supported time away and returns it as closed-form progress when Dragon Focus opens again." />
@@ -261,8 +317,8 @@ function HoardCave() {
 				</View>
 			</Card>
 			<Card>
-				<SectionTitle title="Offline boost slots" detail={`${offline.unlockedOfflineBoostSlots}/3 unlocked · requirements: 25h, 250h, and 2,500h of Pomodoro focus.`} />
-				<ActionButton label={offline.unlockedOfflineBoostSlots >= 3 ? 'All boost slots unlocked' : `Unlock slot ${offline.unlockedOfflineBoostSlots + 1}`} disabled={offline.unlockedOfflineBoostSlots >= 3} onPress={offline.purchaseOfflineBoostSlot} />
+				<SectionTitle title="Offline boost slots" detail={`${offline.unlockedOfflineBoostSlots}/3 unlocked · costs: 25h + 25 shards, 250h + 250 shards, then 2,500h + 500 shards.`} />
+				<ActionButton label={!nextSlotRequirement ? 'All boost slots unlocked' : `Unlock slot ${offline.unlockedOfflineBoostSlots + 1} · ${nextSlotRequirement.hours.toLocaleString()}h + ${nextSlotRequirement.shards} shards`} disabled={!canUnlockSlot} onPress={offline.purchaseOfflineBoostSlot} />
 			</Card>
 			<Card>
 				<SectionTitle title="App blocking" detail="Screen Time / Digital Wellbeing connection still requires a native integration and permission flow." />
@@ -284,3 +340,9 @@ function HoardCave() {
 }
 
 const formatDuration = (seconds: number) => (seconds < 60 ? `${Math.floor(seconds)}s` : `${Math.floor(seconds / 60)}m`);
+
+const formatSessionGains = (gains: { energy: string; darkEnergy: string; plasma: string; chaosEnergy: string; shards: string; population: string }) => {
+	const labels = { energy: 'Energy', darkEnergy: 'Dark Energy', plasma: 'Plasma', chaosEnergy: 'Chaos Energy', shards: 'Shards', population: 'Population' } as const;
+	const entries = (Object.keys(labels) as (keyof typeof labels)[]).filter(key => Number(gains[key]) > 0).map(key => `${labels[key]} +${formatDecimal(gains[key])}`);
+	return entries.length ? entries.join(' · ') : 'No production rewards were generated.';
+};

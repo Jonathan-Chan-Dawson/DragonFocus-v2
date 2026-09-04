@@ -8,7 +8,7 @@ import { AppState, type AppStateStatus } from 'react-native';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { formatDecimal, setDefaultDecimalFormat } from '@/utils/decimal';
 import { GOVERNMENT_LOGS } from '@/data/world-data/government-logs';
-import { MILESTONES, milestoneForEnergy } from '@/data/world-data/milestones';
+import { MILESTONES, milestoneForEnergy, milestoneLabel } from '@/data/world-data/milestones';
 import { dragonTheme } from '@/constants/dragon-theme';
 import { unlockedPageNoticeIds } from '@/data/world-data/page-unlocks';
 
@@ -102,6 +102,7 @@ export function AppManagers() {
 	const milestone = milestoneForEnergy(totalEnergy);
 	const unlockStoresHydrated = useUnlockStoresHydrated();
 	const specialReward = useProductivityStore(state => state.goals.specialRewardNotifications[0]);
+	const harvestReward = useProductivityStore(state => state.goals.harvestRewardNotifications[0]);
 	const [buriedDeathKey, setBuriedDeathKey] = useState<string>();
 	useEffect(() => {
 		if (!unlockStoresHydrated || !hasEntered || noticesInitialized) return;
@@ -113,7 +114,8 @@ export function AppManagers() {
 			if (reached.id > 0 && reached.id <= milestone) useWorldStore.getState().claimMilestone(reached.id);
 		}
 	}, [hasEntered, milestone, unlockStoresHydrated]);
-	const log = hasEntered ? GOVERNMENT_LOGS.find(item => !seen.includes(item.id) && milestone >= item.milestone && (!item.requiresDragon || dragonSpawned)) : undefined;
+	const pendingLogs = hasEntered ? GOVERNMENT_LOGS.filter(item => !seen.includes(item.id) && milestone >= item.milestone && (!item.requiresDragon || dragonSpawned)) : [];
+	const log = pendingLogs[pendingLogs.length - 1];
 	const deathKey = dragon.lastDeathAt ?? `${dragon.name}-${dragon.ageDays}`;
 	const lifecyclePhase = !unlockStoresHydrated || !hasEntered ? undefined
 		: !dragonSpawned ? 'spawn'
@@ -161,7 +163,7 @@ export function AppManagers() {
 				</View>
 			</Modal>
 			<Modal visible={!lifecycleCopy && Boolean(log)} transparent animationType="fade">
-				<View style={managerStyles.scrim}><View style={managerStyles.card}><Text style={managerStyles.eyebrow}>SECRET GOVERNMENT LOG</Text><Text style={managerStyles.title}>{log?.title}</Text><Text style={managerStyles.body}>{log?.body}</Text><Pressable style={managerStyles.button} onPress={() => log && useAppStore.getState().dismissGovernmentLog(log.id)}><Text style={managerStyles.buttonText}>Acknowledge</Text></Pressable></View></View>
+				<View style={managerStyles.scrim}><View style={managerStyles.card}><Text style={managerStyles.eyebrow}>SECRET GOVERNMENT LOG · MILESTONE {log ? milestoneLabel(log.milestone) : ''}</Text><Text style={managerStyles.title}>{log?.title}</Text><Text style={managerStyles.body}>{log?.body}</Text><Pressable style={managerStyles.button} onPress={() => pendingLogs.forEach(item => useAppStore.getState().dismissGovernmentLog(item.id))}><Text style={managerStyles.buttonText}>{pendingLogs.length > 1 ? `Acknowledge ${pendingLogs.length} files` : 'Acknowledge'}</Text></Pressable></View></View>
 			</Modal>
 			<Modal visible={!lifecycleCopy && Boolean(specialReward) && !log} transparent animationType="fade" onRequestClose={() => useProductivityStore.getState().goals.dismissSpecialRewardNotification()}>
 				<View style={managerStyles.scrim}>
@@ -175,6 +177,23 @@ export function AppManagers() {
 							{specialReward && specialReward.reward.shards !== '0' ? <Text style={managerStyles.reward}>◆ +{formatDecimal(specialReward.reward.shards)} Crimson Shards</Text> : null}
 						</View>
 						<Pressable style={managerStyles.button} onPress={() => useProductivityStore.getState().goals.dismissSpecialRewardNotification()}><Text style={managerStyles.buttonText}>Collect</Text></Pressable>
+					</View>
+				</View>
+			</Modal>
+			<Modal visible={!lifecycleCopy && !specialReward && Boolean(harvestReward) && !log} transparent animationType="fade" onRequestClose={() => useProductivityStore.getState().goals.dismissHarvestRewardNotification()}>
+				<View style={managerStyles.scrim}>
+					<View style={managerStyles.card}>
+						<Text style={managerStyles.eyebrow}>GOAL REWARDS HARVESTED</Text>
+						<Text style={managerStyles.title}>{harvestReward?.title}</Text>
+						<Text style={managerStyles.body}>Your end-of-day Auto-Harvest completed while you were away.</Text>
+						<View style={managerStyles.rewards}>
+							{harvestReward && harvestReward.reward.xp !== '0' ? <Text style={managerStyles.reward}>✦ +{formatDecimal(harvestReward.reward.xp)} Goal Power XP</Text> : null}
+							{harvestReward && harvestReward.reward.darkEnergy !== '0' ? <Text style={managerStyles.reward}>◈ +{formatDecimal(harvestReward.reward.darkEnergy)} Dark Energy</Text> : null}
+							{harvestReward && harvestReward.reward.shards !== '0' ? <Text style={managerStyles.reward}>◆ +{formatDecimal(harvestReward.reward.shards)} Crimson Shards</Text> : null}
+							{harvestReward && harvestReward.reward.quarks !== '0' ? <Text style={managerStyles.reward}>◌ +{formatDecimal(harvestReward.reward.quarks)} Quarks</Text> : null}
+							{harvestReward && harvestReward.reward.furyReduction !== '0' ? <Text style={managerStyles.reward}>♥ −{formatDecimal(harvestReward.reward.furyReduction)} Fury</Text> : null}
+						</View>
+						<Pressable style={managerStyles.button} onPress={() => useProductivityStore.getState().goals.dismissHarvestRewardNotification()}><Text style={managerStyles.buttonText}>Collect</Text></Pressable>
 					</View>
 				</View>
 			</Modal>

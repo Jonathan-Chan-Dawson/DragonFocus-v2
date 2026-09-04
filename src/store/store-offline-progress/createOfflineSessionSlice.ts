@@ -1,6 +1,8 @@
 import { initialOfflineProgressState, type OfflineProgress, type OfflineProgressSlice } from './offline-progress.types';
 import { useStatsStore } from '../useStatsStore';
 import { useWorldStore } from '../store-world/_useWorldStore';
+import { useProductionStore } from '../store-production/_useProductionStore';
+import { POMODORO_BOOST_UPGRADES } from '@/data/production-data';
 
 const WEEK_SECONDS = 7 * 86_400;
 
@@ -27,7 +29,11 @@ export const createOfflineSessionSlice: OfflineProgressSlice<'setAppBlockingMode
 		return true;
 	},
 	setBlockedApps: apps => set({ blockedApps: [...new Set(apps.map(app => app.trim()).filter(Boolean))] }),
-	setOfflineBoosts: boostIds => set(state => ({ activeBoostIds: [...new Set(boostIds)].slice(0, state.unlockedOfflineBoostSlots) })),
+	setOfflineBoosts: boostIds => set(state => {
+		const levels = useProductionStore.getState().levels;
+		const selectable = new Set(POMODORO_BOOST_UPGRADES.filter(boost => boost.id !== 'dual-boost' && boost.id !== 'trio-boost' && (levels[boost.id] ?? 0) > 0).map(boost => boost.id));
+		return { activeBoostIds: [...new Set(boostIds)].filter(id => selectable.has(id)).slice(0, state.unlockedOfflineBoostSlots) };
+	}),
 	purchaseOfflineBoostSlot: () => {
 		const slot = get().unlockedOfflineBoostSlots;
 		const requirements = [{ hours: 25, shards: 25 }, { hours: 250, shards: 250 }, { hours: 2_500, shards: 500 }] as const;

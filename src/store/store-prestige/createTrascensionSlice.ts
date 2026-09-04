@@ -8,19 +8,25 @@ import { useStatsStore } from '../useStatsStore';
 import { useWorldStore } from '../store-world/_useWorldStore';
 import { initialPrestigeState, type PrestigeSlice } from './prestige.types';
 
+export const calculateTranscensionRewards = (plasmaAllTime: ReturnType<typeof decimal>, quarksAllTime: ReturnType<typeof decimal>, darkEnergyThisTranscension: ReturnType<typeof decimal>, previousAnomalyPotential: string) => {
+	const quarkMultiplier = decimal(1).plus(quarksAllTime.times(0.01));
+	const anomalyPotential = plasmaAllTime.div(1_000).pow(1 / 3).times(quarkMultiplier);
+	return {
+		anomalyPotential,
+		anomalies: anomalyPotential.minus(previousAnomalyPotential).max(0),
+		darkPlasma: darkEnergyThisTranscension.max(0),
+	};
+};
+
 export const createTrascensionSlice: PrestigeSlice<'commitTranscension' | 'recordTranscension'> = (set, get) => ({
 	commitTranscension: () => {
 		const world = useWorldStore.getState();
 		const resources = world.resourceStore;
 		if (resources.totalThisTranscension.darkEnergy.lt(WORLD_CONSTANTS.transcensionDarkEnergyBase)) return false;
 
-		const quarkMultiplier = decimal(1).plus(resources.totalAllTime.quarks.times(0.01));
-		const plasmaPotential = resources.totalAllTime.plasma
-			.div(1_000)
-			.pow(1 / 3)
-			.times(quarkMultiplier);
-		const anomalyGain = plasmaPotential.minus(get().anomaliesFromPlasma).max(0);
-		const darkPlasmaGain = resources.totalThisTranscension.darkEnergy.max(0);
+		const rewards = calculateTranscensionRewards(resources.totalAllTime.plasma, resources.totalAllTime.quarks, resources.totalThisTranscension.darkEnergy, get().anomaliesFromPlasma);
+		const anomalyGain = rewards.anomalies;
+		const darkPlasmaGain = rewards.darkPlasma;
 		if (anomalyGain.lte(0) && darkPlasmaGain.lte(0)) return false;
 
 		resources.addResource('anomaly', anomalyGain);
@@ -46,7 +52,7 @@ export const createTrascensionSlice: PrestigeSlice<'commitTranscension' | 'recor
 		get().setTartarusActive(false);
 		special.crimsonHeart.setCharge(0);
 		useStatsStore.getState().recordPrestige('transcension');
-		get().recordTranscension(plasmaPotential.toString());
+		get().recordTranscension(rewards.anomalyPotential.toString());
 		return true;
 	},
 	recordTranscension: (plasmaAnomalies = '0') =>

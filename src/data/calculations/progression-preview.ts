@@ -2,11 +2,12 @@ import { WORLD_CONSTANTS } from '@/constants/world.constants';
 import { armageddonPower, naturalPopulationScale } from '@/data/calculations/formula-game';
 import { calculateTimedSpellMultiplier, calculateTitanomachyMultiplier } from '@/data/calculations/formula-resources';
 import { useOnlineProgressStore } from '@/store/store-online-progress/_useOnlineProgressStore';
-import { pomodoroMultiplier } from '@/store/store-online-progress/online-progress.formulas';
+import { activeStreakCount, pomodoroMultiplier } from '@/store/store-online-progress/online-progress.formulas';
 import { usePrestigeStore } from '@/store/store-prestige/_usePrestigeStore';
 import { getDeityLevels, useProductionStore } from '@/store/store-production/_useProductionStore';
 import { useProductionSpecialStore } from '@/store/store-production-special/_useProductionSpecialStore';
 import { useProductivityStore } from '@/store/store-productivity/_useProductivityStore';
+import { pomodoroActivity } from '@/store/store-productivity/createPomodoroSlice';
 import { useWorldStore } from '@/store/store-world/_useWorldStore';
 import type { AppActivity } from '@/types/world.types';
 import { decimal } from '@/utils/decimal';
@@ -23,9 +24,7 @@ export interface ProgressionPreview {
 export const currentAppActivity = (): AppActivity => {
 	const pomodoro = useProductivityStore.getState().pomodoro;
 	const options = useWorldStore.getState().optionsStore;
-	return pomodoro.status === 'countdown-active' || pomodoro.status === 'count-up' ? 'pomodoro'
-		: pomodoro.status === 'countdown-break' ? 'pomodoro-break'
-		: options.activity;
+	return pomodoroActivity(pomodoro, options.activity);
 };
 
 /** Calculates one Heart tick using the same live modifiers as the progression engine. */
@@ -36,11 +35,11 @@ export const calculateProgressionPreview = (heartCharge: number): ProgressionPre
 	const special = useProductionSpecialStore.getState();
 	const prestige = usePrestigeStore.getState();
 	const activity = currentAppActivity();
-	const deityLevels = getDeityLevels(production.levels);
+	const deityLevels = getDeityLevels(production.levels, activeStreakCount() > 0);
 	const online = useOnlineProgressStore.getState();
 	const furyBand = online.getFuryBand();
 	const titanomachyActive = prestige.titanomachyActive && production.isEffectActive('chaos-awakened') && !prestige.tartarusActive && deityLevels.zeus > 0 && deityLevels.kronos > 0;
-	const titanomachyMultiplier = calculateTitanomachyMultiplier(titanomachyActive, resources.dragon.ageDays, WORLD_CONSTANTS.titanomachyProductionAdditivePerAge);
+	const titanomachyMultiplier = calculateTitanomachyMultiplier(titanomachyActive, resources.dragon.ageDays, WORLD_CONSTANTS.titanomachyProductionAdditivePerAge * (production.isEffectActive('chaos-unleashed') ? 2 : 1));
 	const energyBlocked =
 		!world.dragonStore.dragonSpawned || !resources.dragon.isAlive ||
 		furyBand === 'angry' || furyBand === 'critical' || furyBand === 'supernova' ||

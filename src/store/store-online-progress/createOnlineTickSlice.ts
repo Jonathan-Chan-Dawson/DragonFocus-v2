@@ -10,6 +10,7 @@ import { usePrestigeStore } from '../store-prestige/_usePrestigeStore';
 import { getDeityLevels, useProductionStore } from '../store-production/_useProductionStore';
 import { useProductionSpecialStore } from '../store-production-special/_useProductionSpecialStore';
 import { useProductivityStore } from '../store-productivity/_useProductivityStore';
+import { pomodoroActivity } from '../store-productivity/createPomodoroSlice';
 import { useWorldStore } from '../store-world/_useWorldStore';
 import { useStatsStore } from '../useStatsStore';
 import { activeStreakCount, onlineLog10, pomodoroMultiplier } from './online-progress.formulas';
@@ -46,13 +47,17 @@ const offlineSpell = (index: number): Spell => {
 const triggerDragonDeath = (reason: 'fury' | 'population') => {
 	const world = useWorldStore.getState();
 	const resources = world.resourceStore;
+	const production = useProductionStore.getState();
+	const prestige = usePrestigeStore.getState();
+	const levels = getDeityLevels(production.levels, activeStreakCount() > 0);
+	const titanomachy = prestige.titanomachyActive && production.isEffectActive('chaos-awakened') && !prestige.tartarusActive && levels.zeus > 0 && levels.kronos > 0;
 	const diedAt = new Date().toISOString();
 	const casualties = resources.resources.population.times(WORLD_CONSTANTS.dragon.supernovaPopulationLoss);
 	resources.addPopulation(casualties.neg(), casualties);
-	world.destructionStore.applyDragonMassDestruction(resources.dragon.ageDays);
+	world.destructionStore.applyDragonMassDestruction(resources.dragon.ageDays, titanomachy ? 10 : 1);
 	resources.setDragon({ isAlive: false, deathReason: reason, lastDeathAt: diedAt });
 	usePrestigeStore.getState().setTitanomachyActive(false);
-	useStatsStore.getState().recordDragonDeath({ name: resources.dragon.name, ageDays: resources.dragon.ageDays, diedAt, respawnAt: 'Manual revival required' });
+	useStatsStore.getState().recordDragonDeath({ name: resources.dragon.name, ageDays: resources.dragon.ageDays, stage: resources.dragon.stage, cause: reason === 'fury' ? 'Fury Supernova' : 'Population collapse', diedAt, respawnAt: 'Manual revival required' });
 };
 
 /** Coordinates one closed-form online or offline progression interval. */
@@ -73,7 +78,9 @@ export const createOnlineTickSlice: OnlineProgressSlice<'tickWorld' | 'giveOffli
 		const pomodoro = productivity.pomodoro;
 		const pomodoroBoundary =
 			!pomodoro.isPaused && (pomodoro.status === 'countdown-active' || pomodoro.status === 'countdown-break') ? pomodoro.secondsRemaining : 0;
-		const timedBoundaries = [...Object.values(monuments.fuelSeconds), special.incinerator.fuelSeconds, pomodoroBoundary].filter(boundary => boundary > 0 && boundary < seconds);
+		const heartDelayBoundary = !pomodoro.isPaused && pomodoro.status !== 'idle' && pomodoro.elapsedSeconds < 5 ? 5 - pomodoro.elapsedSeconds : 0;
+		const breakHeartBoundary = !pomodoro.isPaused && pomodoro.status === 'countdown-break' && pomodoro.elapsedSeconds < 5 * 60 ? 5 * 60 - pomodoro.elapsedSeconds : 0;
+		const timedBoundaries = [...Object.values(monuments.fuelSeconds), special.incinerator.fuelSeconds, pomodoroBoundary, heartDelayBoundary, breakHeartBoundary].filter(boundary => boundary > 0 && boundary < seconds);
 		if (timedBoundaries.length) {
 			const boundary = Math.min(...timedBoundaries);
 			get().tickWorld(boundary);
@@ -81,14 +88,10 @@ export const createOnlineTickSlice: OnlineProgressSlice<'tickWorld' | 'giveOffli
 			return;
 		}
 
-		const activity: AppActivity =
-			pomodoro.status === 'countdown-active' || pomodoro.status === 'count-up' ? 'pomodoro'
-			: pomodoro.status === 'countdown-break' ? 'pomodoro-break'
-			: options.activity;
+		const activity = pomodoroActivity(pomodoro, options.activity);
 
 		productivity.goals.processMidnight();
 		const goals = productivity.goals;
-		productivity.pomodoro.tick(seconds);
 		const stats = useStatsStore.getState();
 
 		production.updateUnlockState({
@@ -112,6 +115,7 @@ export const createOnlineTickSlice: OnlineProgressSlice<'tickWorld' | 'giveOffli
 			special.spells.tickSpells(seconds);
 			special.incinerator.tick(seconds);
 			monuments.tickMonuments(seconds);
+			productivity.pomodoro.tick(seconds);
 			return;
 		}
 		if (resources.resources.population.lte(0)) {
@@ -120,14 +124,15 @@ export const createOnlineTickSlice: OnlineProgressSlice<'tickWorld' | 'giveOffli
 			special.spells.tickSpells(seconds);
 			special.incinerator.tick(seconds);
 			monuments.tickMonuments(seconds);
+			productivity.pomodoro.tick(seconds);
 			set({ lastTickAt: new Date().toISOString() });
 			return;
 		}
 
-		const deityLevels = getDeityLevels(production.levels);
+		const deityLevels = getDeityLevels(production.levels, activeStreakCount() > 0);
 		const activeSpells: readonly ActiveSpell[] = special.spells.activeSpells;
 		const titanomachy = prestige.titanomachyActive && production.isEffectActive('chaos-awakened') && !prestige.tartarusActive && deityLevels.zeus > 0 && deityLevels.kronos > 0;
-		const titanomachyMultiplier = calculateTitanomachyMultiplier(titanomachy, resources.dragon.ageDays, WORLD_CONSTANTS.titanomachyProductionAdditivePerAge);
+		const titanomachyMultiplier = calculateTitanomachyMultiplier(titanomachy, resources.dragon.ageDays, WORLD_CONSTANTS.titanomachyProductionAdditivePerAge * (production.isEffectActive('chaos-unleashed') ? 2 : 1));
 		const furyThreshold = decimal(WORLD_CONSTANTS.dragon.baseFuryThreshold)
 			.plus((deityLevels.aphrodite ?? 0) * 25)
 			.plus(onlineLog10(decimalMax(resources.resources.chaosEnergy, 1)) * (deityLevels.theia ?? 0) * 20);
@@ -177,16 +182,14 @@ export const createOnlineTickSlice: OnlineProgressSlice<'tickWorld' | 'giveOffli
 			.times(((darkGenerator.percentPerLevel ?? 0) * (production.levels[darkGenerator.id] ?? 0) * seconds) / (darkGenerator.tickInterval ?? 100))
 			.times(heartMultiplier)
 			.times(goalMultiplier)
-			.times(decimal(2).pow(deityLevels.poseidon ?? 0))
-			.times(decimal(1).plus(resources.resources.chaosEnergy.sqrt().times(0.001 * (deityLevels.oceanus ?? 0))))
+			.times(pomodoroMultiplier(production.levels, activity, 'dark-energy-boost', 'dual-boost', 'trio-boost'))
 			.times(calculateTimedSpellMultiplier(activeSpells, 'darkEnergy', seconds));
 		const plasma = resources
 			.getNonGeneratedThisTranscension('plasma')
 			.times(((plasmaGenerator.percentPerLevel ?? 0) * (production.levels[plasmaGenerator.id] ?? 0) * seconds) / (plasmaGenerator.tickInterval ?? 100))
 			.times(heartMultiplier)
 			.times(goalMultiplier)
-			.times(decimal(2).pow(deityLevels.hades ?? 0))
-			.times(decimal(1).plus(resources.resources.chaosEnergy.sqrt().times(0.001 * (deityLevels.hyperion ?? 0))))
+			.times(pomodoroMultiplier(production.levels, activity, 'plasma-boost', 'dual-boost', 'trio-boost'))
 			.times(calculateTimedSpellMultiplier(activeSpells, 'plasma', seconds));
 		const microQuarks = decimal(microQuarkGenerator.flatPerLevel ?? 0)
 			.times(production.levels[microQuarkGenerator.id] ?? 0)
@@ -258,6 +261,7 @@ export const createOnlineTickSlice: OnlineProgressSlice<'tickWorld' | 'giveOffli
 			triggerDragonDeath(furyBand === 'supernova' ? 'fury' : 'population');
 			resources.setResource('chaosEnergy', resources.resources.chaosEnergy.div(10));
 		}
+		productivity.pomodoro.tick(seconds);
 
 		special.spells.tickSpells(seconds);
 		special.incinerator.tick(seconds);

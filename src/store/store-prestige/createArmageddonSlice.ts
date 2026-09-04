@@ -7,6 +7,7 @@ import { getDeityLevels, useProductionStore } from '../store-production/_useProd
 import { useStatsStore } from '../useStatsStore';
 import { useWorldStore } from '../store-world/_useWorldStore';
 import { initialPrestigeState, type ApocalypseType, type PrestigeSlice } from './prestige.types';
+import { activeStreakCount } from '../store-online-progress/online-progress.formulas';
 
 export const APOCALYPSE_GOAL_REQUIREMENTS: Partial<Record<ApocalypseType, readonly GoalMultiplierArchetype[]>> = {
 	freeze: ['personal', 'scholar'],
@@ -56,15 +57,17 @@ export const createArmageddonSlice: PrestigeSlice<'setSelectedApocalypse' | 'unl
 	},
 	respecApocalypseUpgrades: () => {
 		const state = get();
+		if (!useProductionStore.getState().isEffectActive('apocalypse-respec')) return false;
 		const resources = useWorldStore.getState().resourceStore;
-		if (resources.resources.anomaly.lt(5) || resources.resources.quarks.lt(5)) return false;
 		const refund = (Object.entries(state.apocalypseLevels) as [ApocalypseType, number][]).reduce((total, [type, levels]) => {
 			const base = type === 'sacrifice' ? decimal(5) : decimal(25);
 			const growth = type === 'sacrifice' ? decimal(5) : decimal(25);
-			return total.plus(levels > 0 ? base.times(growth.pow(levels).minus(1)).div(growth.minus(1)) : 0);
+			const paidLevels = type === 'sacrifice' ? Math.max(0, levels - 1) : levels;
+			const firstExponent = type === 'sacrifice' ? 1 : 0;
+			return total.plus(paidLevels > 0 ? base.times(growth.pow(firstExponent)).times(growth.pow(paidLevels).minus(1)).div(growth.minus(1)) : 0);
 		}, decimal(0));
-		resources.addResource('darkPlasma', refund);
-		resources.spendResource('quarks', 5);
+		if (refund.lte(0)) return false;
+		resources.addConvertedResource('darkPlasma', refund);
 		set({ apocalypseLevels: initialPrestigeState().apocalypseLevels });
 		return true;
 	},
@@ -74,7 +77,7 @@ export const createArmageddonSlice: PrestigeSlice<'setSelectedApocalypse' | 'unl
 		if (resources.totalAllTime.darkEnergy.lt(WORLD_CONSTANTS.armageddonDarkEnergyBase)) return false;
 
 		const production = useProductionStore.getState();
-		const deityLevels = getDeityLevels(production.levels);
+		const deityLevels = getDeityLevels(production.levels, activeStreakCount() > 0);
 		const apocalypse = get().selectedApocalypse;
 		const enabled = get().completedApocalypses;
 		const baseLevel = Math.max(1, get().apocalypseLevels.sacrifice ?? 0);
@@ -85,6 +88,7 @@ export const createArmageddonSlice: PrestigeSlice<'setSelectedApocalypse' | 'unl
 			.pow(1 / 3)
 			.times(decimal(2).pow(level))
 			.times(decimal(2).pow(deityLevels.hades ?? 0))
+			.times(decimal(1).plus(resources.resources.chaosEnergy.sqrt().times(0.001 * (deityLevels.hyperion ?? 0))))
 			.times(spellMultiplier);
 		const goalStore = production.goalMultiplierStore;
 		const pairs: Partial<Record<ApocalypseType, readonly GoalMultiplierArchetype[]>> = {

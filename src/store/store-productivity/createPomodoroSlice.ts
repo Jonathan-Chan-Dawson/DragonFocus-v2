@@ -1,23 +1,38 @@
 import { decimal } from '@/utils/decimal';
-import { POMODORO_BOOSTS } from '@/data/productivity-data/pomodoro-boosts';
+import { POMODORO_BOOST_UPGRADES } from '@/data/production-data';
 import { useProductionStore } from '../store-production/_useProductionStore';
 import { useWorldStore } from '../store-world/_useWorldStore';
 import { useStatsStore } from '../useStatsStore';
 import { scopeNestedSlice } from '../nested-slice';
 import type { ProductivitySlice } from './_useProductivityStore';
+import type { AppActivity } from '@/types/world.types';
 
 export type PomodoroStatus = 'idle' | 'countdown-active' | 'countdown-break' | 'count-up' | 'crimson-heart';
+export type FocusSessionMode = 'pomodoro' | 'stopwatch' | 'timer' | 'wall' | 'break';
+
+export interface SessionResourceGains {
+	energy: string;
+	darkEnergy: string;
+	plasma: string;
+	chaosEnergy: string;
+	shards: string;
+	population: string;
+}
 
 export interface CompletedPomodoroSession {
 	seconds: number;
 	completed: boolean;
-	shards: string;
-	furyReduction: string;
+	mode: FocusSessionMode;
+	gains: SessionResourceGains;
+	bonusGoals: string[];
 }
 
 export interface PomodoroStoreState {
 	status: PomodoroStatus;
+	sessionMode: FocusSessionMode;
 	isPaused: boolean;
+	timerHidden: boolean;
+	controlsHidden: boolean;
 	secondsRemaining: number;
 	elapsedSeconds: number;
 	activeDurationSeconds: number;
@@ -28,8 +43,12 @@ export interface PomodoroStoreState {
 	completedSessionCount: number;
 	pomodoroHabitStreak: number;
 	lastCompletedSessionSeconds: number;
-	startCountdown: (minutes: number) => boolean;
-	startCountUp: () => boolean;
+	dailyFocusedSeconds: number;
+	dailyFocusDate: string;
+	sessionStartResources: SessionResourceGains;
+	lastSessionReward?: CompletedPomodoroSession;
+	startCountdown: (minutes: number, mode?: Extract<FocusSessionMode, 'pomodoro' | 'timer' | 'wall'>) => boolean;
+	startCountUp: (mode?: Extract<FocusSessionMode, 'stopwatch' | 'wall'>) => boolean;
 	pause: () => void;
 	resume: () => void;
 	tick: (seconds?: number) => CompletedPomodoroSession | undefined;
@@ -40,12 +59,37 @@ export interface PomodoroStoreState {
 	pinGoal: (goalId: string) => void;
 	unpinGoal: (goalId: string) => void;
 	setActiveBoosts: (boostIds: string[]) => void;
+	setTimerHidden: (hidden: boolean) => void;
+	setControlsHidden: (hidden: boolean) => void;
+	clearLastSessionReward: () => void;
 	reset: () => void;
 }
 
+const emptyGains = (): SessionResourceGains => ({ energy: '0', darkEnergy: '0', plasma: '0', chaosEnergy: '0', shards: '0', population: '0' });
+
+const resourceSnapshot = (): SessionResourceGains => {
+	const resources = useWorldStore.getState().resourceStore.resources;
+	return {
+		energy: resources.energy.toString(),
+		darkEnergy: resources.darkEnergy.toString(),
+		plasma: resources.plasma.toString(),
+		chaosEnergy: resources.chaosEnergy.toString(),
+		shards: resources.shards.toString(),
+		population: resources.population.toString(),
+	};
+};
+
+const resourceGainsSince = (start: SessionResourceGains): SessionResourceGains => {
+	const current = resourceSnapshot();
+	return Object.fromEntries(Object.keys(current).map(key => [key, decimal(current[key as keyof SessionResourceGains]).minus(start[key as keyof SessionResourceGains]).max(0).toString()])) as unknown as SessionResourceGains;
+};
+
 const initialState = () => ({
 	status: 'idle' as PomodoroStatus,
+	sessionMode: 'pomodoro' as FocusSessionMode,
 	isPaused: false,
+	timerHidden: false,
+	controlsHidden: false,
 	secondsRemaining: 0,
 	elapsedSeconds: 0,
 	activeDurationSeconds: 25 * 60,
@@ -56,28 +100,26 @@ const initialState = () => ({
 	completedSessionCount: 0,
 	pomodoroHabitStreak: 0,
 	lastCompletedSessionSeconds: 0,
+	dailyFocusedSeconds: 0,
+	dailyFocusDate: new Date().toISOString().slice(0, 10),
+	sessionStartResources: emptyGains(),
+	lastSessionReward: undefined as CompletedPomodoroSession | undefined,
 });
-
-const rewardForSession = (seconds: number, completed: boolean): CompletedPomodoroSession => {
-	const focusedSeconds = completed ? seconds : 0;
-	return {
-		seconds,
-		completed,
-		shards: decimal(focusedSeconds)
-			.div(15 * 60)
-			.times(0.5)
-			.min(12)
-			.toString(),
-		furyReduction: decimal(focusedSeconds).div(60).toString(),
-	};
-};
 
 const applySessionReward = (session: CompletedPomodoroSession) => {
 	if (!session.completed || !session.seconds) return;
-	useWorldStore.getState().resourceStore.addResource('shards', session.shards);
-	useWorldStore.getState().resourceStore.addResource('fury', decimal(session.furyReduction).neg());
 	useStatsStore.getState().recordPomodoro(session.seconds);
 	useProductionStore.getState().updateUnlockState({ pomodoroMinutes: useProductionStore.getState().unlockState.pomodoroMinutes + session.seconds / 60 });
+};
+
+const selectableBoostIds = new Set(POMODORO_BOOST_UPGRADES.filter(boost => boost.id !== 'dual-boost' && boost.id !== 'trio-boost').map(boost => boost.id));
+
+/** Resolves anti-cheat and focused-mode Heart behavior for the current interval. */
+export const pomodoroActivity = (state: Pick<PomodoroStoreState, 'status' | 'sessionMode' | 'isPaused' | 'elapsedSeconds'>, fallback: AppActivity): AppActivity => {
+	if (state.status === 'idle' || state.isPaused || state.elapsedSeconds < 5) return fallback;
+	if (state.status === 'countdown-break') return state.elapsedSeconds < 5 * 60 ? 'pomodoro-break' : fallback;
+	if (state.status === 'count-up' || state.sessionMode === 'stopwatch' || state.sessionMode === 'wall') return 'pomodoro-break';
+	return 'pomodoro';
 };
 
 export const createPomodoroSlice: ProductivitySlice<'pomodoro'> = (set, get) => {
@@ -86,17 +128,15 @@ export const createPomodoroSlice: ProductivitySlice<'pomodoro'> = (set, get) => 
 	return {
 		pomodoro: {
 			...initialState(),
-			startCountdown: minutes => {
+			startCountdown: (minutes, mode = 'pomodoro') => {
 				if (!Number.isFinite(minutes) || minutes <= 0 || getSlice().status !== 'idle') return false;
 				const seconds = Math.round(minutes * 60);
-				setSlice({ status: 'countdown-active', isPaused: false, secondsRemaining: seconds, elapsedSeconds: 0, activeDurationSeconds: seconds });
-				useWorldStore.getState().optionsStore.setActivity('pomodoro');
+				setSlice({ status: 'countdown-active', sessionMode: mode, isPaused: false, timerHidden: mode === 'wall', controlsHidden: false, secondsRemaining: seconds, elapsedSeconds: 0, activeDurationSeconds: seconds, sessionStartResources: resourceSnapshot() });
 				return true;
 			},
-			startCountUp: () => {
+			startCountUp: (mode = 'stopwatch') => {
 				if (getSlice().status !== 'idle') return false;
-				setSlice({ status: 'count-up', isPaused: false, secondsRemaining: 0, elapsedSeconds: 0 });
-				useWorldStore.getState().optionsStore.setActivity('pomodoro');
+				setSlice({ status: 'count-up', sessionMode: mode, isPaused: false, timerHidden: mode === 'wall', controlsHidden: false, secondsRemaining: 0, elapsedSeconds: 0, sessionStartResources: resourceSnapshot() });
 				return true;
 			},
 			pause: () => setSlice(state => (state.status === 'idle' ? state : { isPaused: true })),
@@ -117,9 +157,10 @@ export const createPomodoroSlice: ProductivitySlice<'pomodoro'> = (set, get) => 
 				const state = getSlice();
 				if (state.status === 'idle') return undefined;
 				const isFocusSession = state.status === 'countdown-active' || state.status === 'count-up' || state.status === 'crimson-heart';
-				const session = rewardForSession(state.elapsedSeconds, completed && isFocusSession);
+				const session: CompletedPomodoroSession = { seconds: state.elapsedSeconds, completed: completed && isFocusSession, mode: state.sessionMode, gains: resourceGainsSince(state.sessionStartResources), bonusGoals: [] };
 				applySessionReward(session);
 				useWorldStore.getState().optionsStore.setActivity('idle');
+				const focusDate = new Date().toISOString().slice(0, 10);
 				setSlice(current => ({
 					...initialState(),
 					pinnedGoalIds: current.pinnedGoalIds,
@@ -129,9 +170,17 @@ export const createPomodoroSlice: ProductivitySlice<'pomodoro'> = (set, get) => 
 					completedSessionCount: current.completedSessionCount + (session.completed ? 1 : 0),
 					pomodoroHabitStreak: session.completed ? current.pomodoroHabitStreak + 1 : current.pomodoroHabitStreak,
 					lastCompletedSessionSeconds: session.completed ? session.seconds : current.lastCompletedSessionSeconds,
+					dailyFocusedSeconds: session.completed ? (current.dailyFocusDate === focusDate ? current.dailyFocusedSeconds : 0) + session.seconds : current.dailyFocusDate === focusDate ? current.dailyFocusedSeconds : 0,
+					dailyFocusDate: focusDate,
+					lastSessionReward: session.completed ? session : current.lastSessionReward,
 				}));
 				if (session.completed) {
-					(['pomodoro-30-seconds', 'pomodoro-15-minutes', 'pomodoro-30-minutes', 'pomodoro-45-minutes', 'pomodoro-60-minutes'] as const).forEach(kind => getRoot().goals.completeSpecialHabit(kind));
+					const completedBonusGoals: string[] = [];
+					(['pomodoro-30-seconds', 'pomodoro-15-minutes', 'pomodoro-30-minutes', 'pomodoro-45-minutes', 'pomodoro-60-minutes'] as const).forEach(kind => {
+						if (getRoot().goals.completeSpecialHabit(kind)) completedBonusGoals.push(specialHabitLabel(kind));
+					});
+					session.bonusGoals = completedBonusGoals;
+					setSlice({ lastSessionReward: session });
 				}
 				return session;
 			},
@@ -139,8 +188,7 @@ export const createPomodoroSlice: ProductivitySlice<'pomodoro'> = (set, get) => 
 				const state = getSlice();
 				if (state.status !== 'idle') return false;
 				const seconds = kind === 'short' ? state.shortBreakSeconds : state.longBreakSeconds;
-				setSlice({ status: 'countdown-break', isPaused: false, secondsRemaining: seconds, elapsedSeconds: 0, activeDurationSeconds: seconds });
-				useWorldStore.getState().optionsStore.setActivity('pomodoro-break');
+				setSlice({ status: 'countdown-break', sessionMode: 'break', isPaused: false, timerHidden: false, controlsHidden: false, secondsRemaining: seconds, elapsedSeconds: 0, activeDurationSeconds: seconds, sessionStartResources: resourceSnapshot() });
 				return true;
 			},
 			adjustTime: seconds =>
@@ -149,14 +197,25 @@ export const createPomodoroSlice: ProductivitySlice<'pomodoro'> = (set, get) => 
 					return { secondsRemaining: Math.max(0, state.secondsRemaining + Math.round(seconds)), activeDurationSeconds: Math.max(1, state.activeDurationSeconds + Math.round(seconds)) };
 				}),
 			setBreakDurations: (shortMinutes, longMinutes) => {
-				if (shortMinutes <= 0 || longMinutes <= shortMinutes) return false;
+				if (!Number.isFinite(shortMinutes) || !Number.isFinite(longMinutes) || shortMinutes <= 0 || longMinutes < 15 || longMinutes <= shortMinutes) return false;
 				setSlice({ shortBreakSeconds: Math.round(shortMinutes * 60), longBreakSeconds: Math.round(longMinutes * 60) });
 				return true;
 			},
 			pinGoal: goalId => setSlice(state => (state.pinnedGoalIds.includes(goalId) ? state : { pinnedGoalIds: [...state.pinnedGoalIds, goalId] })),
 			unpinGoal: goalId => setSlice(state => ({ pinnedGoalIds: state.pinnedGoalIds.filter(id => id !== goalId) })),
-			setActiveBoosts: boostIds => setSlice({ activeBoostIds: boostIds.filter(id => POMODORO_BOOSTS.some(boost => boost.id === id)) }),
+			setActiveBoosts: boostIds => {
+				if (getSlice().status !== 'idle') return;
+				const levels = useProductionStore.getState().levels;
+				setSlice({ activeBoostIds: [...new Set(boostIds)].filter(id => selectableBoostIds.has(id) && (levels[id] ?? 0) > 0).slice(0, 3) });
+			},
+			setTimerHidden: hidden => setSlice({ timerHidden: hidden }),
+			setControlsHidden: hidden => setSlice({ controlsHidden: hidden }),
+			clearLastSessionReward: () => setSlice({ lastSessionReward: undefined }),
 			reset: () => setSlice(initialState()),
 		},
 	};
 };
+
+const specialHabitLabel = (kind: string) =>
+	kind === 'pomodoro-30-seconds' ? '30-second ritual'
+	: kind.replace('pomodoro-', '').replaceAll('-', ' ');

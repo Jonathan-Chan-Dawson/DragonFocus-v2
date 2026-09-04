@@ -21,18 +21,19 @@ export interface StatsStoreState {
 	pomodoroSessions: number;
 	pomodoroSeconds: number;
 	longestPomodoroSeconds: number;
+	longestHabitStreak: number;
 	checkIns: number;
 	checkOuts: number;
 	armageddons: number;
 	transcensions: number;
-	dragonGraveyard: { name: string; ageDays: number; diedAt: string; respawnAt: string }[];
+	dragonGraveyard: { name: string; ageDays: number; stage?: string; cause?: string; diedAt: string; respawnAt: string }[];
 	unlockedAchievementIds: string[];
 	recordResources: (resources: ResourceAmounts) => void;
 	recordGoal: (goal: Goal) => void;
 	recordPomodoro: (seconds: number) => void;
 	recordSurvey: (kind: 'check-in' | 'check-out') => void;
 	recordPrestige: (kind: 'armageddon' | 'transcension') => void;
-	recordDragonDeath: (entry: { name: string; ageDays: number; diedAt: string; respawnAt: string }) => void;
+	recordDragonDeath: (entry: { name: string; ageDays: number; stage?: string; cause?: string; diedAt: string; respawnAt: string }) => void;
 	metricValue: (metric: AchievementMetric) => number | ReturnType<typeof decimal>;
 	refreshAchievements: () => string[];
 	reset: () => void;
@@ -46,6 +47,7 @@ const initialState = () => ({
 	pomodoroSessions: 0,
 	pomodoroSeconds: 0,
 	longestPomodoroSeconds: 0,
+	longestHabitStreak: 0,
 	checkIns: 0,
 	checkOuts: 0,
 	armageddons: 0,
@@ -64,6 +66,10 @@ const achievementMetric = (state: Omit<StatsStoreState, 'metricValue' | 'refresh
 			return state.totalGoalsCompleted;
 		case 'pomodoroMinutes':
 			return state.pomodoroSeconds / 60;
+		case 'pomodoroSessions':
+			return state.pomodoroSessions;
+		case 'longestPomodoroMinutes':
+			return state.longestPomodoroSeconds / 60;
 		case 'energy':
 			return state.bestResources.energy;
 		case 'darkEnergy':
@@ -73,7 +79,7 @@ const achievementMetric = (state: Omit<StatsStoreState, 'metricValue' | 'refresh
 		case 'anomaly':
 			return state.bestResources.anomaly;
 		case 'streak':
-			return Math.max(0, ...Object.values(state.goalsByCategory));
+			return state.longestHabitStreak;
 		case 'armageddon':
 			return state.armageddons;
 		case 'transcension':
@@ -91,10 +97,20 @@ export const useStatsStore = create<StatsStoreState>()(
 					totalGoalsCompleted: state.totalGoalsCompleted + 1,
 					goalsByArchetype: { ...state.goalsByArchetype, [goal.archetype]: (state.goalsByArchetype[goal.archetype] ?? 0) + 1 },
 					goalsByCategory: { ...state.goalsByCategory, [goal.category]: (state.goalsByCategory[goal.category] ?? 0) + 1 },
+					longestHabitStreak: goal.type === 'task' ? state.longestHabitStreak : Math.max(state.longestHabitStreak, goal.streak),
 				})),
-			recordPomodoro: seconds => set(state => ({ pomodoroSessions: state.pomodoroSessions + 1, pomodoroSeconds: state.pomodoroSeconds + seconds, longestPomodoroSeconds: Math.max(state.longestPomodoroSeconds, seconds) })),
-			recordSurvey: kind => set(state => (kind === 'check-in' ? { checkIns: state.checkIns + 1 } : { checkOuts: state.checkOuts + 1 })),
-			recordPrestige: kind => set(state => (kind === 'armageddon' ? { armageddons: state.armageddons + 1 } : { transcensions: state.transcensions + 1 })),
+			recordPomodoro: seconds => {
+				set(state => ({ pomodoroSessions: state.pomodoroSessions + 1, pomodoroSeconds: state.pomodoroSeconds + seconds, longestPomodoroSeconds: Math.max(state.longestPomodoroSeconds, seconds) }));
+				get().refreshAchievements();
+			},
+			recordSurvey: kind => {
+				set(state => (kind === 'check-in' ? { checkIns: state.checkIns + 1 } : { checkOuts: state.checkOuts + 1 }));
+				get().refreshAchievements();
+			},
+			recordPrestige: kind => {
+				set(state => (kind === 'armageddon' ? { armageddons: state.armageddons + 1 } : { transcensions: state.transcensions + 1 }));
+				get().refreshAchievements();
+			},
 			recordDragonDeath: entry => set(state => ({ dragonGraveyard: [entry, ...state.dragonGraveyard] })),
 			metricValue: metric => achievementMetric(get(), metric),
 			refreshAchievements: () => {
@@ -116,7 +132,16 @@ export const useStatsStore = create<StatsStoreState>()(
 			name: 'dragonfocus:stats',
 			storage: createJSONStorage(() => AsyncStorage),
 			partialize: state => ({ ...state, bestResources: serializeResources(state.bestResources) }),
-			merge: (persisted, current) => ({ ...current, ...(persisted as Partial<StatsStoreState>), bestResources: hydrateResources((persisted as { bestResources?: Partial<Record<ResourceId, string>> }).bestResources) }),
+			merge: (persisted, current) => {
+				const stored = persisted as Partial<StatsStoreState> & { bestResources?: Partial<Record<ResourceId, string>> };
+				const validAchievementIds = new Set(ACHIEVEMENTS.map(achievement => achievement.id));
+				return {
+					...current,
+					...stored,
+					bestResources: hydrateResources(stored.bestResources),
+					unlockedAchievementIds: (stored.unlockedAchievementIds ?? []).filter(id => validAchievementIds.has(id)),
+				};
+			},
 		},
 	),
 );

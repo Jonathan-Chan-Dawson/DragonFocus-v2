@@ -21,7 +21,7 @@ const resourceNames: Record<string, string> = {
 type PurchaseCosts = Partial<Record<string, Decimal>>;
 
 export const formatPurchaseCosts = (costs: PurchaseCosts) => Object.entries(costs)
-	.filter(([, amount]) => amount)
+	.filter(([, amount]) => amount && !amount.eq(0))
 	.map(([resource, amount]) => `${formatDecimal(amount!)} ${resourceNames[resource] ?? resource}`)
 	.join(' · ');
 
