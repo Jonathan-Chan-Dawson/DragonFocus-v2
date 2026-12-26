@@ -1,0 +1,51 @@
+import { ShellIcon, type ShellIconName } from '@/components/app-shell/ShellIcon';
+import { CuePressable } from '@/components/ui/CuePressable';
+import { appFonts, dragonTheme } from '@/constants/dragon-theme';
+import { useProductivityStore } from '@/store/store-productivity/_useProductivityStore';
+import { StyleSheet, Text, View } from 'react-native';
+
+const { colors, radius, space } = dragonTheme;
+
+function Tool({ icon, label, onPress, expanded }: { icon: ShellIconName; label: string; onPress: () => void; expanded?: boolean }) {
+	return (
+		<CuePressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ expanded }}
+			onPress={onPress} style={({ pressed }) => [styles.tool, expanded && styles.selected, pressed && styles.pressed]}>
+			<ShellIcon name={icon} size={19} color={colors.gold} />
+			<Text style={styles.label}>{label}</Text>
+		</CuePressable>
+	);
+}
+
+export function TimerActions({ expanded, onToggle }: { expanded: boolean; onToggle: () => void }) {
+	const timer = useProductivityStore(state => state.pomodoro);
+	const label = timer.isPaused ? 'Resume' : 'Pause';
+	return (
+		<>
+			<CuePressable cue={false} accessibilityRole="button" accessibilityLabel={label}
+				onPress={timer.isPaused ? timer.resume : timer.pause}
+				style={({ pressed }) => [styles.primary, timer.isPaused && styles.resume, pressed && styles.pressed]}>
+				<ShellIcon name={timer.isPaused ? 'play' : 'pause'} color={timer.isPaused ? colors.canvas : colors.ink} />
+				<Text style={[styles.primaryText, timer.isPaused && styles.dark]}>{label}</Text>
+			</CuePressable>
+			<View style={styles.bar}>
+				{timer.sessionMode !== 'wall' && <>
+					<Tool icon="timer" label={timer.timerHidden ? 'Show timer' : 'Hide timer'} onPress={() => timer.setTimerHidden(!timer.timerHidden)} />
+					<Tool icon={expanded ? 'up' : 'sliders'} label={expanded ? 'Less' : 'Options'} expanded={expanded} onPress={onToggle} />
+				</>}
+				<Tool icon="minimal" label="Hide controls" onPress={() => timer.setControlsHidden(true)} />
+			</View>
+		</>
+	);
+}
+
+const styles = StyleSheet.create({
+	primary: { flexDirection: 'row', gap: space.sm, justifyContent: 'center', alignItems: 'center', minHeight: 54, backgroundColor: colors.crimson, borderColor: colors.crimsonBright, borderWidth: 1, borderRadius: radius.medium },
+	resume: { backgroundColor: colors.gold, borderColor: colors.gold },
+	primaryText: { fontFamily: appFonts.semibold, fontSize: 16, color: colors.ink },
+	dark: { color: colors.canvas },
+	bar: { flexDirection: 'row', padding: 4, backgroundColor: '#1A1129E8', borderRadius: radius.medium, borderWidth: 1, borderColor: colors.line },
+	tool: { flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 56, paddingVertical: 6, gap: 4, borderRadius: radius.small },
+	selected: { backgroundColor: colors.surfaceRaised },
+	label: { color: colors.ink, fontFamily: appFonts.medium, fontSize: 12, textAlign: 'center' },
+	pressed: { opacity: 0.72 },
+});

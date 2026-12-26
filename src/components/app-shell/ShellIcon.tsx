@@ -3,6 +3,10 @@ import { memo } from 'react';
 import { Text } from 'react-native';
 
 const icons = {
+	pause: ['Ⅱ', 'M6 4h4v16H6zM14 4h4v16h-4z'],
+	play: ['▶', 'M6 3l14 9-14 9z'],
+	timer: ['◷', 'M12 5a8 8 0 1 0 0 16 8 8 0 0 0 0-16ZM12 9v4l3 2M10 2h4'],
+	minimal: ['⛶', 'M3 9h6V3m6 0v6h6M3 15h6v6m6 0v-6h6'],
 	menu: ['☰', 'M3 5h18M3 12h11m4 0h3M3 19h18'],
 	earth: ['◎', 'M2 12a10 10 0 1 0 20 0 10 10 0 1 0-20 0ZM12 2Q3 12 12 22Q21 12 12 2ZM2 12h20M5 5q7 4 14 0M5 19q7-4 14 0'],
 	lair: ['♜', 'M2 21h20M4 21V10L2 8V3h4v3h4V3h4v3h4V3h4v5l-2 2v11M4 10h16M9 21v-4a3 3 0 0 1 6 0v4'],
@@ -28,7 +32,7 @@ export const ShellIcon = memo(function ShellIcon({ name, color, size = 20 }: { n
 	if (typeof btoa !== 'function') {
 		return <Text accessible={false} style={{ fontSize: size, color }}>{symbol}</Text>;
 	}
-	const fill = name === 'energy' ? color : 'none';
+	const fill = name === 'energy' || name === 'play' || name === 'pause' ? color : 'none';
 	const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 24 24"><path fill="${fill}" stroke="${color}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="${path}"/></svg>`;
 	return <Image accessible={false} source={{ uri: 'data:image/svg+xml;base64,' + btoa(svg) }} style={{ width: size, height: size }} />;
 });
