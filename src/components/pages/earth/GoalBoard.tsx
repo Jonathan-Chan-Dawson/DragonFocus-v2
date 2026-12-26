@@ -74,9 +74,14 @@ export function GoalBoard({ completed }: { completed: boolean }) {
 					<SectionTitle title="Harvest rewards" detail={`${store.pendingHarvestIds.length} reward ${store.pendingHarvestIds.length === 1 ? 'bundle is' : 'bundles are'} ready. Normal shards: ${store.shardsHarvestedToday}/${isPremium ? 250 : 50} today. Harvest Challenge bonuses bypass the cap.`} action={<ActionButton compact tone="quiet" label={`Auto: ${store.autoHarvestEnabled ? 'On' : 'Off'}`} onPress={() => store.setAutoHarvest(!store.autoHarvestEnabled)} />} />
 					{mode === 'lock-in' ? <Text style={uiStyles.muted}>Reward amounts and harvesting stay hidden until Lock-In is disabled.</Text> : null}
 					<ActionButton
+						cue="reward"
 						label={`Harvest all (${store.pendingHarvestIds.length})`}
 						disabled={!store.pendingHarvestIds.length || mode === 'lock-in'}
-						onPress={() => setHarvestSummary(sumRewards(store.harvestAllPending(mode)))}
+						onPress={() => {
+							const rewards = store.harvestAllPending(mode);
+							setHarvestSummary(sumRewards(rewards));
+							return rewards.length > 0;
+						}}
 					/>
 				</Card>
 			: <View style={styles.surveyRow}>
@@ -88,7 +93,7 @@ export function GoalBoard({ completed }: { completed: boolean }) {
 	);
 }
 
-function GoalCard({ goal, completed, reward, rewardsHidden, onAction, onEdit, onRemove }: { goal: Goal; completed: boolean; reward?: GoalReward; rewardsHidden?: boolean; onAction: () => void; onEdit?: () => void; onRemove?: () => void }) {
+function GoalCard({ goal, completed, reward, rewardsHidden, onAction, onEdit, onRemove }: { goal: Goal; completed: boolean; reward?: GoalReward; rewardsHidden?: boolean; onAction: () => boolean; onEdit?: () => void; onRemove?: () => void }) {
 	const [deleting, setDeleting] = useState(false);
 	return (
 		<Animated.View entering={FadeInDown.duration(240)}>
@@ -111,7 +116,7 @@ function GoalCard({ goal, completed, reward, rewardsHidden, onAction, onEdit, on
 						<ActionButton compact tone="danger" label="Confirm deletion" onPress={onRemove} />
 						<ActionButton compact tone="quiet" label="Cancel" onPress={() => setDeleting(false)} />
 					</View> : <View style={styles.goalActions}>
-						<ActionButton compact tone={completed ? 'quiet' : 'primary'} label={completed ? 'Undo' : goal.type === 'special-habit' ? 'Automatic' : 'Done'} disabled={!completed && goal.type === 'special-habit'} onPress={onAction} />
+						<ActionButton cue={completed ? 'tap' : 'reward'} compact tone={completed ? 'quiet' : 'primary'} label={completed ? 'Undo' : goal.type === 'special-habit' ? 'Automatic' : 'Done'} disabled={!completed && goal.type === 'special-habit'} onPress={onAction} />
 						{onEdit ? <ActionButton compact tone="quiet" label="Edit" onPress={onEdit} /> : null}
 						{onRemove ? <ActionButton compact tone="quiet" label="Delete" onPress={() => setDeleting(true)} /> : null}
 					</View>}

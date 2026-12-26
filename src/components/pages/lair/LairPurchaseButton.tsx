@@ -1,10 +1,11 @@
+import { CuePressable } from '@/components/ui/CuePressable';
 import { ActionButton, uiStyles } from '@/components/ui/DragonUI';
 import { appFonts, dragonTheme } from '@/constants/dragon-theme';
 import type { ResourceAmounts } from '@/types/resources.types';
 import { formatDecimal } from '@/utils/decimal';
 import type Decimal from 'break_infinity.js';
 import { useState } from 'react';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Modal, StyleSheet, Text, View } from 'react-native';
 
 const { colors, radius, space } = dragonTheme;
 
@@ -33,23 +34,23 @@ export const missingPurchaseCosts = (costs: PurchaseCosts, resources: ResourceAm
 		return [`Need ${formatDecimal(amount.minus(current))} more ${resourceNames[resource] ?? resource}`];
 	});
 
-export function LairPurchaseButton({ label, compact = false, disabled = false, missing, onPress }: { label: string; compact?: boolean; disabled?: boolean; missing: readonly string[]; onPress: () => void }) {
+export function LairPurchaseButton({ label, compact = false, disabled = false, missing, onPress }: { label: string; compact?: boolean; disabled?: boolean; missing: readonly string[]; onPress: () => boolean }) {
 	const [visible, setVisible] = useState(false);
 	const reason = missing.length ? missing : ['This purchase is not available right now.'];
 	return (
 		<>
-			<ActionButton compact={compact} label={label} disabled={disabled} onDisabledPress={() => setVisible(true)} onPress={onPress} />
+			<ActionButton cue="purchase" compact={compact} label={label} disabled={disabled} onDisabledPress={() => setVisible(true)} onPress={onPress} />
 			<Modal visible={visible} transparent animationType="fade" onRequestClose={() => setVisible(false)}>
-				<Pressable style={styles.scrim} onPress={() => setVisible(false)}>
-					<Pressable style={styles.dialog} onPress={event => event.stopPropagation()}>
+				<CuePressable style={styles.scrim} onPress={() => setVisible(false)}>
+					<CuePressable cue={false} style={styles.dialog} onPress={event => event.stopPropagation()}>
 						<Text style={styles.title}>Cannot purchase yet</Text>
 						<Text style={uiStyles.muted}>You need the following before this purchase is available:</Text>
 						<View style={styles.requirements}>
 							{reason.map(requirement => <Text key={requirement} style={styles.requirement}>• {requirement}</Text>)}
 						</View>
 						<ActionButton compact label="Close" onPress={() => setVisible(false)} />
-					</Pressable>
-				</Pressable>
+					</CuePressable>
+				</CuePressable>
 			</Modal>
 		</>
 	);

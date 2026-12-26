@@ -1,11 +1,12 @@
 import { ShellIcon } from '@/components/app-shell/ShellIcon';
+import { CuePressable, type CuePressableProps } from './CuePressable';
 import { appFonts, dragonTheme } from '@/constants/dragon-theme';
 import { milestoneLabel } from '@/data/world-data/milestones';
 import { PAGE_UNLOCK_NOTICE_BY_ID } from '@/data/world-data/page-unlocks';
 import { useAppStore } from '@/store/useAppStore';
 import { useEffect, useRef, useState } from 'react';
 import type { PropsWithChildren, ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View, type LayoutRectangle, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
+import { ScrollView, StyleSheet, Text, View, type LayoutRectangle, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, { FadeIn, FadeInDown, LinearTransition, useReducedMotion, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 
 const { colors, radius, space } = dragonTheme;
@@ -46,13 +47,14 @@ export function SectionTitle({ title, detail, action }: { title: string; detail?
 	);
 }
 
-export function ActionButton({ label, tone = 'primary', compact = false, disabled, onPress, onDisabledPress, onPressIn, onPressOut, style, ...props }: PressableProps & { label: string; tone?: 'primary' | 'secondary' | 'danger' | 'quiet'; compact?: boolean; onDisabledPress?: () => void }) {
+export function ActionButton({ label, tone = 'primary', compact = false, disabled, cue, onPress, onDisabledPress, onPressIn, onPressOut, style, ...props }: CuePressableProps & { label: string; tone?: 'primary' | 'secondary' | 'danger' | 'quiet'; compact?: boolean; onDisabledPress?: () => void }) {
 	const scale = useSharedValue(1);
 	const animatedStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
 	return (
 		<Animated.View style={[animatedStyle, disabled && styles.disabled]}>
-			<Pressable
+			<CuePressable
 				{...props}
+				cue={disabled ? false : cue}
 				accessibilityRole="button"
 				accessibilityState={{ ...props.accessibilityState, disabled: Boolean(disabled) }}
 				disabled={Boolean(disabled && !onDisabledPress)}
@@ -70,16 +72,16 @@ export function ActionButton({ label, tone = 'primary', compact = false, disable
 				}}
 				style={state => [styles.button, styles[`button_${tone}`], compact && styles.buttonCompact, state.pressed && styles.pressed, typeof style === 'function' ? style(state) : style]}>
 				<Text style={[styles.buttonText, tone === 'secondary' && styles.buttonGoldText]}>{label}</Text>
-			</Pressable>
+			</CuePressable>
 		</Animated.View>
 	);
 }
 
 export function Chip({ label, selected = false, onPress, disabled = false }: { label: string; selected?: boolean; onPress?: () => void; disabled?: boolean }) {
 	return (
-		<Pressable accessibilityRole="button" accessibilityState={{ disabled, selected }} disabled={disabled} onPress={onPress} style={({ pressed }) => [styles.chip, selected && styles.chipSelected, disabled && styles.disabled, pressed && styles.pressed]}>
+		<CuePressable cue="select" accessibilityRole="button" accessibilityState={{ disabled, selected }} disabled={disabled} onPress={onPress} style={({ pressed }) => [styles.chip, selected && styles.chipSelected, disabled && styles.disabled, pressed && styles.pressed]}>
 			<Text style={[styles.chipText, selected && styles.chipTextSelected]}>{label}</Text>
-		</Pressable>
+		</CuePressable>
 	);
 }
 
@@ -126,7 +128,7 @@ export function TabStrip<T extends string>({ tabs, value, onChange, milestone = 
 					const warning = !locked && (Boolean(tab.actionWarning) || noticesInitialized && noticeIds.some(id => milestone >= (PAGE_UNLOCK_NOTICE_BY_ID[id]?.milestone ?? Number.POSITIVE_INFINITY) && !seenNoticeIds.includes(id)));
 					const unlock = milestoneLabel(tab.unlockMilestone ?? 0);
 					return (
-						<Pressable key={tab.id} disabled={locked}
+						<CuePressable cue="select" key={tab.id} disabled={locked}
 							accessibilityRole="tab" accessibilityState={{ selected, disabled: locked }}
 							accessibilityLabel={locked ? `${tab.label}, unlocks at milestone ${unlock}` : warning ? `${tab.label}, needs attention` : tab.label}
 							onLayout={event => {
@@ -144,19 +146,19 @@ export function TabStrip<T extends string>({ tabs, value, onChange, milestone = 
 							{locked && <Text style={styles.unlock}>M{unlock}</Text>}
 							{warning && <View style={styles.notice} />}
 							{selected && <Animated.View entering={FadeIn.duration(180)} style={styles.underline} />}
-						</Pressable>
+						</CuePressable>
 					);
 				})}
 			</ScrollView>
 			{canGoBack && (
-				<Pressable accessibilityRole="button" accessibilityLabel="Show previous tabs" style={[styles.pager, { left: 0 }]} onPress={() => move(-width * 0.7)}>
+				<CuePressable accessibilityRole="button" accessibilityLabel="Show previous tabs" style={[styles.pager, { left: 0 }]} onPress={() => move(-width * 0.7)}>
 					<ShellIcon name="left" size={17} color={colors.gold} />
-				</Pressable>
+				</CuePressable>
 			)}
 			{canGoForward && (
-				<Pressable accessibilityRole="button" accessibilityLabel="Show more tabs" style={[styles.pager, { right: 0 }]} onPress={() => move(width * 0.7)}>
+				<CuePressable accessibilityRole="button" accessibilityLabel="Show more tabs" style={[styles.pager, { right: 0 }]} onPress={() => move(width * 0.7)}>
 					<ShellIcon name="right" size={17} color={colors.gold} />
-				</Pressable>
+				</CuePressable>
 			)}
 		</View>
 	);

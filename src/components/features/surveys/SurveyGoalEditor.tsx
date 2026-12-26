@@ -76,7 +76,7 @@ export function SurveyGoalEditor({ kind, onGoalAdded }: { kind: 'check-in' | 'ch
 	);
 }
 
-function SurveyGoalCard({ goal, onComplete, onEdit, onRemove }: { goal: Goal; onComplete: () => void; onEdit: () => void; onRemove: () => void }) {
+function SurveyGoalCard({ goal, onComplete, onEdit, onRemove }: { goal: Goal; onComplete: () => boolean; onEdit: () => void; onRemove: () => void }) {
 	const [confirm, setConfirm] = useState(false);
 	return (
 		<Animated.View entering={FadeInDown.duration(220)}>
@@ -93,7 +93,7 @@ function SurveyGoalCard({ goal, onComplete, onEdit, onRemove }: { goal: Goal; on
 						{goal.description ? <Text style={uiStyles.muted}>{goal.description}</Text> : null}
 					</View>
 					<View style={styles.goalActions}>
-						<ActionButton compact label="Done" onPress={onComplete} />
+						<ActionButton cue="reward" compact label="Done" onPress={onComplete} />
 						<ActionButton compact tone="quiet" label="Edit" onPress={onEdit} />
 						{confirm ? <><ActionButton compact tone="danger" label="Confirm deletion" onPress={onRemove} /><ActionButton compact tone="quiet" label="Cancel" onPress={() => setConfirm(false)} /></> : <ActionButton compact tone="quiet" label="Remove" onPress={() => setConfirm(true)} />}
 					</View>

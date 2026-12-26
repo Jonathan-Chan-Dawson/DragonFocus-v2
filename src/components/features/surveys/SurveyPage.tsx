@@ -1,3 +1,4 @@
+import { CuePressable } from '@/components/ui/CuePressable';
 import { DragonSprite, Scenery } from '@/components/ui/Scenery';
 import { ActionButton, Card, Chip, EmptyState, ProgressBar, SectionTitle, uiStyles } from '@/components/ui/DragonUI';
 import { SurveyGoalEditor } from '@/components/features/surveys/SurveyGoalEditor';
@@ -12,7 +13,7 @@ import type { GameMode } from '@/types/world.types';
 import { decimal, formatDecimal } from '@/utils/decimal';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Modal, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Animated, { FadeInRight } from 'react-native-reanimated';
 import { useShallow } from 'zustand/react/shallow';
@@ -166,19 +167,21 @@ export function SurveyPage({ kind }: { kind: SurveyKind }) {
 	const harvestRewards = () => {
 		if (gameMode === 'lock-in') {
 			setHarvested(true);
-			return;
+			return false;
 		}
 		const rewards = goals.harvestAllPending(gameMode);
 		setRewardSummary(current => rewardTotal([current, ...rewards]));
 		setHarvestedGoalCount(current => current + rewards.length);
 		setHarvested(true);
+		return rewards.length > 0;
 	};
 	const closeSurvey = () => router.canGoBack() ? router.back() : router.replace('/(_tabs)/earth?tab=today');
 	const finish = () => {
 		if (isCheckIn) {
 			survey.completeCheckIn({ mood: mood || undefined, goalsAdded, reflection });
-			closeSurvey();
-		} else if (survey.completeCheckOut({ mood: mood || undefined, goalsHarvested: harvestedGoalCount, reflection, rewards: rewardSummary }, !requireCheckIn)) closeSurvey();
+		} else if (!survey.completeCheckOut({ mood: mood || undefined, goalsHarvested: harvestedGoalCount, reflection, rewards: rewardSummary }, !requireCheckIn)) return false;
+		closeSurvey();
+		return true;
 	};
 
 	if (!isCheckIn && requireCheckIn && !survey.checkInCompleted)
@@ -231,11 +234,11 @@ export function SurveyPage({ kind }: { kind: SurveyKind }) {
 							</View>
 							<View style={styles.moods}>
 								{currentGroup?.values.map(value => (
-									<Pressable key={value} accessibilityLabel={value} accessibilityRole="button" accessibilityState={{ selected: mood === value }}
+									<CuePressable cue="select" key={value} accessibilityLabel={value} accessibilityRole="button" accessibilityState={{ selected: mood === value }}
 										onPress={() => setMood(value === mood ? '' : value)} style={[styles.feeling, mood === value && styles.selectedFeeling]}>
 										<Text style={styles.face}>{MOOD_EMOJIS[value.toLowerCase()] || '💭'}</Text>
 										<Text style={styles.feelingName}>{titleCase(value)}</Text>
-									</Pressable>
+									</CuePressable>
 								))}
 							</View>
 							<Text accessibilityLiveRegion="polite" style={styles.moodGroupLabel}>{mood ? moodLabel(mood) + ' · −' + surveyFuryLoss(mood) + ' Fury' : 'Optional'}</Text>
@@ -272,14 +275,14 @@ export function SurveyPage({ kind }: { kind: SurveyKind }) {
 				{step > 0 ? <ActionButton tone="quiet" label="Back" onPress={() => moveStep(-1)} /> : <View />}
 				{step < totalSteps - 1 ?
 					<ActionButton label={hasDraft ? "Add and continue" : isHarvestStep ? "Review" : question === "mood" && !mood ? "Skip" : "Continue"} disabled={isHarvestStep && goals.pendingHarvestIds.length > 0 && gameMode !== 'lock-in'} onPress={() => moveStep(1)} />
-				:	<ActionButton label={isCheckIn ? 'Complete check-in' : 'Complete check-out'} onPress={finish} />}
+				:	<ActionButton cue="reward" label={isCheckIn ? 'Complete check-in' : 'Complete check-out'} onPress={finish} />}
 			</View>
 			<RewardPopup visible={isResultsStep && showRewards} isCheckIn={isCheckIn} mood={mood} rewards={rewardSummary} onClose={() => setShowRewards(false)} />
 		</SafeAreaView>
 	);
 }
 
-function HarvestReview({ goals, pendingCount, gameMode, harvested, onRestore, onHarvest }: { goals: Goal[]; pendingCount: number; gameMode: GameMode; harvested: boolean; onRestore: (id: string) => boolean; onHarvest: () => void }) {
+function HarvestReview({ goals, pendingCount, gameMode, harvested, onRestore, onHarvest }: { goals: Goal[]; pendingCount: number; gameMode: GameMode; harvested: boolean; onRestore: (id: string) => boolean; onHarvest: () => boolean }) {
 	return (
 		<Card accent="gold">
 			<Text style={styles.questionTitle}>Collect rewards</Text>
@@ -296,7 +299,7 @@ function HarvestReview({ goals, pendingCount, gameMode, harvested, onRestore, on
 			:	<EmptyState icon={harvested ? '✦' : '○'} title={harvested ? 'Rewards harvested' : 'No completed goals yet'} description={harvested ? 'Your confirmed rewards are ready in the results.' : 'Go back to mark a goal done, or continue.'} />}
 			{gameMode === 'lock-in' ?
 				<Text style={uiStyles.muted}>Lock-In keeps rewards hidden until the mode ends.</Text>
-			:	<ActionButton label={harvested && !pendingCount ? 'Rewards harvested' : `Harvest ${pendingCount} reward${pendingCount === 1 ? '' : 's'}`} disabled={!pendingCount} onPress={onHarvest} />}
+			:	<ActionButton cue="reward" label={harvested && !pendingCount ? 'Rewards harvested' : `Harvest ${pendingCount} reward${pendingCount === 1 ? '' : 's'}`} disabled={!pendingCount} onPress={onHarvest} />}
 		</Card>
 	);
 }
@@ -327,12 +330,12 @@ function SurveyResults({ isCheckIn, mood, goalsAdded, pendingGoalCount, harveste
 function RewardPopup({ visible, isCheckIn, mood, rewards, onClose }: { visible: boolean; isCheckIn: boolean; mood: string; rewards: SurveyRewardSummary; onClose: () => void }) {
 	return (
 		<Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-			<Pressable style={styles.rewardScrim} onPress={onClose}>
-				<Pressable style={styles.rewardModal} onPress={event => event.stopPropagation()}>
+			<CuePressable style={styles.rewardScrim} onPress={onClose}>
+				<CuePressable cue={false} style={styles.rewardModal} onPress={event => event.stopPropagation()}>
 					<ScrollView contentContainerStyle={{ gap: space.sm }}>
 					<View style={styles.rewardModalHeader}>
 						<View><Text style={styles.rewardEyebrow}>SURVEY REWARDS</Text><Text style={styles.rewardTitle}>{isCheckIn ? 'Check-In Results' : 'Check-Out Results'}</Text></View>
-						<Pressable accessibilityRole="button" accessibilityLabel="Close rewards" onPress={onClose}><Text style={styles.rewardClose}>×</Text></Pressable>
+						<CuePressable accessibilityRole="button" accessibilityLabel="Close rewards" onPress={onClose}><Text style={styles.rewardClose}>×</Text></CuePressable>
 					</View>
 					<RewardRow label="Mood · Fury change" value={mood ? `-${surveyFuryLoss(mood)}` : "0"} />
 					{!isCheckIn ?
@@ -347,8 +350,8 @@ function RewardPopup({ visible, isCheckIn, mood, rewards, onClose }: { visible: 
 					<Text style={styles.rewardNote}>Linked survey and Pomodoro special goals are checked off automatically when their event happens.</Text>
 					<ActionButton label="Continue" onPress={onClose} />
 					</ScrollView>
-				</Pressable>
-			</Pressable>
+				</CuePressable>
+			</CuePressable>
 		</Modal>
 	);
 }

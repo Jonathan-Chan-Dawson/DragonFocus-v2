@@ -7,6 +7,7 @@
     "@react-native-async-storage/async-storage": "2.2.0",
     "break_infinity.js": "^2.2.0",
     "expo": "~56.0.20",
+    "expo-audio": "~56.0.13",
     "expo-constants": "~56.0.18",
     "expo-device": "~56.0.4",
     "expo-font": "~56.0.7",
@@ -45,7 +46,7 @@
     "ios": "expo start --ios",
     "web": "expo start --web",
     "lint": "expo lint",
-    "test": "node --test scripts/game.test.cjs",
+    "test": "node --test scripts/game.test.cjs scripts/audio.test.cjs",
     "preview": "expo serve --port 4173"
   },
   "private": true

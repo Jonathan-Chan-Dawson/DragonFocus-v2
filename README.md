@@ -22,3 +22,7 @@ Use the Dragon Focus project (`dragon-focus`) in Prelint for product decisions. 
 ## Art
 
 The landing illustration, cavern and transparent stage atlas are separate files under `assets/images`. The atlas order and crop offsets live in `src/components/ui/Scenery.tsx`. Painted scenery and No Sprites Mode can be changed independently in Options.
+
+## Audio
+
+Open **Settings → General → Audio** to enable music or adjust effects and timer chimes. See the [audio plan and file guide](docs/audio.md) for the playback architecture, cue catalogue and manual checks. Run `npm test` for both game and audio tests.

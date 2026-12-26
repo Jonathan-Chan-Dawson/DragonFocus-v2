@@ -1,3 +1,4 @@
+import { AudioManager } from '@/audio/AudioManager';
 import { ActivityIndicator, Button, Text, View } from 'react-native';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { appStoreSlices, useAppStore } from '@/store/useAppStore';
@@ -43,6 +44,7 @@ export default function RootLayout() {
 	return (
 		<GestureHandlerRootView style={{ flex: 1, backgroundColor: dragonTheme.colors.canvas }}>
 			<StatusBar style="light" />
+			<AudioManager />
 			<AppManagers />
 			<Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: dragonTheme.colors.canvas }, animation: 'fade' }}>
 				<Stack.Screen name="index" />

@@ -61,8 +61,8 @@ export default function FocusSessionRoute() {
 				{confirm ? <Card style={styles.controls}>
 					<Text style={styles.title}>{pomodoro.status === "countdown-break" ? "End this break?" : "End this session?"}</Text>
 					{mode !== "wall" && <Text style={styles.detail}>{formatClock(pomodoro.elapsedSeconds)} elapsed</Text>}
-					{pomodoro.status !== "countdown-break" && <ActionButton label="Save focused time" onPress={() => pomodoro.endSession(true)} />}
-					<ActionButton tone="danger" label={pomodoro.status === "countdown-break" ? "End break" : "Discard session"} onPress={() => pomodoro.endSession(false)} />
+					{pomodoro.status !== "countdown-break" && <ActionButton cue={false} label="Save focused time" onPress={() => pomodoro.endSession(true)} />}
+					<ActionButton cue={false} tone="danger" label={pomodoro.status === "countdown-break" ? "End break" : "Discard session"} onPress={() => pomodoro.endSession(false)} />
 					<ActionButton tone="quiet" label="Keep going" onPress={() => setConfirm(false)} />
 				</Card> : <>
 				<Animated.View entering={FadeIn.duration(400)} style={[styles.dial, { width: diameter, height: diameter }]}>
@@ -78,7 +78,7 @@ export default function FocusSessionRoute() {
 				{mode !== 'wall' && !pomodoro.controlsHidden && <Text style={styles.detail}>{copy.detail}</Text>}
 				{!pomodoro.controlsHidden ?
 					<View style={styles.controls}>
-						<ActionButton label={pomodoro.isPaused ? 'Resume' : 'Pause'} onPress={pomodoro.isPaused ? pomodoro.resume : pomodoro.pause} />
+						<ActionButton cue={false} label={pomodoro.isPaused ? 'Resume' : 'Pause'} onPress={pomodoro.isPaused ? pomodoro.resume : pomodoro.pause} />
 						<View style={styles.actions}>
 							{mode !== 'wall' && <ActionButton compact tone="quiet" label={pomodoro.timerHidden ? 'Show timer' : 'Hide timer'} onPress={() => pomodoro.setTimerHidden(!pomodoro.timerHidden)} />}
 							{mode !== 'wall' && !countUp && <ActionButton compact tone="quiet" label={more ? 'Less' : 'Adjust'} accessibilityState={{ expanded: more }} onPress={() => setMore(!more)} />}
@@ -91,8 +91,8 @@ export default function FocusSessionRoute() {
 						}
 						{more && mode === 'pomodoro' && pomodoro.status !== 'countdown-break' ?
 							<View style={styles.actions}>
-								<ActionButton tone="secondary" label={`Break · ${pomodoro.shortBreakSeconds / 60} min`} onPress={() => { pomodoro.endSession(true); pomodoro.startBreak('short'); }} />
-								<ActionButton tone="secondary" label={`Break · ${pomodoro.longBreakSeconds / 60} min`} onPress={() => { pomodoro.endSession(true); pomodoro.startBreak('long'); }} />
+								<ActionButton cue={false} tone="secondary" label={`Break · ${pomodoro.shortBreakSeconds / 60} min`} onPress={() => { pomodoro.endSession(true); pomodoro.startBreak('short'); }} />
+								<ActionButton cue={false} tone="secondary" label={`Break · ${pomodoro.longBreakSeconds / 60} min`} onPress={() => { pomodoro.endSession(true); pomodoro.startBreak('long'); }} />
 							</View>
 						: null}
 					</View>
@@ -102,7 +102,7 @@ export default function FocusSessionRoute() {
 					<Text style={styles.goalsTitle}>Pinned goals · {pinnedGoals.length}</Text>
 					{pinnedGoals.map(goal => <View key={goal.id} style={styles.goalRow}>
 						<Text style={styles.goalTitle}>{goal.title}</Text>
-						<ActionButton compact label="Done" accessibilityLabel={'Complete ' + goal.title} onPress={() => completeGoal(goal.id)} />
+						<ActionButton cue="reward" compact label="Done" accessibilityLabel={'Complete ' + goal.title} onPress={() => completeGoal(goal.id)} />
 					</View>)}
 				</Card>}
 				{mode !== 'wall' && <Card style={styles.goals}>

@@ -1,3 +1,4 @@
+import { clampVolume, DEFAULT_AUDIO_PREFERENCES, type AudioPreferences } from '@/audio/preferences';
 import type { NumberFormatStyle } from '@/utils/number-abbreviation';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create, type StateCreator } from 'zustand';
@@ -31,14 +32,12 @@ export const appStoreSlices = {
 
 export type AppStoreSlices = typeof appStoreSlices;
 
-export interface AppStoreState {
+export interface AppStoreState extends AudioPreferences {
 	version: 5;
 	hasEntered: boolean;
 	startedAt?: string;
 	theme: 'system' | 'light' | 'dark';
 	autoHarvest: boolean;
-	soundEffectsVolume: number;
-	musicVolume: number;
 	brightness: number;
 	progressUpdateFrequencyHz: ProgressUpdateFrequency;
 	requireDailyCheckIn: boolean;
@@ -59,6 +58,12 @@ export interface AppStoreState {
 	slices: AppStoreSlices;
 	setTheme: (theme: AppStoreState['theme']) => void;
 	setAutoHarvest: (enabled: boolean) => void;
+	setAudioMuted: (muted: boolean) => void;
+	setMusicEnabled: (enabled: boolean) => void;
+	setEffectsEnabled: (enabled: boolean) => void;
+	setFocusMusicEnabled: (enabled: boolean) => void;
+	setChimesEnabled: (enabled: boolean) => void;
+	setChimeVolume: (volume: number) => void;
 	setSoundEffectsVolume: (volume: number) => void;
 	setMusicVolume: (volume: number) => void;
 	setBrightness: (brightness: number) => void;
@@ -117,8 +122,7 @@ const createAppPreferencesSlice: AppSlice<
 	| 'startedAt'
 	| 'theme'
 	| 'autoHarvest'
-	| 'soundEffectsVolume'
-	| 'musicVolume'
+	| keyof AudioPreferences
 	| 'brightness'
 	| 'progressUpdateFrequencyHz'
 	| 'requireDailyCheckIn'
@@ -139,6 +143,12 @@ const createAppPreferencesSlice: AppSlice<
 	| 'slices'
 	| 'setTheme'
 	| 'setAutoHarvest'
+	| 'setAudioMuted'
+	| 'setMusicEnabled'
+	| 'setEffectsEnabled'
+	| 'setFocusMusicEnabled'
+	| 'setChimesEnabled'
+	| 'setChimeVolume'
 	| 'setSoundEffectsVolume'
 	| 'setMusicVolume'
 	| 'setBrightness'
@@ -165,8 +175,7 @@ const createAppPreferencesSlice: AppSlice<
 	startedAt: undefined,
 	theme: 'system',
 	autoHarvest: false,
-	soundEffectsVolume: 0.8,
-	musicVolume: 0.5,
+	...DEFAULT_AUDIO_PREFERENCES,
 	brightness: 1,
 	progressUpdateFrequencyHz: DEFAULT_PROGRESS_UPDATE_FREQUENCY,
 	requireDailyCheckIn: true,
@@ -187,8 +196,14 @@ const createAppPreferencesSlice: AppSlice<
 	slices: appStoreSlices,
 	setTheme: theme => set({ theme }),
 	setAutoHarvest: autoHarvest => set({ autoHarvest }),
-	setSoundEffectsVolume: soundEffectsVolume => set({ soundEffectsVolume: Math.max(0, Math.min(1, soundEffectsVolume)) }),
-	setMusicVolume: musicVolume => set({ musicVolume: Math.max(0, Math.min(1, musicVolume)) }),
+	setAudioMuted: audioMuted => set({ audioMuted }),
+	setMusicEnabled: musicEnabled => set({ musicEnabled }),
+	setEffectsEnabled: effectsEnabled => set({ effectsEnabled }),
+	setFocusMusicEnabled: focusMusicEnabled => set({ focusMusicEnabled }),
+	setChimesEnabled: chimesEnabled => set({ chimesEnabled }),
+	setChimeVolume: volume => set({ chimeVolume: clampVolume(volume) }),
+	setSoundEffectsVolume: volume => set({ soundEffectsVolume: clampVolume(volume) }),
+	setMusicVolume: volume => set({ musicVolume: clampVolume(volume) }),
 	setBrightness: brightness => set({ brightness: Math.max(0.5, Math.min(1.2, brightness)) }),
 	setProgressUpdateFrequency: progressUpdateFrequencyHz => {
 		if (isProgressUpdateFrequency(progressUpdateFrequencyHz)) set({ progressUpdateFrequencyHz });
@@ -227,7 +242,7 @@ const createAppResetSlice: AppSlice<'resetEverything'> = set => ({
 		usePremiumStore.getState().reset();
 		useDevelopmentStore.getState().temporaryCheats.reset();
 		await AsyncStorage.multiRemove(storageKeys);
-		set({ version: 5, hasEntered: false, startedAt: undefined, theme: 'system', autoHarvest: false, soundEffectsVolume: 0.8, musicVolume: 0.5, brightness: 1, progressUpdateFrequencyHz: DEFAULT_PROGRESS_UPDATE_FREQUENCY, requireDailyCheckIn: true, requireDailyCheckOut: false, reverseItemLayout: false, secondaryPanelLayout: 'horizontal', showNewsBar: true, showScenery: true, backgroundStyle: 'nexus', dragonCosmetic: 'classic', weatherEffects: { rain: false, tremors: false, brightness: false }, noSpritesMode: false, numberFormat: 'short', lastOpenedAt: new Date().toISOString(), seenGovernmentLogIds: [], pageUnlockNoticesInitialized: false, seenPageUnlockNoticeIds: [] });
+		set({ version: 5, hasEntered: false, startedAt: undefined, theme: 'system', autoHarvest: false, ...DEFAULT_AUDIO_PREFERENCES, brightness: 1, progressUpdateFrequencyHz: DEFAULT_PROGRESS_UPDATE_FREQUENCY, requireDailyCheckIn: true, requireDailyCheckOut: false, reverseItemLayout: false, secondaryPanelLayout: 'horizontal', showNewsBar: true, showScenery: true, backgroundStyle: 'nexus', dragonCosmetic: 'classic', weatherEffects: { rain: false, tremors: false, brightness: false }, noSpritesMode: false, numberFormat: 'short', lastOpenedAt: new Date().toISOString(), seenGovernmentLogIds: [], pageUnlockNoticesInitialized: false, seenPageUnlockNoticeIds: [] });
 	},
 });
 

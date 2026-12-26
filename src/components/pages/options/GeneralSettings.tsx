@@ -10,7 +10,15 @@ import { confirmAction } from '@/components/ui/confirmAction';
 import { useState } from 'react';
 import { Text, TextInput, View } from 'react-native';
 import { styles } from './options.styles';
+import { AudioSettings } from './AudioSettings';
 import { PROGRESS_UPDATE_FREQUENCIES } from '@/constants/update-frequency.constants';
+
+const GROUPS = [
+	{ id: 'appearance', label: 'Appearance' },
+	{ id: 'play', label: 'Game modes' },
+	{ id: 'audio', label: 'Audio' },
+	{ id: 'device', label: 'Device' },
+] as const;
 
 const MODES: readonly { id: GameMode; label: string; milestone: number; summary: string }[] = [
 	{ id: 'easy', label: 'Easy', milestone: 0, summary: 'Normal production, population, harvests, and Fury.' },
@@ -27,7 +35,7 @@ export function GeneralSettings() {
 	const world = useWorldStore(state => state.optionsStore);
 	const setDragon = useWorldStore(state => state.resourceStore.setDragon);
 	const milestone = useProductionStore(state => state.unlockState.milestone);
-	const [group, setGroup] = useState<'appearance' | 'play' | 'device'>('appearance');
+	const [group, setGroup] = useState<(typeof GROUPS)[number]['id']>('appearance');
 	const [timerDays, setTimerDays] = useState('1');
 	const selectedMode = MODES.find(mode => mode.id === world.gameMode)!;
 	const chooseMode = (mode: GameMode) => {
@@ -46,15 +54,9 @@ export function GeneralSettings() {
 		<>
 			<PageIntro eyebrow="Preferences" title="Make it yours" />
 			<View style={uiStyles.wrap}>
-				{(["appearance", "play", "device"] as const).map(id => <Chip key={id} selected={group === id} label={id === "appearance" ? "Appearance" : id === "play" ? "Game modes" : "Device"} onPress={() => setGroup(id)} />)}
+				{GROUPS.map(({ id, label }) => <Chip key={id} selected={group === id} label={label} onPress={() => setGroup(id)} />)}
 			</View>
-			{group === "device" && <>
-			<Card>
-				<SectionTitle title="Audio" detail="Saved volume preferences. Audio playback is unavailable in this build." />
-				<SettingSlider label="Music volume" value={app.musicVolume} onChange={app.setMusicVolume} />
-				<SettingSlider label="Sound effects volume" value={app.soundEffectsVolume} onChange={app.setSoundEffectsVolume} />
-			</Card>
-			</>}
+			{group === 'audio' && <AudioSettings />}
 			{group === "appearance" && <>
 			<Card>
 				<SectionTitle title="Display" />

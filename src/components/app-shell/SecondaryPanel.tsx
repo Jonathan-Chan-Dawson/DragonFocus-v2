@@ -1,3 +1,4 @@
+import { CuePressable } from '@/components/ui/CuePressable';
 import { ShellIcon } from './ShellIcon';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { spellSizeIcon } from '@/components/app-shell/spell-icons';
@@ -19,7 +20,7 @@ import { useWorldStore } from '@/store/store-world/_useWorldStore';
 import type { AppActivity } from '@/types/world.types';
 import { formatDecimal } from '@/utils/decimal';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { useShallow } from 'zustand/react/shallow';
 
 export type PanelMode = 'world' | 'population' | 'goals' | 'resources' | 'spells';
@@ -124,11 +125,11 @@ export function SecondaryPanel({ mode, configure }: { mode: PanelMode; configure
 
 	return (
 		<View style={styles.panel}>
-			<Pressable accessibilityRole="button" accessibilityLabel="Configure information panel" onPress={configure}
+			<CuePressable accessibilityRole="button" accessibilityLabel="Configure information panel" onPress={configure}
 				style={({ pressed }) => [styles.heading, pressed && styles.pressed]}>
 				<Text style={styles.headingTitle}>{panelCopy}</Text>
 				<View style={styles.configure}><Text style={styles.change}>Switch panel</Text><ShellIcon name="sliders" color={colors.gold} size={17} /></View>
-			</Pressable>
+			</CuePressable>
 			<View style={styles.entryContent}>
 				{entries.map(entry => <PanelItem key={entry.id} entry={entry} selected={selectedId === entry.id} vertical={panelLayout === 'vertical'} compact={mode === 'goals' || mode === 'spells'} onPress={() => setSelectedId(current => current === entry.id ? undefined : entry.id)} />)}
 			</View>
@@ -140,13 +141,13 @@ export function SecondaryPanel({ mode, configure }: { mode: PanelMode; configure
 
 function PanelItem({ entry, selected, vertical = false, compact = false, onPress }: { entry: PanelEntry; selected: boolean; vertical?: boolean; compact?: boolean; onPress: () => void }) {
 	return (
-		<Pressable accessibilityRole="button" accessibilityLabel={`${entry.label}, ${entry.value ?? ''}`} accessibilityState={{ expanded: selected }} onPress={onPress} style={({ pressed }) => [styles.panelItem, compact && styles.compact, vertical && styles.panelItemColumn, selected && { borderColor: entry.color }, (pressed || selected) && styles.pressed]}>
+		<CuePressable accessibilityRole="button" accessibilityLabel={`${entry.label}, ${entry.value ?? ''}`} accessibilityState={{ expanded: selected }} onPress={onPress} style={({ pressed }) => [styles.panelItem, compact && styles.compact, vertical && styles.panelItemColumn, selected && { borderColor: entry.color }, (pressed || selected) && styles.pressed]}>
 			<Text style={[styles.panelIcon, { color: entry.color }]}>{entry.icon}</Text>
 			<View style={[styles.panelCopy, vertical && styles.panelCopyColumn]}>
 			<Text numberOfLines={2} adjustsFontSizeToFit style={[styles.panelLabel, vertical && styles.centered]}>{entry.label}</Text>
 			<Text numberOfLines={1} adjustsFontSizeToFit style={[styles.panelValue, vertical && styles.centered, { color: entry.color }]}>{entry.value ?? ''}</Text>
 			</View>
-		</Pressable>
+		</CuePressable>
 	);
 }
 

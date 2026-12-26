@@ -1,3 +1,4 @@
+import { CuePressable } from '@/components/ui/CuePressable';
 import { DragonSprite } from '@/components/ui/Scenery';
 import { useOfflineProgressStore } from '@/store/store-offline-progress/_useOfflineProgressStore';
 import { useOnlineProgressStore } from '@/store/store-online-progress/_useOnlineProgressStore';
@@ -6,7 +7,7 @@ import { useAppStore } from '@/store/useAppStore';
 import { useProductivityStore } from '@/store/store-productivity/_useProductivityStore';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { AppState, type AppStateStatus } from 'react-native';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Modal, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { formatDecimal, setDefaultDecimalFormat } from '@/utils/decimal';
 import { GOVERNMENT_LOGS } from '@/data/world-data/government-logs';
 import { MILESTONES, milestoneForEnergy, milestoneLabel } from '@/data/world-data/milestones';
@@ -163,14 +164,14 @@ export function AppManagers() {
 						<Text style={managerStyles.title}>{lifecycleCopy?.title}</Text>
 						<Text style={managerStyles.body}>{lifecycleCopy?.body}</Text>
 						{lifecyclePhase === "spawn" && <TextInput accessibilityLabel="Dragon name" maxLength={32} autoCapitalize="words" value={companionName} onChangeText={setCompanionName} returnKeyType="done" placeholder="Ember" placeholderTextColor={dragonTheme.colors.muted} style={managerStyles.name} />}
-						<Pressable accessibilityRole="button" style={managerStyles.button} onPress={handleLifecycleAction}>
+						<CuePressable cue={lifecyclePhase === 'bury' ? 'tap' : false} accessibilityRole="button" style={managerStyles.button} onPress={handleLifecycleAction}>
 							<Text style={managerStyles.buttonText}>{lifecycleCopy?.button}</Text>
-						</Pressable>
+						</CuePressable>
 					</View>
 				</ScrollView>
 			</Modal>
 			<Modal visible={!focusing && !lifecycleCopy && Boolean(log)} transparent animationType="fade">
-				<View style={managerStyles.scrim}><View style={managerStyles.card}><Text style={managerStyles.eyebrow}>SECRET GOVERNMENT LOG · MILESTONE {log ? milestoneLabel(log.milestone) : ''}</Text><Text style={managerStyles.title}>{log?.title}</Text><Text style={managerStyles.body}>{log?.body}</Text><Pressable style={managerStyles.button} onPress={() => pendingLogs.forEach(item => useAppStore.getState().dismissGovernmentLog(item.id))}><Text style={managerStyles.buttonText}>{pendingLogs.length > 1 ? `Acknowledge ${pendingLogs.length} files` : 'Acknowledge'}</Text></Pressable></View></View>
+				<View style={managerStyles.scrim}><View style={managerStyles.card}><Text style={managerStyles.eyebrow}>SECRET GOVERNMENT LOG · MILESTONE {log ? milestoneLabel(log.milestone) : ''}</Text><Text style={managerStyles.title}>{log?.title}</Text><Text style={managerStyles.body}>{log?.body}</Text><CuePressable style={managerStyles.button} onPress={() => pendingLogs.forEach(item => useAppStore.getState().dismissGovernmentLog(item.id))}><Text style={managerStyles.buttonText}>{pendingLogs.length > 1 ? `Acknowledge ${pendingLogs.length} files` : 'Acknowledge'}</Text></CuePressable></View></View>
 			</Modal>
 			<Modal visible={!focusing && !lifecycleCopy && Boolean(specialReward) && !log} transparent animationType="fade" onRequestClose={() => useProductivityStore.getState().goals.dismissSpecialRewardNotification()}>
 				<View style={managerStyles.scrim}>
@@ -183,7 +184,7 @@ export function AppManagers() {
 							{specialReward && specialReward.reward.darkEnergy !== '0' ? <Text style={managerStyles.reward}>◈ +{formatDecimal(specialReward.reward.darkEnergy)} Dark Energy</Text> : null}
 							{specialReward && specialReward.reward.shards !== '0' ? <Text style={managerStyles.reward}>◆ +{formatDecimal(specialReward.reward.shards)} Crimson Shards</Text> : null}
 						</View>
-						<Pressable style={managerStyles.button} onPress={() => useProductivityStore.getState().goals.dismissSpecialRewardNotification()}><Text style={managerStyles.buttonText}>Collect</Text></Pressable>
+						<CuePressable cue="reward" style={managerStyles.button} onPress={() => useProductivityStore.getState().goals.dismissSpecialRewardNotification()}><Text style={managerStyles.buttonText}>Collect</Text></CuePressable>
 					</View>
 				</View>
 			</Modal>
@@ -200,7 +201,7 @@ export function AppManagers() {
 							{harvestReward && harvestReward.reward.quarks !== '0' ? <Text style={managerStyles.reward}>◌ +{formatDecimal(harvestReward.reward.quarks)} Quarks</Text> : null}
 							{harvestReward && harvestReward.reward.furyReduction !== '0' ? <Text style={managerStyles.reward}>♥ −{formatDecimal(harvestReward.reward.furyReduction)} Fury</Text> : null}
 						</View>
-						<Pressable style={managerStyles.button} onPress={() => useProductivityStore.getState().goals.dismissHarvestRewardNotification()}><Text style={managerStyles.buttonText}>Collect</Text></Pressable>
+						<CuePressable cue="reward" style={managerStyles.button} onPress={() => useProductivityStore.getState().goals.dismissHarvestRewardNotification()}><Text style={managerStyles.buttonText}>Collect</Text></CuePressable>
 					</View>
 				</View>
 			</Modal>

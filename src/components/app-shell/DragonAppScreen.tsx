@@ -1,3 +1,4 @@
+import { CuePressable } from '@/components/ui/CuePressable';
 import { ShellIcon } from './ShellIcon';
 import { formatDecimal } from '@/utils/decimal';
 import { useProductivityStore } from '@/store/store-productivity/_useProductivityStore';
@@ -11,7 +12,7 @@ import { useWorldStore } from '@/store/store-world/_useWorldStore';
 import { useAppStore } from '@/store/useAppStore';
 import { router, useLocalSearchParams } from 'expo-router';
 import type { PropsWithChildren } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewProps } from 'react-native';
+import { Modal, ScrollView, StyleSheet, Text, View, type ScrollViewProps } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { FadeInDown, cancelAnimation, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
 import { useEffect, useRef, useState } from 'react';
@@ -104,7 +105,7 @@ export function DragonAppScreen({ title, panel, children, scrollProps, simple }:
 			</ScrollView>
 			<MenuModal visible={menuOpen} title="Dragon Focus" onClose={() => setMenuOpen(false)}>
 				{menuItems.filter(item => milestone >= item.milestone).map(({ label, href }) => (
-					<Pressable
+					<CuePressable
 						key={label}
 						accessibilityRole="button"
 						style={({ pressed }) => [styles.menuRow, pressed && styles.menuRowSelected]}
@@ -114,12 +115,13 @@ export function DragonAppScreen({ title, panel, children, scrollProps, simple }:
 						}}>
 						<Text style={styles.menuLabel}>{label}</Text>
 						<ShellIcon name="right" size={16} color={colors.gold} />
-					</Pressable>
+					</CuePressable>
 				))}
 			</MenuModal>
 			<MenuModal visible={panelOpen} title="Information panel" onClose={() => setPanelOpen(false)}>
 				{available.map(choice => (
-					<Pressable
+					<CuePressable
+						cue="select"
 						key={choice.id}
 						accessibilityRole="button"
 						accessibilityState={{ selected: choice.id === panelMode }}
@@ -130,7 +132,7 @@ export function DragonAppScreen({ title, panel, children, scrollProps, simple }:
 						}}>
 						<Text style={styles.menuLabel}>{choice.label}</Text>
 						<Text style={styles.chevron}>{choice.id === panelMode ? '●' : '○'}</Text>
-					</Pressable>
+					</CuePressable>
 				))}
 			</MenuModal>
 			{weatherEffects.rain ? <Text pointerEvents="none" accessibilityElementsHidden style={styles.rain}>· ︙ · ︙ · ︙ · ︙ · ︙ ·{`\n`}︙ · ︙ · ︙ · ︙ · ︙{`\n`}· ︙ · ︙ · ︙ · ︙ ·{`\n`}︙ · ︙ · ︙ · ︙ · ︙</Text> : null}
@@ -149,15 +151,15 @@ function DashboardHeader({ title, milestone, expanded, onMenu, onToggle }: {
 	return (
 		<View style={styles.header}>
 			<View style={styles.headerInner}>
-				<Pressable accessibilityRole="button" accessibilityLabel="Open menu" onPress={onMenu}
+				<CuePressable accessibilityRole="button" accessibilityLabel="Open menu" onPress={onMenu}
 					style={({ pressed }) => [styles.iconButton, pressed && styles.menuRowSelected]}>
 					<ShellIcon name="menu" color={colors.gold} />
-				</Pressable>
+				</CuePressable>
 				<View style={styles.heading}>
 					<Text numberOfLines={1} adjustsFontSizeToFit style={styles.headerTitle}>{title}</Text>
 					<Text numberOfLines={1} adjustsFontSizeToFit style={styles.level}>◆  MILESTONE {milestoneLabel(milestone)}</Text>
 				</View>
-				<Pressable accessibilityRole="button" accessibilityState={{ expanded }}
+				<CuePressable accessibilityRole="button" accessibilityState={{ expanded }}
 					accessibilityLabel={`${energy} Energy, ${shards} Shards. ${expanded ? 'Collapse' : 'Expand'} information panel`}
 					onPress={onToggle} style={({ pressed }) => [styles.wallet, (expanded || pressed) && styles.walletActive]}>
 					<View style={styles.currency}>
@@ -170,7 +172,7 @@ function DashboardHeader({ title, milestone, expanded, onMenu, onToggle }: {
 						<Text numberOfLines={1} adjustsFontSizeToFit style={styles.amount}>{shards}</Text>
 					</View>
 					<ShellIcon name={expanded ? 'up' : 'down'} color={colors.gold} size={15} />
-				</Pressable>
+				</CuePressable>
 			</View>
 			<View accessibilityRole="progressbar" accessibilityLabel="Energy towards next milestone"
 				accessibilityValue={{ min: 0, max: 100, now: Math.round(percent) }} style={styles.track}>
@@ -185,13 +187,13 @@ function MenuModal({ visible, title, onClose, children }: PropsWithChildren<{ vi
 	return (
 		<Modal visible={visible} transparent animationType={reduced ? 'none' : 'fade'} onRequestClose={onClose}>
 			<View style={styles.scrim}>
-				<Pressable accessible={false} style={StyleSheet.absoluteFill} onPress={onClose} />
+				<CuePressable accessible={false} style={StyleSheet.absoluteFill} onPress={onClose} />
 				<Animated.View entering={FadeInDown.duration(240)} style={styles.drawer}>
 					<View style={styles.drawerHeader}>
 						<Text style={styles.drawerTitle}>{title}</Text>
-						<Pressable accessibilityLabel="Close" accessibilityRole="button" style={styles.iconButton} onPress={onClose}>
+						<CuePressable accessibilityLabel="Close" accessibilityRole="button" style={styles.iconButton} onPress={onClose}>
 							<ShellIcon name="close" color={colors.gold} />
-						</Pressable>
+						</CuePressable>
 					</View>
 					<ScrollView>{children}</ScrollView>
 				</Animated.View>

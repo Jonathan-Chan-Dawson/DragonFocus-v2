@@ -1,3 +1,4 @@
+import { CuePressable } from '@/components/ui/CuePressable';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { displayFuryStage } from '@/components/ui/fury-display';
 import { appFonts, dragonTheme } from '@/constants/dragon-theme';
@@ -6,7 +7,7 @@ import { useProductionSpecialStore } from '@/store/store-production-special/_use
 import { useWorldStore } from '@/store/store-world/_useWorldStore';
 import { formatDecimal } from '@/utils/decimal';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { useShallow } from 'zustand/react/shallow';
 
 const { colors, space } = dragonTheme;
@@ -40,7 +41,7 @@ export function PrimaryMetricsPanel() {
 		<View style={styles.panel}>
 			<View style={styles.grid}>
 				{entries.map(entry => (
-					<Pressable
+					<CuePressable
 						key={entry.id}
 						accessibilityRole="button"
 						accessibilityLabel={`${entry.label}, ${entry.value}`}
@@ -52,7 +53,7 @@ export function PrimaryMetricsPanel() {
 							<Text numberOfLines={2} adjustsFontSizeToFit style={styles.label}>{entry.label}</Text>
 							<Text numberOfLines={1} adjustsFontSizeToFit style={[styles.value, { color: entry.color }]}>{entry.value}</Text>
 						</View>
-					</Pressable>
+					</CuePressable>
 				))}
 			</View>
 			{selectedEntry ?

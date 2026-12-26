@@ -1,3 +1,4 @@
+import { CuePressable } from '@/components/ui/CuePressable';
 import { ActionButton, Card, Chip, EmptyState, PageIntro, ProgressBar, SectionTitle, TabStrip, uiStyles } from '@/components/ui/DragonUI';
 import { displayFuryStage } from '@/components/ui/fury-display';
 import { DragonAppScreen } from '@/components/app-shell/DragonAppScreen';
@@ -21,7 +22,7 @@ import { Today } from '@/components/pages/earth/Today';
 import { Scenery } from '@/components/ui/Scenery';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Image, Pressable, Text, View } from 'react-native';
+import { Image, Text, View } from 'react-native';
 import Animated, { FadeOutUp, useAnimatedStyle, useSharedValue, withSequence, withSpring } from 'react-native-reanimated';
 import { useShallow } from 'zustand/react/shallow';
 
@@ -88,6 +89,7 @@ function CommandCenter() {
 			setClickFeedback({ id, x, y, population });
 			setTimeout(() => setClickFeedback(current => (current?.id === id ? undefined : current)), 16);
 		}
+		return Boolean(population);
 	};
 	return (
 		<>
@@ -124,7 +126,8 @@ function CommandCenter() {
 						</View>
 					</View>}
 			</Card>
-			<Pressable
+			<CuePressable
+				cue="gather"
 				accessibilityRole="button"
 				accessibilityLabel="Grow the world"
 				onLayout={event => setStageWidth(event.nativeEvent.layout.width)}
@@ -143,7 +146,7 @@ function CommandCenter() {
 					</Animated.Text>
 				:	null}
 				<Text style={styles.tapHint}>Tap the Earth for growth</Text>
-			</Pressable>
+			</CuePressable>
 			<Card accent="crimson">
 				<SectionTitle title="Dragon’s Fury" detail={`Milestone 1 · ${furyStage} · ${angerShields.toFixed(0)} / ${formatDecimal(furyThreshold, 0)} shields`} />
 				<ProgressBar value={resources.fury.toNumber()} max={furyThreshold} color={colors.crimsonBright} label={`${furyStage} · ${formatDecimal(resources.fury)} / ${formatDecimal(furyThreshold, 0)} Fury`} />
@@ -231,7 +234,7 @@ function FocusCave() {
 					{mode !== "lock-in" && <Text style={uiStyles.body}>{formatSessionGains(pomodoro.lastSessionReward.gains)}</Text>}
 					{pomodoro.lastSessionReward.bonusGoals.length > 0 && <Text style={uiStyles.muted}>Rituals completed · {pomodoro.lastSessionReward.bonusGoals.join(', ')}</Text>}
 					{!activeSession && pomodoro.lastSessionReward.mode === 'pomodoro' && <View style={styles.timerActions}>
-						{(['short', 'long'] as const).map(kind => <ActionButton key={kind} compact tone="quiet" label={`Break · ${(kind === 'short' ? pomodoro.shortBreakSeconds : pomodoro.longBreakSeconds) / 60} min`} onPress={() => { if (pomodoro.startBreak(kind)) router.push('/focus-session'); }} />)}
+						{(['short', 'long'] as const).map(kind => <ActionButton cue={false} key={kind} compact tone="quiet" label={`Break · ${(kind === 'short' ? pomodoro.shortBreakSeconds : pomodoro.longBreakSeconds) / 60} min`} onPress={() => { if (pomodoro.startBreak(kind)) router.push('/focus-session'); }} />)}
 					</View>}
 				</Card>
 			: null}
@@ -257,10 +260,10 @@ function FocusCave() {
 				: null}
 				{focusTab === 'wall' ?
 					<View style={styles.timerActions}>
-						<ActionButton label="Start without countdown" disabled={activeSession} onPress={() => startSession('wall', false)} />
-						<ActionButton tone="secondary" label={`Start ${focusMinutes}-minute countdown`} disabled={activeSession} onPress={() => startSession('wall', true)} />
+						<ActionButton cue={false} label="Start without countdown" disabled={activeSession} onPress={() => startSession('wall', false)} />
+						<ActionButton cue={false} tone="secondary" label={`Start ${focusMinutes}-minute countdown`} disabled={activeSession} onPress={() => startSession('wall', true)} />
 					</View>
-				: <ActionButton label={`Start ${focusTab}`} disabled={activeSession} onPress={() => startSession(focusTab)} />}
+				: <ActionButton cue={false} label={`Start ${focusTab}`} disabled={activeSession} onPress={() => startSession(focusTab)} />}
 			</Card>
 			<Card>
 				<SectionTitle title="Session boosts" detail={mode === 'lock-in' ? 'Boosts are disabled during Lock-In.' : 'Choose up to 3 owned boosts. Selections lock when your session starts.'} />
@@ -320,7 +323,7 @@ function HoardCave() {
 			</Card>
 			<Card>
 				<SectionTitle title="Offline boost slots" detail={`${offline.unlockedOfflineBoostSlots}/3 unlocked · costs: 25h + 25 shards, 250h + 250 shards, then 2,500h + 500 shards.`} />
-				<ActionButton label={!nextSlotRequirement ? 'All boost slots unlocked' : `Unlock slot ${offline.unlockedOfflineBoostSlots + 1} · ${nextSlotRequirement.hours.toLocaleString()}h + ${nextSlotRequirement.shards} shards`} disabled={!canUnlockSlot} onPress={offline.purchaseOfflineBoostSlot} />
+				<ActionButton cue="purchase" label={!nextSlotRequirement ? 'All boost slots unlocked' : `Unlock slot ${offline.unlockedOfflineBoostSlots + 1} · ${nextSlotRequirement.hours.toLocaleString()}h + ${nextSlotRequirement.shards} shards`} disabled={!canUnlockSlot} onPress={offline.purchaseOfflineBoostSlot} />
 			</Card>
 			<Card>
 				<SectionTitle title="App blocking" detail="These preferences are saved here. Device-level blocking is unavailable." />

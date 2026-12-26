@@ -1,6 +1,7 @@
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useWindowDimensions } from 'react-native';
 import { Redirect, Tabs } from 'expo-router';
+import { playCue } from '@/audio/cues';
 import { BottomTabIcon } from '@/components/app-shell/BottomTabIcon';
 import { dragonTheme } from '@/constants/dragon-theme';
 import { useProductivityStore } from '@/store/store-productivity/_useProductivityStore';
@@ -30,6 +31,11 @@ export default function TabLayout() {
 	if (!entered) return <Redirect href="/landing" />;
 	return (
 		<Tabs
+			screenListeners={({ route }) => ({
+				tabPress: () => {
+					if (route.name !== 'archives' || scrollsUnlocked) playCue('select');
+				},
+			})}
 			screenOptions={{
 				headerShown: false,
 				tabBarShowLabel: false,

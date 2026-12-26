@@ -1,8 +1,9 @@
+import { CuePressable } from '@/components/ui/CuePressable';
 import Animated, { FadeIn, useReducedMotion } from 'react-native-reanimated';
 import { appFonts, dragonTheme } from '@/constants/dragon-theme';
 import { getUnlockedNews, type NewsItem } from '@/data/news-data';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 const { colors, radius, space } = dragonTheme;
 
@@ -42,9 +43,9 @@ function RotatingNewsBar({ items }: { items: readonly NewsItem[] }) {
 			<Animated.View key={item.id} entering={FadeIn.duration(230)} style={styles.copy}>
 				<Text style={styles.text}>{item.text}</Text>
 			</Animated.View>
-			<Pressable accessibilityRole="button" accessibilityLabel="Show another news item" onPress={chooseNext} style={styles.nextButton}>
+			<CuePressable accessibilityRole="button" accessibilityLabel="Show another news item" onPress={chooseNext} style={styles.nextButton}>
 				<Text style={styles.next}>↻</Text>
-			</Pressable>
+			</CuePressable>
 		</View>
 	);
 }

@@ -1,6 +1,7 @@
+import { CuePressable } from '@/components/ui/CuePressable';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { useProductivityStore } from '@/store/store-productivity/_useProductivityStore';
 import { useWorldStore } from '@/store/store-world/_useWorldStore';
@@ -46,20 +47,20 @@ export function Today({ open }: { open: (tab: EarthTab) => void }) {
 					detail={pinned.length > 1 ? `+${pinned.length - 1} more pinned` : undefined} />
 				{!running && <View style={styles.presets}>
 					{[5, 15, 25, 45].map(value => (
-						<Pressable key={value} accessibilityRole="button" accessibilityState={{ selected: minutes === value }}
+						<CuePressable cue="select" key={value} accessibilityRole="button" accessibilityState={{ selected: minutes === value }}
 							accessibilityLabel={value + ' minutes'} onPress={() => setMinutes(value)}
 							style={({ pressed }) => [styles.preset, minutes === value && styles.selected, pressed && styles.pressed]}>
 							<Text style={[styles.duration, minutes === value && styles.highlight]}>{value} min</Text>
-						</Pressable>
+						</CuePressable>
 					))}
 				</View>}
-				{!running && <ActionButton label={`Focus for ${minutes} minutes`} onPress={() => {
+				{!running && <ActionButton cue={false} label={`Focus for ${minutes} minutes`} onPress={() => {
 					if (timer.startCountdown(minutes)) router.push('/focus-session');
 				}} />}
 				{openingBonus && <Text style={styles.bonus}>Earn 10 Energy per full minute until you reach 50 lifetime Energy.</Text>}
-				<Pressable accessibilityRole="button" onPress={() => open('focus')} style={styles.link}>
+				<CuePressable accessibilityRole="button" onPress={() => open('focus')} style={styles.link}>
 					<Text style={styles.highlight}>Timer modes and boosts  ›</Text>
-				</Pressable>
+				</CuePressable>
 			</View>
 		</Animated.View>
 		{pending > 0 && <ActionButton tone="secondary" label={`Review rewards (${pending})`} onPress={() => open('finished')} />}

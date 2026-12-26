@@ -1,9 +1,10 @@
+import { CuePressable } from '@/components/ui/CuePressable';
 import { spellTypeIcon } from '@/components/app-shell/spell-icons';
 import { ActionButton } from '@/components/ui/DragonUI';
 import { appFonts, dragonTheme } from '@/constants/dragon-theme';
 import { useProductionSpecialStore } from '@/store/store-production-special/_useProductionSpecialStore';
 import { useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Modal, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useShallow } from 'zustand/react/shallow';
 
 const { colors, radius, space } = dragonTheme;
@@ -16,13 +17,13 @@ export function SpellBackpack() {
 
 	return (
 		<>
-			<Pressable accessibilityRole="button" accessibilityLabel={`Open spell backpack, ${inventory.length} scrolls`} onPress={() => setVisible(true)} style={styles.backpack}>
+			<CuePressable accessibilityRole="button" accessibilityLabel={`Open spell backpack, ${inventory.length} scrolls`} onPress={() => setVisible(true)} style={styles.backpack}>
 				<Text style={styles.backpackIcon}>🎒</Text>
 				{inventory.length ? <Text style={styles.count}>{inventory.length}</Text> : null}
-			</Pressable>
+			</CuePressable>
 			<Modal visible={visible} transparent animationType="fade" onRequestClose={() => setVisible(false)}>
-				<Pressable style={styles.scrim} onPress={() => setVisible(false)}>
-					<Pressable style={styles.sheet} onPress={event => event.stopPropagation()}>
+				<CuePressable style={styles.scrim} onPress={() => setVisible(false)}>
+					<CuePressable cue={false} style={styles.sheet} onPress={event => event.stopPropagation()}>
 						<View style={styles.sheetHeader}>
 							<View>
 								<Text style={styles.sheetTitle}>Spell backpack</Text>
@@ -42,13 +43,13 @@ export function SpellBackpack() {
 											</Text>
 										</View>
 										<ActionButton compact label="Use" onPress={() => activate(spell.id)} />
-										<ActionButton compact tone="quiet" label="Sell" onPress={() => sell(spell.id)} />
+										<ActionButton compact cue="purchase" tone="quiet" label="Sell" onPress={() => sell(spell.id)} />
 									</View>
 								))
 							:	<Text style={styles.empty}>No spell scrolls yet. Open a Snackbox in the Black Market.</Text>}
 						</ScrollView>
-					</Pressable>
-				</Pressable>
+					</CuePressable>
+				</CuePressable>
 			</Modal>
 		</>
 	);

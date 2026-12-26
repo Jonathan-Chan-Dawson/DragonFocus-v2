@@ -130,7 +130,7 @@ function BlackMarket() {
 										.map(([size, weight]) => `S${size} ${weight}%`)
 										.join(' · ')}
 								</Text>
-								<ActionButton label={`Open Snackbox for ${box.shardCost} ◆`} onPress={() => openSnackbox(box.id)} />
+								<ActionButton cue="purchase" label={`Open Snackbox for ${box.shardCost} ◆`} onPress={() => openSnackbox(box.id).length > 0} />
 							</Card>
 						))}
 					</View>
@@ -147,7 +147,7 @@ function BlackMarket() {
 							<Card key={bundle.id}>
 								<SectionTitle title={bundle.id.replaceAll('-', ' ')} detail={`${bundle.spellCount} Large ${bundle.spellType.replaceAll('-', ' ')} spells`} />
 								<Text style={styles.planPrice}>{bundle.shardCost} ◆</Text>
-								<ActionButton label="Trade shards" onPress={() => buyBundle(bundle.id)} />
+								<ActionButton cue="purchase" label="Trade shards" onPress={() => buyBundle(bundle.id)} />
 							</Card>
 						))}
 					</View>

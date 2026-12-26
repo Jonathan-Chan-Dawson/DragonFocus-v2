@@ -1,3 +1,5 @@
+import { playCue } from '@/audio/cues';
+import { CuePressable } from '@/components/ui/CuePressable';
 import { DragonAppScreen } from '@/components/app-shell/DragonAppScreen';
 import { ClickerList } from '@/components/pages/lair/ClickerList';
 import { LairPurchaseButton, formatPurchaseCosts, missingPurchaseCosts } from '@/components/pages/lair/LairPurchaseButton';
@@ -33,7 +35,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { DragonSprite, Scenery } from '@/components/ui/Scenery';
 import { confirmAction } from '@/components/ui/confirmAction';
-import { Pressable, Text, TextInput, View } from 'react-native';
+import { Text, TextInput, View } from 'react-native';
 import Animated, { FadeInDown, FadeOutUp, useAnimatedStyle, useSharedValue, withSequence, withSpring } from 'react-native-reanimated';
 import { useShallow } from 'zustand/react/shallow';
 
@@ -107,7 +109,8 @@ function Nexus() {
 	const animated = useAnimatedStyle(() => ({ transform: [{ scale: tap.value }] }));
 	return (
 		<>
-			<Pressable
+			<CuePressable
+				cue="gather"
 				accessibilityRole="button"
 				accessibilityLabel="Gather Energy from the dragon"
 				style={styles.dragonStage}
@@ -122,6 +125,7 @@ function Nexus() {
 						setClickFeedback({ id, x: event.nativeEvent.locationX, y: event.nativeEvent.locationY, energy: reward.energy, fury: reward.fury });
 						setTimeout(() => setClickFeedback(current => (current?.id === id ? undefined : current)), 16);
 					}
+					return Boolean(reward);
 				}}>
 				<Scenery />
 				<View pointerEvents="none" style={styles.energyBadge}>
@@ -142,7 +146,7 @@ function Nexus() {
 				<Text style={styles.dragonMeta}>
 					{stage.label}  ·  Tap to gather Energy
 				</Text>
-			</Pressable>
+			</CuePressable>
 			<Card style={styles.energyHero}>
 				<SectionTitle title={nextMilestone ? "Next unlock" : "Energy production"} detail={nextMilestone ? [formatDecimal(totalAllTimeEnergy), formatDecimal(nextMilestone.energy)].join(" / ") + " lifetime Energy" : "All known milestones reached"} />
 				{nextMilestone && <ProgressBar value={totalAllTimeEnergy.div(nextMilestone.energy).times(100).toNumber()} label={"Milestone " + milestoneLabel(nextMilestone.id)} color={colors.gold} />}
@@ -302,7 +306,7 @@ function GoalMultiplierList() {
 							<Text style={uiStyles.muted}>Complete and harvest {Math.max(0, 5 - completedGoals)} more {copy.name.toLowerCase()} goal${5 - completedGoals === 1 ? '' : 's'} to unlock this archetype. Progress: {completedGoals}/5.</Text>
 						: <Text style={styles.maxedText}>ARCHETYPE UNLOCKED</Text>}
 						<View style={uiStyles.wrap}>
-							{rewardReady ? <ActionButton compact tone="secondary" label={`Claim Level ${store.claimedShardLevels[archetype] + 1} · 5 Shards`} onPress={() => store.claimLevelShard(archetype)} /> : null}
+							{rewardReady ? <ActionButton cue="reward" compact tone="secondary" label={`Claim Level ${store.claimedShardLevels[archetype] + 1} · 5 Shards`} onPress={() => store.claimLevelShard(archetype)} /> : null}
 							{unlocked && !amplifierLinked ? <LairPurchaseButton compact label="Link Amplifiers · 10 DE" disabled={darkEnergy.lt(10)} missing={darkEnergy.lt(10) ? [`Need ${formatDecimal(decimal(10).minus(darkEnergy))} more Dark Energy.`] : []} onPress={() => store.purchaseUpgrade(archetype)} /> : null}
 							{unlocked && amplifierLinked ? <Text style={styles.maxedText}>AMPLIFIER LINKED</Text> : null}
 							{store.forgeLevel > 0 && unlocked ? <ActionButton compact tone={gilded ? 'secondary' : 'quiet'} label={gilded ? 'Remove Gild' : level < 2 ? 'Gild · Level 2 Required' : gildSlotsFull ? 'Gild Slots Full' : 'Gild Archetype'} disabled={!gilded && (level < 2 || gildSlotsFull)} onPress={() => store.setGildedTargets('goal', gilded ? store.gildedArchetypes.filter(item => item !== archetype) : [...store.gildedArchetypes, archetype])} /> : null}
@@ -433,7 +437,7 @@ function ItemList({ items, quantity = 1, revealSequentially = false, purchaseIte
 											onPress={() => (purchaseItem ?? store.purchase)(item.id, count)}
 										/>}
 									{item.kind === 'producer' || item.kind === 'amplifier' ?
-											<ActionButton compact tone="quiet" label="Sell 1" disabled={!level} onPress={() => store.sell(item.id, 1)} />
+											<ActionButton cue="purchase" compact tone="quiet" label="Sell 1" disabled={!level} onPress={() => store.sell(item.id, 1)} />
 										:	null}
 									{forgeTarget && level > 0 && forgeLevel > 0 ?
 										<ActionButton
@@ -558,7 +562,7 @@ function CrimsonHeart() {
 			</Card>
 			<Card accent="crimson">
 				<SectionTitle title="Current charge" detail="Game mode and the Dragon Pact scale the Heart and its maximum." />
-				<Pressable
+				<CuePressable
 					accessibilityRole="button"
 					accessibilityLabel="Listen to the Crimson Heart"
 					onLayout={event => setStageWidth(event.nativeEvent.layout.width)}
@@ -575,7 +579,7 @@ function CrimsonHeart() {
 					{quote ?
 						<Animated.Text key={quote.id} exiting={FadeOutUp.duration(1_200)} style={[styles.heartQuote, { left: feedbackLeft(quote.x, 280, stageWidth), top: feedbackTop(quote.y) }]}>{quote.text}</Animated.Text>
 					:	null}
-				</Pressable>
+				</CuePressable>
 				<Text style={styles.heartNumber}>{heartPercent.toFixed(1)}%</Text>
 				<Text style={styles.heartChargeDetail}>{heart.charge.toFixed(1)} / {maximumCharge.toFixed(0)} charge</Text>
 				<ProgressBar value={heart.charge} max={maximumCharge} label={`Crimson Heart · ${heartPercent.toFixed(1)}%`} />
@@ -620,10 +624,10 @@ function Incinerator() {
 				</Text>
 				<View style={uiStyles.wrap}>
 					{!incinerator.unlocked ?
-						<ActionButton label="Unlock" onPress={incinerator.unlock} />
+						<ActionButton cue="purchase" label="Unlock" onPress={incinerator.unlock} />
 					:	<>
-							<ActionButton label="Fuel 30 min" onPress={() => incinerator.fuel(30)} />
-							<ActionButton tone="secondary" label="Upgrade" onPress={incinerator.upgrade} />
+							<ActionButton cue="purchase" label="Fuel 30 min" onPress={() => incinerator.fuel(30)} />
+							<ActionButton cue="purchase" tone="secondary" label="Upgrade" onPress={incinerator.upgrade} />
 						</>
 					}
 				</View>
@@ -643,7 +647,7 @@ function Ability({ title, unlocked, onUnlock, onUse }: { title: string; unlocked
 	return (
 		<View style={styles.ability}>
 			<Text style={styles.itemName}>{title}</Text>
-			<ActionButton compact tone={unlocked ? 'danger' : 'quiet'} label={unlocked ? 'Activate' : 'Unlock'} onPress={unlocked ? onUse : onUnlock} />
+			<ActionButton cue={unlocked ? 'select' : 'purchase'} compact tone={unlocked ? 'danger' : 'quiet'} label={unlocked ? 'Activate' : 'Unlock'} onPress={unlocked ? onUse : onUnlock} />
 		</View>
 	);
 }
@@ -759,9 +763,9 @@ function Evolution() {
 						<SectionTitle title={getProducerDisplayName(producer, progress)} detail={`${progress.quantumGrowths} Quantum Growths · ${progress.evolutions} Evolutions`} />
 						<Text style={uiStyles.muted}>{producer.metamorphosis.specialEffect}</Text>
 						<View style={uiStyles.wrap}>
-							<ActionButton compact label="Quantum Growth" onPress={() => producerStore.grow(producer.id)} />
-							<ActionButton compact tone="secondary" label="Evolution Serum" onPress={() => producerStore.evolve(producer.id)} />
-							<ActionButton compact tone="danger" disabled={progress.metamorphosed} label={progress.metamorphosed ? 'Metamorphosed' : 'Metamorphose'} onPress={() => producerStore.metamorphose(producer.id)} />
+							<ActionButton cue="purchase" compact label="Quantum Growth" onPress={() => producerStore.grow(producer.id)} />
+							<ActionButton cue="awaken" compact tone="secondary" label="Evolution Serum" onPress={() => producerStore.evolve(producer.id)} />
+							<ActionButton cue="awaken" compact tone="danger" disabled={progress.metamorphosed} label={progress.metamorphosed ? 'Metamorphosed' : 'Metamorphose'} onPress={() => producerStore.metamorphose(producer.id)} />
 						</View>
 					</Card>
 				);
@@ -808,7 +812,7 @@ function Prestige() {
 		if (itemId === 'kronos' && (production.levels.kronos ?? 0) === 0) {
 			confirmAction('Summon Kronos?', 'Kronos weakens Zeus to ×2.5, begins Chaos Energy production, and opens the risky Titan path.', [
 				{ text: 'Cancel', style: 'cancel' },
-				{ text: 'Summon', style: 'destructive', onPress: () => prestige.unlockTitan(itemId) },
+				{ text: 'Summon', style: 'destructive', onPress: () => { if (prestige.unlockTitan(itemId)) playCue('purchase'); } },
 			]);
 			return false;
 		}
@@ -905,7 +909,7 @@ function Armageddon() {
 						</View>
 						{!unlocked ?
 							<LairPurchaseButton compact label={`Unlock · ${formatDecimal(unlockCost)} Plasma`} disabled={plasma.lt(unlockCost)} missing={plasma.lt(unlockCost) ? [`Need ${formatDecimal(unlockCost.minus(plasma))} more Plasma.`] : []} onPress={() => prestige.unlockApocalypse(type)} />
-						: <ActionButton compact tone={prestige.selectedApocalypse === type ? 'primary' : 'quiet'} label={prestige.selectedApocalypse === type ? 'Upgrade' : 'Select'} onPress={() => (prestige.selectedApocalypse === type ? prestige.upgradeApocalypse(type) : prestige.setSelectedApocalypse(type))} />}
+						: <ActionButton cue={prestige.selectedApocalypse === type ? 'purchase' : 'select'} compact tone={prestige.selectedApocalypse === type ? 'primary' : 'quiet'} label={prestige.selectedApocalypse === type ? 'Upgrade' : 'Select'} onPress={() => (prestige.selectedApocalypse === type ? prestige.upgradeApocalypse(type) : prestige.setSelectedApocalypse(type))} />}
 					</View>
 				);})}
 			</Card>
@@ -925,7 +929,7 @@ function MonumentBars() {
 						<Text style={styles.itemName}>{id}</Text>
 						<ProgressBar value={store.fuelSeconds[id]} max={store.getFuelCapacitySeconds(id)} color={colors.gold} label={`Level ${store.upgradeLevels[id]} · ${formatDuration(store.fuelSeconds[id])}`} />
 					</View>
-					<ActionButton compact label="Fuel" onPress={() => store.fuelMonument(id)} />
+					<ActionButton cue="purchase" compact label="Fuel" onPress={() => store.fuelMonument(id)} />
 				</View>
 			))}
 		</Card>
