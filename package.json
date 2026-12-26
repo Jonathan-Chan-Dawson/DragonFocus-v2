@@ -49,7 +49,7 @@
     "ios": "expo start --ios",
     "web": "expo start --web",
     "lint": "expo lint",
-    "test": "node --test scripts/game.test.cjs scripts/audio.test.cjs",
+    "test": "node --test \"scripts/*.test.cjs\"",
     "preview": "expo serve --port 4173"
   },
   "private": true

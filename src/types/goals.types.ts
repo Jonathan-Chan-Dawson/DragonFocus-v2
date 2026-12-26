@@ -40,6 +40,8 @@ export interface GoalBase {
 }
 
 export interface TaskGoal extends GoalBase {
+	/** Optional planning date. Never moves the challenge deadline. */
+	plannedFor?: string;
 	type: 'task';
 	estimatedMinutes: number;
 }
@@ -86,6 +88,7 @@ export interface GoalInput {
 	description?: string;
 	dueAt?: string;
 	estimatedMinutes?: number;
+	plannedFor?: string;
 	repeat?: HabitGoal['repeat'];
 	daysOfWeek?: Weekday[];
 	estimatedPomodoros?: number;

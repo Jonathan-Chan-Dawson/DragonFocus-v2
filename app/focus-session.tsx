@@ -36,7 +36,7 @@ export default function FocusSessionRoute() {
 	const setAudioMuted = useAppStore(state => state.setAudioMuted);
 	const pomodoro = useProductivityStore(state => state.pomodoro);
 	const mode: FocusMode = pomodoro.sessionMode === 'break' ? 'pomodoro' : pomodoro.sessionMode;
-	const pinnedGoals = useProductivityStore(useShallow(state => [...state.goals.incompleteHabits, ...state.goals.incompleteTasks].filter(goal => state.pomodoro.pinnedGoalIds.includes(goal.id))));
+	const pinnedGoals = useProductivityStore(useShallow(state => [...state.goals.incompleteHabits, ...state.goals.incompleteTasks].filter(goal => (state.pomodoro.activeFocus?.goalIds ?? state.pomodoro.pinnedGoalIds).includes(goal.id))));
 	const completeGoal = useProductivityStore(state => state.goals.completeGoal);
 	useEffect(() => {
 		if (pomodoro.status === 'idle') router.replace('/(_tabs)/earth?tab=focus');
@@ -107,7 +107,7 @@ export default function FocusSessionRoute() {
 					</View>
 				: <ActionButton tone="quiet" label="Show controls" onPress={() => pomodoro.setControlsHidden(false)} />}
 				{!pomodoro.controlsHidden && pinnedGoals.length > 0 && <Card style={styles.goals}>
-					<Text style={styles.goalsTitle}>Pinned goals · {pinnedGoals.length}</Text>
+					<Text style={styles.goalsTitle}>In focus · {pinnedGoals.length}</Text>
 					{pinnedGoals.map(goal => <View key={goal.id}><View style={styles.goalRow}>
 						<Text style={styles.goalTitle}>{goal.title}</Text>
 						<ActionButton cue="reward" compact disabled={goal.subgoals.some(step => !step.completedAt)} label="Done" accessibilityLabel={'Complete ' + goal.title} onPress={() => completeGoal(goal.id)} />

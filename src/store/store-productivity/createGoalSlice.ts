@@ -1,3 +1,4 @@
+import { localDay } from '@/store/store-productivity/focus-history';
 import type { Goal, GoalArchetype, GoalInput, GoalReward, HabitGoal, SpecialHabitGoal, SpecialHabitKind, TaskGoal } from '@/types/goals.types';
 import type { GameMode } from '@/types/world.types';
 import { decimal } from '@/utils/decimal';
@@ -91,7 +92,7 @@ const isSpecialHabitReady = (goal: SpecialHabitGoal, productivity: ProductivityS
 	if (goal.specialKind === 'survey-check-in') return productivity.surveys.checkInCompleted;
 	if (goal.specialKind === 'survey-check-out') return productivity.surveys.checkOutCompleted;
 	const minimumSeconds = specialHabitDetails[goal.specialKind].minimumPomodoroSeconds ?? Number.POSITIVE_INFINITY;
-	return productivity.pomodoro.dailyFocusDate === new Date().toISOString().slice(0, 10) && productivity.pomodoro.dailyFocusedSeconds >= minimumSeconds;
+	return productivity.pomodoro.dailyFocusDate === localDay(new Date()) && productivity.pomodoro.dailyFocusedSeconds >= minimumSeconds;
 };
 interface HarvestPremiumMultipliers {
 	xp: number;
@@ -350,7 +351,7 @@ export const createGoalSlice: ProductivitySlice<'goals'> = (set, get) => {
 				const goal: Goal =
 					input.type === 'habit' ?
 						{ ...common, type: 'habit', repeat: input.repeat ?? 'daily', daysOfWeek: input.daysOfWeek ?? ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'], streak: 0, streakState: 'dormant', streakDueAt: dayEnd() }
-					:	{ ...common, type: 'task', estimatedMinutes: Math.max(1, input.estimatedMinutes ?? 15) };
+					:	{ ...common, type: 'task', plannedFor: input.plannedFor, estimatedMinutes: Math.max(1, input.estimatedMinutes ?? 15) };
 				if (goal.type === 'habit') {
 					const now = new Date();
 					const start = nextHabitDate(goal, now, true);

@@ -1,3 +1,4 @@
+import { FOCUS_HISTORY_LIMIT } from './focus-history';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create, type StateCreator } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
@@ -33,6 +34,13 @@ export const useProductivityStore = create<ProductivityStoreState>()(
 			storage: createJSONStorage(() => AsyncStorage),
 			merge: (persisted, current) => {
 				const merged = mergePersistedNestedState(persisted, current, ['goals', 'pomodoro', 'surveys', 'surveyPreferences']);
+				// Older versions kept one daily total without individual session records.
+				const timer = merged.pomodoro;
+				if (!timer.priorFocus && timer.dailyFocusedSeconds > 0 && timer.focusHistory.length < FOCUS_HISTORY_LIMIT) {
+					const logged = timer.focusHistory.reduce((sum, entry) => entry.date === timer.dailyFocusDate ? sum + entry.seconds : sum, 0);
+					const seconds = timer.dailyFocusedSeconds - logged;
+					if (seconds > 0) merged.pomodoro = { ...timer, priorFocus: { date: timer.dailyFocusDate, seconds } };
+				}
 				return { ...merged, goals: migrateGoalStore(merged.goals), surveyPreferences: migrateSurveyPreferences(merged.surveyPreferences) };
 			},
 		},

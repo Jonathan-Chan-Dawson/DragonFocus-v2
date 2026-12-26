@@ -1,3 +1,4 @@
+import { localDay } from '@/store/store-productivity/focus-history';
 import { producerDiscovery } from '@/components/pages/lair/producer-discovery';
 import { ShellIcon } from '@/components/app-shell/ShellIcon';
 import { ItemIcon } from '@/components/pages/lair/icons/ItemIcon';
@@ -88,7 +89,7 @@ export default function LairRoute() {
 
 
 function Nexus() {
-	const focused = useProductivityStore(state => state.pomodoro.dailyFocusDate === new Date().toISOString().slice(0, 10) ? state.pomodoro.dailyFocusedSeconds : 0);
+	const focused = useProductivityStore(state => state.pomodoro.dailyFocusDate === localDay(new Date()) ? state.pomodoro.dailyFocusedSeconds : 0);
 	const target = [30, 900, 1800, 2700, 3600].find(seconds => seconds > focused);
 	const numberFormat = useAppStore(state => state.numberFormat);
 	const noSpritesMode = useAppStore(state => state.noSpritesMode);

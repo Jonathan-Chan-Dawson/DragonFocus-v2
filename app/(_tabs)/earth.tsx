@@ -1,3 +1,6 @@
+import { LivingEarth } from '@/components/pages/earth/living/LivingEarth';
+import { SavedFocus } from '@/components/pages/earth/living/SavedFocus';
+import { localDay } from '@/store/store-productivity/focus-history';
 import { EarthGlobe } from '@/components/pages/earth/EarthGlobe';
 import { CuePressable } from '@/components/ui/CuePressable';
 import { ActionButton, Card, Chip, EmptyState, PageIntro, ProgressBar, SectionTitle, TabStrip, uiStyles } from '@/components/ui/DragonUI';
@@ -125,6 +128,7 @@ function CommandCenter() {
 						<Text style={styles.deaths}>{formatDecimal(deaths, 2, heroFormat)}</Text>
 					</View>
 				</View>
+				<LivingEarth />
 				{hostiles.zombies.gt(0) || hostiles.cyborgs.gt(0) ?
 					<Text style={uiStyles.muted}>
 						Zombies {formatDecimal(hostiles.zombies, 2, heroFormat)} · Cyborgs {formatDecimal(hostiles.cyborgs, 2, heroFormat)}
@@ -225,18 +229,19 @@ function FocusCave() {
 	const activeSession = pomodoro.status !== 'idle';
 	return (
 		<>
-			<PageIntro eyebrow={formatDuration(pomodoro.dailyFocusDate === new Date().toISOString().slice(0, 10) ? pomodoro.dailyFocusedSeconds : 0) + " focused today"} title="Pomodoro Cave" />
-			{pending > 0 && <ActionButton tone="secondary" label="Review completed goals" onPress={() => router.setParams({ tab: "finished" })} />}
-			{pomodoro.lastSessionReward ?
+			<PageIntro eyebrow={formatDuration(pomodoro.dailyFocusDate === localDay(new Date()) ? pomodoro.dailyFocusedSeconds : 0) + " focused today"} title="Pomodoro Cave" />
+			{pomodoro.lastSessionReward && !activeSession ?
 				<Card accent="gold">
 					<SectionTitle title={`${formatDuration(pomodoro.lastSessionReward.seconds)} focused`} detail="Last saved session" action={<ActionButton compact tone="quiet" label="Dismiss" onPress={pomodoro.clearLastSessionReward} />} />
-					{mode !== "lock-in" && <Text style={uiStyles.body}>{formatSessionGains(pomodoro.lastSessionReward.gains)}</Text>}
-					{pomodoro.lastSessionReward.bonusGoals.length > 0 && <Text style={uiStyles.muted}>Rituals completed · {pomodoro.lastSessionReward.bonusGoals.join(', ')}</Text>}
-					{!activeSession && pomodoro.lastSessionReward.mode === 'pomodoro' && <View style={styles.timerActions}>
+					<SavedFocus />
+					{pomodoro.lastSessionReward.mode === 'pomodoro' && <View style={styles.timerActions}>
 						{(['short', 'long'] as const).map(kind => <ActionButton cue={false} key={kind} compact tone="quiet" label={`Break · ${(kind === 'short' ? pomodoro.shortBreakSeconds : pomodoro.longBreakSeconds) / 60} min`} onPress={() => { if (pomodoro.startBreak(kind)) router.push('/focus-session'); }} />)}
 					</View>}
+					{mode !== "lock-in" && <Text style={uiStyles.body}>{formatSessionGains(pomodoro.lastSessionReward.gains)}</Text>}
+					{pomodoro.lastSessionReward.bonusGoals.length > 0 && <Text style={uiStyles.muted}>Rituals completed · {pomodoro.lastSessionReward.bonusGoals.join(', ')}</Text>}
 				</Card>
 			: null}
+			{pending > 0 && <ActionButton tone="secondary" label="Review completed goals" onPress={() => router.setParams({ tab: "finished" })} />}
 			{activeSession ?
 				<Card accent="crimson">
 					<SectionTitle title="Session in progress" detail={`${pomodoro.sessionMode} · ${pomodoro.isPaused ? 'paused' : 'running'} · ${formatDuration(pomodoro.elapsedSeconds)} elapsed`} />

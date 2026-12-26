@@ -12,6 +12,7 @@ import { useMemo, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useShallow } from 'zustand/react/shallow';
+import { dateOptions, deadlineInput, localDate, parseDeadline, shiftDate } from './planner';
 
 const { colors, radius, space } = dragonTheme;
 type EditableGoalType = 'habit' | 'task';
@@ -22,17 +23,6 @@ const DIFFICULTIES: readonly GoalDifficulty[] = ['trivial', 'easy', 'medium', 'h
 const IMPORTANCE: readonly GoalImportance[] = ['important-plus', 'important', 'not-important'];
 const REPEATS = ['daily', 'weekdays', 'weekly', 'biweekly', 'custom'] as const;
 const repeatLabels = { daily: 'Daily', weekdays: 'Mon–Fri', weekly: 'Weekly', biweekly: 'Every 2 weeks', custom: 'Pick days' };
-const twoDigits = (n: number) => String(n).padStart(2, '0');
-const localDate = (date: Date) => `${date.getFullYear()}-${twoDigits(date.getMonth() + 1)}-${twoDigits(date.getDate())}`;
-const localTime = (date: Date) => `${localDate(date)} ${twoDigits(date.getHours())}:${twoDigits(date.getMinutes())}`;
-
-function parseDeadline(input: string) {
-	const match = /^(\d{4})-(\d{2})-(\d{2})(?: (\d{2}):(\d{2}))?$/.exec(input);
-	if (!match) return;
-	const [, year, month, date, hour = '23', minute = '59'] = match;
-	const value = new Date(+year, +month - 1, +date, +hour, +minute, match[4] ? 0 : 59, match[4] ? 0 : 999);
-	if (localTime(value) === `${year}-${month}-${date} ${hour}:${minute}`) return value.toISOString();
-}
 const CHALLENGES: readonly Goal['challenge'][] = ['none', 'harvest', 'quantum', 'both'];
 const challengeShardBonus = { trivial: 0, easy: 0, medium: 1, hard: 2, 'hard-plus': 3 } as const;
 const challengeQuarkBonus = { trivial: 0, easy: 0, medium: 4, hard: 8, 'hard-plus': 12 } as const;
@@ -55,7 +45,7 @@ export function GoalEditorModal({ target, customCategories, onClose, onSaved }: 
 	const [archetype, setArchetype] = useState<GoalArchetype>(existing?.archetype ?? 'personal');
 	const [difficulty, setDifficulty] = useState<GoalDifficulty>(existing?.difficulty ?? 'easy');
 	const [importance, setImportance] = useState<GoalImportance>(existing?.importance ?? 'not-important');
-	const [dueAt, setDueAt] = useState(existing?.dueAt ? localTime(new Date(existing.dueAt)) : '');
+	const [dueAt, setDueAt] = useState(existing?.dueAt ? deadlineInput(new Date(existing.dueAt)) : '');
 	const [advanced, setAdvanced] = useState(false);
 	const stepInput = useRef<TextInput>(null);
 	const [estimatedMinutes, setEstimatedMinutes] = useState(existing?.type === 'task' ? String(existing.estimatedMinutes) : '15');
@@ -89,7 +79,11 @@ export function GoalEditorModal({ target, customCategories, onClose, onSaved }: 
 			setError('Select at least one day for this habit.');
 			return;
 		}
-		const parsedDueAt = existing?.dueAt && localTime(new Date(existing.dueAt)) === dueAt.trim() ? existing.dueAt : parseDeadline(dueAt.trim());
+		const parsedDueAt = existing?.dueAt && deadlineInput(new Date(existing.dueAt)) === dueAt.trim() ? existing.dueAt : parseDeadline(dueAt.trim());
+		if (existing?.dueAt && Date.parse(existing.dueAt) <= Date.now() && parsedDueAt !== existing.dueAt) {
+			setError('The deadline has passed. Reopen the goal to keep the original deadline.');
+			return;
+		}
 		if (dueAt.trim() && !parsedDueAt) {
 			setError('Enter a date as YYYY-MM-DD, optionally followed by HH:MM.');
 			return;
@@ -155,15 +149,14 @@ export function GoalEditorModal({ target, customCategories, onClose, onSaved }: 
 							<Text style={styles.label}>Due date</Text>
 							{!dueLocked && <View style={uiStyles.wrap}>
 								<Chip selected={!dueAt} label="No date" onPress={() => setDueAt('')} />
-								{['Today', 'Tomorrow'].map((label, offset) => {
-									const date = new Date(openedAt);
-									date.setDate(date.getDate() + offset);
-									return <Chip key={label} label={label} selected={dueAt === localDate(date)} onPress={() => setDueAt(localDate(date))} />;
+								{dateOptions.map(({ label, offset }) => {
+									const date = localDate(shiftDate(new Date(openedAt), offset));
+									return <Chip key={label} label={label} selected={dueAt.startsWith(date)} onPress={() => setDueAt(date + dueAt.slice(10))} />;
 								})}
 							</View>}
 							<TextInput accessibilityLabel="Due date and time" value={dueAt} onChangeText={setDueAt} editable={!dueLocked}
 								placeholder="YYYY-MM-DD HH:MM" placeholderTextColor={colors.muted} style={styles.input} />
-							<Text style={uiStyles.muted}>{dueLocked ? 'Past deadlines are fixed.' : 'Leave the time blank for the end of the day.'}</Text>
+							<Text style={uiStyles.muted}>{dueLocked ? 'Past deadlines stay fixed. Use Plan in the task details to choose a new work day.' : 'Leave the time blank for the end of the day.'}</Text>
 						</View>}
 						<Card>
 							<SectionTitle title="Checklist" detail={type === 'habit' ? 'Steps reset each time this habit repeats.' : 'Optional steps to check off as you go.'} />

@@ -1,3 +1,7 @@
+import { LivingEarth } from './living/LivingEarth';
+import { focusTime, nextStep } from './living/week';
+import { deadlineLabel, plannerSection, rankGoals } from './planner';
+import { localDay } from '@/store/store-productivity/focus-history';
 import { ShellIcon, type ShellIconName } from '@/components/app-shell/ShellIcon';
 import { EarthGlobe } from './EarthGlobe';
 import { GoalChecklist } from './GoalChecklist';
@@ -33,13 +37,16 @@ export function Today({ open, worldAvailable }: { worldAvailable: boolean; open:
 	const timer = useProductivityStore(state => state.pomodoro);
 	const openingBonus = useWorldStore(state => state.resourceStore.totalAllTime.energy.lt(50) && state.optionsStore.gameMode !== 'lock-in');
 	const requireCheckIn = useAppStore(state => state.requireDailyCheckIn);
+	const today = new Date();
 	const active = [...goals.incompleteTasks, ...goals.incompleteHabits];
-	const pinned = active.filter(goal => timer.pinnedGoalIds.includes(goal.id));
-	const ordered = [...pinned, ...active.filter(goal => !timer.pinnedGoalIds.includes(goal.id))];
+	const ordered = rankGoals(active, timer.pinnedGoalIds, today).filter(goal =>
+		timer.pinnedGoalIds.includes(goal.id) || plannerSection(goal, today) !== 'Upcoming');
+	const pinned = ordered.filter(goal => timer.pinnedGoalIds.includes(goal.id));
+	const recent = ordered.find(goal => timer.focusHistory[0]?.goalIds.includes(goal.id));
+	const primary = pinned[0] ?? recent;
 	const pending = goals.pendingHarvestIds.length;
 	const running = timer.status !== 'idle';
-	const today = new Date();
-	const seconds = timer.dailyFocusDate === today.toISOString().slice(0, 10) ? timer.dailyFocusedSeconds : 0;
+	const seconds = timer.dailyFocusDate === localDay(today) ? timer.dailyFocusedSeconds : 0;
 	const checkOut = survey.checkInCompleted && !survey.checkOutCompleted;
 	return <>
 		<Animated.View entering={FadeIn.duration(320)} style={styles.hero}>
@@ -48,8 +55,9 @@ export function Today({ open, worldAvailable }: { worldAvailable: boolean; open:
 				<View style={styles.tint} />
 				<View style={styles.summary}>
 					<Text style={styles.date}>{today.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}</Text>
-					<Text style={styles.time}>{seconds > 0 && seconds < 60 ? Math.floor(seconds) + ' sec' : Math.floor(seconds / 60) + ' min'}</Text>
+					<Text style={styles.time}>{focusTime(seconds)}</Text>
 					<Text style={styles.caption}>focused today</Text>
+					<LivingEarth compact />
 				</View>
 				{worldAvailable ? <CuePressable accessibilityRole="button" accessibilityLabel="Open Command Center" onPress={() => open('command')}>
 					<EarthGlobe size={148} />
@@ -60,8 +68,8 @@ export function Today({ open, worldAvailable }: { worldAvailable: boolean; open:
 				</CuePressable> : <EarthGlobe size={148} />}
 			</View>
 			<View style={styles.launcher}>
-				<SectionTitle title={running ? (timer.isPaused ? 'Session paused' : 'Session in progress') : pinned[0]?.title || 'Focus session'}
-					detail={pinned.length > 1 ? `+${pinned.length - 1} more pinned` : undefined}
+				<SectionTitle title={running ? (timer.isPaused ? 'Session paused' : 'Session in progress') : primary?.title || 'Focus session'}
+					detail={running ? undefined : pinned.length > 1 ? `+${pinned.length - 1} more pinned` : primary ? nextStep(primary) ?? (pinned.length ? 'Pinned for focus' : 'Continue your last session') : undefined}
 					action={<CuePressable accessibilityRole="button" accessibilityLabel="Timer modes and boosts" onPress={() => open('focus')} style={styles.touch}>
 						<ShellIcon name="sliders" color={colors.gold} />
 					</CuePressable>} />
@@ -76,19 +84,21 @@ export function Today({ open, worldAvailable }: { worldAvailable: boolean; open:
 				</View>}
 				{running && <ActionButton label="Return to session" onPress={() => router.push('/focus-session')} />}
 				{!running && <ActionButton cue={false} label={`Focus for ${minutes} minutes`} onPress={() => {
-					if (timer.startCountdown(minutes)) router.push('/focus-session');
+					if (timer.startCountdown(minutes, 'pomodoro', pinned.length || !recent ? undefined : [recent.id])) router.push('/focus-session');
 				}} />}
 				{openingBonus && <Text style={styles.bonus}>Earn 10 Energy per full minute until you reach 50 lifetime Energy.</Text>}
 			</View>
 		</Animated.View>
 		<Card>
-			<SectionTitle title="Tasks & habits" detail={`${pinned.length} pinned · ${active.length} active`} action={<CuePressable accessibilityRole="button" accessibilityLabel="Open planner" style={styles.planner} onPress={() => open('active')}>
+			<SectionTitle title="Tasks & habits" detail={`${pinned.length} pinned · ${ordered.length} available`} action={<CuePressable accessibilityRole="button" accessibilityLabel="Open planner" style={styles.planner} onPress={() => open('active')}>
 				<Text style={styles.highlight}>Planner</Text><ShellIcon name="right" color={colors.gold} size={15} />
 			</CuePressable>} />
 			<QuickTask minutes={minutes} />
 			{ordered.slice(0, 4).map(goal => {
 				const selected = pinned.includes(goal);
 				const blocked = goal.subgoals.some(step => !step.completedAt);
+				const section = plannerSection(goal, today);
+				const due = goal.type === 'task' && goal.plannedFor ? 'Rescheduled' : goal.dueAt ? deadlineLabel(goal.dueAt, today) : '';
 				return <View key={goal.id} style={styles.entry}>
 					<View style={styles.row}>
 						<CuePressable accessibilityRole="checkbox" accessibilityLabel={'Complete ' + goal.title} disabled={blocked}
@@ -96,7 +106,7 @@ export function Today({ open, worldAvailable }: { worldAvailable: boolean; open:
 							<View style={[styles.box, blocked && styles.blocked]} />
 						</CuePressable>
 						<View style={styles.copy}>
-							<Text style={styles.kind}>{goal.type === 'task' ? 'Task' : 'Habit · ' + goal.streak + ' streak'}</Text>
+							<Text style={[styles.kind, section === 'Overdue' && styles.overdue]}>{goal.type === 'task' ? due || 'Task' : 'Habit · ' + (due || section)}</Text>
 							<Text style={styles.title}>{goal.title}</Text>
 						</View>
 						<CuePressable accessibilityRole="button" accessibilityState={{ selected }} style={styles.touch}
@@ -108,6 +118,7 @@ export function Today({ open, worldAvailable }: { worldAvailable: boolean; open:
 					<GoalChecklist goal={goal} />
 				</View>;
 			})}
+			{ordered.length > 4 && <Shortcut name="tasks" label={'View all ' + ordered.length + ' in Planner'} onPress={() => open('active')} />}
 			{pending > 0 && <Shortcut name="gem" label={`Review rewards (${pending})`} onPress={() => open('finished')} />}
 		</Card>
 		<Card>
@@ -125,6 +136,7 @@ const styles = StyleSheet.create({
 	box: { width: 20, height: 20, borderRadius: 6, borderWidth: 1.5, borderColor: colors.gold },
 	blocked: { borderColor: colors.lineStrong },
 	copy: { flex: 1, gap: 2 },
+	overdue: { color: colors.crimsonBright },
 	kind: { fontFamily: appFonts.medium, color: colors.muted, fontSize: 12 },
 	title: { fontFamily: appFonts.semibold, color: colors.ink, fontSize: 15 },
 	hero: { borderRadius: radius.large, overflow: 'hidden', backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.lineStrong },
