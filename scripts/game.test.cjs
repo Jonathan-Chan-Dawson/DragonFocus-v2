@@ -12,6 +12,32 @@ test('every store finishes loading on first launch', () => {
 	assert.deepEqual(failed.map(([name]) => name), []);
 });
 
+test('the Heart cools faster outside sessions, keeping session rates and activity floors', () => {
+	const heart = appStoreSlices.productionSpecial.getState().crimsonHeart;
+	const { pomodoroActivity } = require('@/store/store-productivity/createPomodoroSlice');
+	const activity = (status, elapsedSeconds, isPaused = false) =>
+		pomodoroActivity({ status, elapsedSeconds, isPaused, sessionMode: 'pomodoro' }, 'idle');
+	const max = heart.getMaximumCharge();
+	try {
+		for (const mode of ['idle', 'off-app', 'allowed-app', 'blocked-app', activity('countdown-break', 300), activity('countdown-active', 60, true)]) {
+			heart.setCharge(max);
+			assert.equal(heart.getDischargeRate(mode), 5);
+			assert.equal(heart.tick(mode, 10), max - 50);
+			assert.equal(heart.tick(mode, 3600), heart.getTargetCharge(mode));
+		}
+		for (const mode of [activity('countdown-break', 60), activity('count-up', 60)]) {
+			heart.setCharge(max);
+			assert.equal(heart.tick(mode, 10), max - 2.5);
+			assert.equal(heart.tick(mode, 3600), max / 2);
+		}
+		heart.setCharge(0);
+		assert.equal(heart.tick('pomodoro', 10), 5);
+		assert.equal(heart.tick('pomodoro-break', 10), 10);
+	} finally {
+		heart.setCharge(heart.charge);
+	}
+});
+
 test('new saves show scenery and can disable it independently', () => {
 	assert.equal(useAppStore.getState().showScenery, true);
 	useAppStore.getState().setShowScenery(false);
@@ -215,7 +241,10 @@ test('all twelve growth stages have artwork and the first hatch takes 25 active 
 	assert.equal(dragonStageForAge(25 / 1440), 'hatchling');
 });
 
-test('focus grants opening Energy only once and only for saved full minutes', () => {
+test('only saved minutes earn the opening bridge and later focus rewards', t => {
+	const before = appStoreSlices.stats.getState();
+	t.after(() => appStoreSlices.stats.setState(before, true));
+	before.reset();
 	const world = appStoreSlices.world.getState;
 	world().reset();
 	state().resetProductivity();
@@ -230,13 +259,13 @@ test('focus grants opening Energy only once and only for saved full minutes', ()
 	timer().endSession(true);
 	assert.equal(energy(), 10);
 	timer().startCountdown(5);
-	assert.equal(timer().tick(300).gains.energy, '40');
-	assert.equal(energy(), 50);
+	assert.equal(timer().tick(300).gains.energy, '1040');
+	assert.equal(energy(), 1050);
 	assert.ok(world().resourceStore.spendResource('energy', 25));
 	timer().startCountdown(1);
 	timer().tick(60);
-	assert.equal(energy(), 50);
-	assert.equal(world().resourceStore.resources.energy.toNumber(), 25);
+	assert.equal(energy(), 2050);
+	assert.equal(world().resourceStore.resources.energy.toNumber(), 2025);
 });
 
 // Exercise each economy scenario against fresh stores and restore other tests' data.

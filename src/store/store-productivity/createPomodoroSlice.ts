@@ -1,3 +1,4 @@
+import { focusPayout } from '@/data/calculations/focus-economy';
 import { decimal } from '@/utils/decimal';
 import { POMODORO_BOOST_UPGRADES } from '@/data/production-data';
 import { useProductionStore } from '../store-production/_useProductionStore';
@@ -183,13 +184,9 @@ export const createPomodoroSlice: ProductivitySlice<'pomodoro'> = (set, get) => 
 				const record = completed && isFocusSession && state.elapsedSeconds > 0
 					? finishFocus(state.activeFocus ?? startFocus(state.pinnedGoalIds, goals), goals.getGoal, state.elapsedSeconds, state.sessionMode, completedAt)
 					: undefined;
-				// Bridge the first five minutes of real work to the first production unlock.
-				// Lifetime Energy makes this a one-time catch-up, even after spending or prestige.
 				const world = useWorldStore.getState();
-				if (completed && isFocusSession && world.dragonStore.dragonSpawned && world.resourceStore.dragon.isAlive && world.optionsStore.gameMode !== 'lock-in') {
-					const remaining = decimal(50).minus(world.resourceStore.totalAllTime.energy);
-					const earned = remaining.min(10 * Math.floor(state.elapsedSeconds / 60));
-					if (earned.gt(0)) world.resourceStore.addResource('energy', earned);
+				if (record && world.dragonStore.dragonSpawned && world.resourceStore.dragon.isAlive && world.optionsStore.gameMode !== 'lock-in') {
+					world.resourceStore.addResources(focusPayout(useStatsStore.getState().pomodoroSeconds, record.seconds, world.resourceStore.totalAllTime.energy));
 				}
 				const session: CompletedPomodoroSession = { seconds: state.elapsedSeconds, completed: !!record, mode: state.sessionMode, gains: resourceGainsSince(state.sessionStartResources), bonusGoals: [] };
 				applySessionReward(session);

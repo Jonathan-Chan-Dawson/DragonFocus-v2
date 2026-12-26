@@ -13,7 +13,7 @@ export interface CrimsonHeartStoreState {
 	getMaximumCharge: () => number;
 	getTargetCharge: (activity: AppActivity) => number;
 	getChargeRate: () => number;
-	getDischargeRate: () => number;
+	getDischargeRate: (activity: AppActivity) => number;
 	setCharge: (charge: number) => void;
 	tick: (activity: AppActivity, seconds: number) => number;
 	reset: () => void;
@@ -60,13 +60,18 @@ const crimsonHeartTarget = (activity: AppActivity) => {
 	return target * heartScale();
 };
 
+const dischargeRate = (activity: AppActivity) =>
+	activity === 'pomodoro' || activity === 'pomodoro-break'
+		? WORLD_CONSTANTS.crimsonHeartSessionDischargeRatePerSecond
+		: WORLD_CONSTANTS.crimsonHeartDischargeRatePerSecond;
+
 /** Moves charge without overshooting, including sub-one-percent activation targets. */
-export const moveCrimsonHeartCharge = (currentValue: number, targetValue: number, maximumValue: number, seconds: number) => {
+export const moveCrimsonHeartCharge = (currentValue: number, targetValue: number, maximumValue: number, seconds: number, activity: AppActivity = 'idle') => {
 	const maximum = Number.isFinite(maximumValue) ? Math.max(0, maximumValue) : 0;
 	const current = Number.isFinite(currentValue) ? Math.min(maximum, Math.max(0, currentValue)) : 0;
 	const target = Number.isFinite(targetValue) ? Math.min(maximum, Math.max(0, targetValue)) : 0;
 	if (!Number.isFinite(seconds) || seconds <= 0 || current === target) return current;
-	const rate = target < current ? WORLD_CONSTANTS.crimsonHeartDischargeRatePerSecond : WORLD_CONSTANTS.crimsonHeartRatePerSecond;
+	const rate = target < current ? dischargeRate(activity) : WORLD_CONSTANTS.crimsonHeartRatePerSecond;
 	const distance = Math.abs(target - current);
 	if (distance <= seconds * rate) return target;
 	return Math.min(maximum, Math.max(0, current + Math.sign(target - current) * seconds * rate));
@@ -82,11 +87,11 @@ export const createCrimsonHeartSlice: ProductionSpecialSlice<'crimsonHeart'> = (
 			getMaximumCharge: maximumCharge,
 			getTargetCharge: crimsonHeartTarget,
 			getChargeRate: () => WORLD_CONSTANTS.crimsonHeartRatePerSecond,
-			getDischargeRate: () => WORLD_CONSTANTS.crimsonHeartDischargeRatePerSecond,
+			getDischargeRate: dischargeRate,
 			setCharge: charge => setSlice({ charge: Number.isFinite(charge) ? Math.max(0, Math.min(maximumCharge(), charge)) : 0 }),
 			tick: (activity, seconds) => {
 				if (!Number.isFinite(seconds) || seconds <= 0) return getSlice().charge;
-				const charge = moveCrimsonHeartCharge(getSlice().charge, crimsonHeartTarget(activity), maximumCharge(), seconds);
+				const charge = moveCrimsonHeartCharge(getSlice().charge, crimsonHeartTarget(activity), maximumCharge(), seconds, activity);
 				setSlice({ charge });
 				return charge;
 			},

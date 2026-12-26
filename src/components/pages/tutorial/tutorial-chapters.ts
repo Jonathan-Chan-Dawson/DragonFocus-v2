@@ -7,7 +7,7 @@ export const TUTORIAL_CHAPTERS = [
 		body: [
 			'Start on Earth. Check in, pin a task and choose a timer. Complete the task in your session, review its rewards in Rewards, then check out.',
 			'The Lair holds production and prestige, Earth holds goals and focus, The Scrolls hold records, and Options contains modes and accessibility settings.',
-			'A saved focus session earns 10 Energy per full minute until you reach 50 lifetime Energy. Lock-In pauses this bonus. Your dragon hatches after 25 minutes of active play.',
+			'Your first five saved focus minutes help you reach 50 Energy. After that each full minute earns 1K Energy. Every full minute also earns 1 Dark Energy. Lock-In pauses these rewards.',
 			'Tap your dragon in the Lair for Energy. Production opens at 50 lifetime Energy. A warning badge marks newly available pages until you visit them.',
 		],
 	},
@@ -40,6 +40,8 @@ export const TUTORIAL_CHAPTERS = [
 			'Pomodoro and countdown timers use full containment. Stopwatch and quiet-focus sessions use the 50% focused target. Pause stops focus behavior until you resume.',
 			'Hide or show the timer and controls at any time. Adjust countdowns by ±10 minutes, ±1 minute, or ±10 seconds, and complete pinned goals without leaving the session.',
 			'The Heart waits five seconds before reacting. Session boosts begin at 30 seconds; Dual begins at 15 minutes with two selections; Trio begins at 30 minutes with three.',
+			'After 25 total focus minutes, your dragon brings an extra 25K Energy for each full minute beyond ten in a session. The reward preview on Today includes this bonus.',
+			'Every 50 saved focus minutes doubles fleet capacity. Production above capacity grows more slowly. The Heart and goal bonuses multiply the result.',
 			'Daily Pomodoro rituals accumulate completed focus across sessions at 30 seconds, 15, 30, 45, and 60 minutes.',
 		],
 	},
@@ -48,7 +50,7 @@ export const TUTORIAL_CHAPTERS = [
 		label: 'Crimson Heart',
 		title: 'The Heart is the world clock',
 		body: [
-			'Crimson Activation starts the on-app target at 0.1%. The Heart rises toward its current target by 0.5 percentage points per second and falls by 0.25 per second without overshooting.',
+			'Crimson Activation starts the on-app target at 0.1%. The Heart gains 0.5 points per second up to its target. Above target it loses 5 points per second, or just 0.25 during focus and the first five minutes of a break.',
 			'Pomodoro targets full containment; breaks and stopwatch focus target half. After five minutes of a break, the Heart returns to the normal foreground or offline target.',
 			'Heart charge drives production and population ticks. Lock-In or blocked activity can pause output even when charge is visible.',
 		],
@@ -78,8 +80,8 @@ export const TUTORIAL_CHAPTERS = [
 		label: 'Prestige',
 		title: 'Trade a run for permanent depth',
 		body: [
-			'Armageddon unlocks at Milestone 5 and requires 100M Energy and 1K Dark Energy earned each run, plus a living population. It converts the current Energy run into Plasma and applies the selected Apocalypse rules.',
-			'At Milestone 8, earn 25K Dark Energy this era, complete two Armageddons and rebuild to 1T Energy after the last reset. It awards Dark Plasma from that run and new Anomalies from all-time Plasma and Quarks.',
+			'Armageddon unlocks at Milestone 5 and requires 100 saved focus minutes, 100M Energy and 1K Dark Energy each run, plus a living population. It converts the current Energy run into Plasma and applies the selected Apocalypse rules.',
+			'At Milestone 8, save 1,000 focus minutes and earn 25K Dark Energy this era, complete two Armageddons and rebuild to 1T Energy after the last reset. It awards Dark Plasma from that run and new Anomalies from all-time Plasma and Quarks.',
 			'Always read the reset preview. Transcension clears temporary production, Armageddon progress, active spells, monument fuel, and Heart charge while preserving explicitly permanent currencies and unlock records.',
 		],
 	},

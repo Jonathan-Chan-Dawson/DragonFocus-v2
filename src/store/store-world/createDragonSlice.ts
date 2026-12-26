@@ -110,7 +110,7 @@ export const createDragonSlice: WorldSlice<'dragonStore'> = (set, get) => {
 		const fury = decimal(Math.max(0.01, 0.1 - (levels['less-angry-clicks'] ?? 0) * 0.01));
 		resources.addResources({ energy: base, fury });
 		const bonusTicks = 0.2 * (levels['true-dragon-clicks'] ?? 0);
-		if (bonusTicks > 0) useOnlineProgressStore.getState().tickWorld(bonusTicks);
+		if (bonusTicks > 0) useOnlineProgressStore.getState().tickWorld(bonusTicks, 'dragon-click');
 		const quote = DRAGON_QUOTES[Math.floor(Math.random() * DRAGON_QUOTES.length)];
 		if (getRoot().optionsStore.nexusSettings.showDragonQuotes) setSlice({ lastDragonQuote: quote });
 		return { energy: base.toString(), fury: fury.toString(), quote };

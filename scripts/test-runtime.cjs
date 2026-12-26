@@ -4,6 +4,8 @@ const path = require('node:path');
 const { fileURLToPath, pathToFileURL } = require('node:url');
 const ts = require('typescript');
 const src = path.resolve('src');
+// Match the Expo production runtime when exercising stores in Node.
+globalThis.__DEV__ = false;
 registerHooks({
 	resolve(id, context, next) {
 		if (id === 'expo-audio') return { shortCircuit: true, url: 'mock:audio' };

@@ -75,7 +75,7 @@ export function SecondaryPanel({ mode, configure }: { mode: PanelMode; configure
 	const activity: AppActivity = pomodoroActivity(pomodoro, configuredActivity);
 	const activeGoalPressure = Math.max(0, goals.incompleteHabits.length - 20) + Math.max(0, goals.incompleteTasks.length - 20);
 	const heartTarget = mode === 'world' ? heart.getTargetCharge(activity) : 0;
-	const heartRate = heartTarget < heart.charge ? heart.getDischargeRate() : heart.getChargeRate();
+	const heartRate = heartTarget < heart.charge ? heart.getDischargeRate(activity) : heart.getChargeRate();
 	const averageHeart = mode === 'world' ? calculateAverageCrimsonHeartCharge(heart.charge, heartTarget, 3_600, heartRate) : 0;
 	const estimatedFuryPerHour = mode === 'world' ? calculateFuryChange(FURY_RATES[activity], WORLD_CONSTANTS.gameModes.furyMultiplier[gameMode], 3_600, activeGoalPressure, 1).times(Math.max(1, averageHeart)) : undefined;
 	const progression = mode === 'population' || mode === 'resources' ? calculateProgressionPreview(heart.charge) : undefined;

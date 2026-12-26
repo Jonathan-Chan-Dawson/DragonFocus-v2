@@ -1,3 +1,6 @@
+import { focusPayout } from '@/data/calculations/focus-economy';
+import { useStatsStore } from '@/store/useStatsStore';
+import { formatDecimal } from '@/utils/decimal';
 import { LivingEarth } from './living/LivingEarth';
 import { focusTime, nextStep } from './living/week';
 import { deadlineLabel, plannerSection, rankGoals } from './planner';
@@ -35,7 +38,10 @@ export function Today({ open, worldAvailable }: { worldAvailable: boolean; open:
 	const goals = useProductivityStore(state => state.goals);
 	const survey = useProductivityStore(state => state.surveys);
 	const timer = useProductivityStore(state => state.pomodoro);
-	const openingBonus = useWorldStore(state => state.resourceStore.totalAllTime.energy.lt(50) && state.optionsStore.gameMode !== 'lock-in');
+	const eligible = useWorldStore(state => state.dragonStore.dragonSpawned && state.resourceStore.dragon.isAlive && state.optionsStore.gameMode !== 'lock-in');
+	const saved = useStatsStore(state => state.pomodoroSeconds);
+	const lifetime = useWorldStore(state => state.resourceStore.totalAllTime.energy.min(50).toNumber());
+	const reward = focusPayout(saved, minutes * 60, lifetime);
 	const requireCheckIn = useAppStore(state => state.requireDailyCheckIn);
 	const today = new Date();
 	const active = [...goals.incompleteTasks, ...goals.incompleteHabits];
@@ -86,7 +92,9 @@ export function Today({ open, worldAvailable }: { worldAvailable: boolean; open:
 				{!running && <ActionButton cue={false} label={`Focus for ${minutes} minutes`} onPress={() => {
 					if (timer.startCountdown(minutes, 'pomodoro', pinned.length || !recent ? undefined : [recent.id])) router.push('/focus-session');
 				}} />}
-				{openingBonus && <Text style={styles.bonus}>Earn 10 Energy per full minute until you reach 50 lifetime Energy.</Text>}
+				{eligible && !running && <Text style={styles.bonus}>
+					{reward.energy.gt(0) ? '+' + formatDecimal(reward.energy) + ' Energy · ' : ''}+{reward.darkEnergy} Dark Energy on save
+				</Text>}
 			</View>
 		</Animated.View>
 		<Card>

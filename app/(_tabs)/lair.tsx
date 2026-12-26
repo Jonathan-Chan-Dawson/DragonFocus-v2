@@ -1,4 +1,6 @@
-import { armageddonGate, transcensionGate } from '@/store/store-prestige/progression';
+import { useStatsStore } from '@/store/useStatsStore';
+import { fleetCapacity, fleetOutput, FOCUS_RANK_SECONDS } from '@/data/calculations/focus-economy';
+import { armageddonGate, transcensionGate, runMinutes, eraMinutes } from '@/store/store-prestige/progression';
 import { ResetProgress } from '@/components/pages/lair/ResetProgress';
 import { localDay } from '@/store/store-productivity/focus-history';
 import { producerDiscovery } from '@/components/pages/lair/producer-discovery';
@@ -161,7 +163,7 @@ function Nexus() {
 				<SectionTitle title={nextMilestone ? "Next unlock" : "Energy production"} detail={nextMilestone ? [formatDecimal(totalAllTimeEnergy), formatDecimal(nextMilestone.energy)].join(" / ") + " lifetime Energy" : "All known milestones reached"} />
 				{nextMilestone && <ProgressBar value={totalAllTimeEnergy.div(nextMilestone.energy).times(100).toNumber()} label={"Milestone " + milestoneLabel(nextMilestone.id)} color={colors.gold} />}
 				{currentMilestone < 0.25 ?
-					<Text style={uiStyles.muted}>Unlock production and the Crimson Heart at 50 Energy. Tap your dragon or save a focus session for 10 Energy per full minute.</Text>
+					<Text style={uiStyles.muted}>Unlock production and the Crimson Heart at 50 Energy. Tap your dragon or save five minutes of focus to start building.</Text>
 				: progression.heartTicksPerSecond <= 0 ?
 					<View style={styles.heartWarning}>
 						<Text style={styles.heartWarningTitle}>Crimson Heart inactive</Text>
@@ -204,12 +206,16 @@ function Nexus() {
 
 function Production() {
 	const milestone = milestoneForEnergy(useWorldStore(state => state.resourceStore.totalAllTime.energy));
-	const levels = useProductionStore(state => state.levels);
+	useProductionStore(state => state.levels);
 	const goalMultiplier = useProductionStore(state => state.goalMultiplierStore.getProductionMultiplier());
 	const online = useOnlineProgressStore.getState();
-	const productionPerSecond = online.calculateProducerEnergy(1, 1, 'idle');
+	const base = online.calculateProducerEnergy(1, 1, 'idle');
 	const amplification = online.calculateAmplification();
-	const energyPerSecond = productionPerSecond.times(amplification).times(online.calculateOtherEnergyMultipliers());
+	const saved = useStatsStore(state => state.pomodoroSeconds);
+	const raw = base.times(amplification);
+	const capacity = fleetCapacity(saved);
+	const perTick = fleetOutput(raw, saved).times(goalMultiplier).times(online.calculateOtherEnergyMultipliers());
+	const minutesLeft = Math.ceil((FOCUS_RANK_SECONDS - saved % FOCUS_RANK_SECONDS) / 60);
 	const [tab, setTab] = useState<ProductionTab>('producers');
 	const requiredMilestone = PRODUCTION_TABS.find(candidate => candidate.id === tab)?.unlockMilestone ?? 0;
 	const [quantity, setQuantity] = useState(1);
@@ -227,10 +233,13 @@ function Production() {
 						tab === 'amplifiers' ? `⌁ ×${formatDecimal(amplification)} amplification`
 						: tab === 'goals' ?
 							`×${formatDecimal(goalMultiplier)} goal multiplier`
-						:	`${formatDecimal(energyPerSecond)} Energy/s`
+						:	`${formatDecimal(perTick)} Energy / Heart tick`
 					}
-					detail={tab === 'producers' ? `${formatDecimal(productionPerSecond)} raw production/s · ${Object.values(levels).reduce((sum, level) => sum + level, 0)} total owned` : 'Section totals update live and include every currently active effect.'}
+					detail={tab === 'goals' ? 'Goal bonuses apply after fleet capacity.' :
+						`${formatDecimal(raw)} raw · ${formatDecimal(capacity)} capacity${raw.gt(capacity) ? ' · Slower gains above capacity' : ''}`}
 				/>
+				{tab !== 'goals' && <ProgressBar color={colors.gold} value={saved % FOCUS_RANK_SECONDS} max={FOCUS_RANK_SECONDS}
+					label={`${minutesLeft} more focus min to double capacity`} />}
 			</Card>
 			{tab === 'amplifiers' ? <DarkEnergyBalance detail="Used by Amplifier Efficiency upgrades in the Energy Upgrades chamber." /> : null}
 			{tab === 'goals' ? <DarkEnergyBalance detail="Spend 10 Dark Energy per archetype to link its multiplier to total Amplifier output until Transcension." /> : null}
@@ -888,7 +897,7 @@ function Armageddon() {
 	const plasma = resources.resources.plasma;
 	const goalLevels = useProductionStore(state => state.goalMultiplierStore.levels);
 	const { actual, casualties } = previewArmageddon(prestige);
-	const { targets, ready: canCommit } = armageddonGate(resources, actual);
+	const { targets, ready: canCommit } = armageddonGate(resources, actual, useStatsStore(runMinutes));
 	const loss = 'Lose about ' + formatDecimal(casualties) + ' population. Energy, fury and temporary production reset. Your focus history stays.';
 	const apocalypseNames: Record<keyof typeof prestige.apocalypseLevels, string> = {
 		sacrifice: 'Great Sacrifice',
@@ -906,7 +915,7 @@ function Armageddon() {
 	return (
 		<>
 			<Card accent="crimson">
-				<SectionTitle title={apocalypseNames[prestige.selectedApocalypse]} detail={'Run ' + (prestige.armageddonCount + 1) + ' · Collect goal rewards to earn Dark Energy.'} />
+				<SectionTitle title={apocalypseNames[prestige.selectedApocalypse]} detail={'Run ' + (prestige.armageddonCount + 1) + ' · Save focus time and collect goal rewards for Dark Energy.'} />
 				<ResetProgress targets={targets} />
 				<View style={styles.heartStatsRow}>
 					<Stat label="Plasma gained" value={'+' + formatDecimal(actual)} tone="gold" />
@@ -962,7 +971,7 @@ function Transcension() {
 	const prestige = usePrestigeStore(useShallow(state => ({ armageddonCount: state.armageddonCount, transcensionCount: state.transcensionCount, anomaliesFromPlasma: state.anomaliesFromPlasma, commitTranscension: state.commitTranscension })));
 	const resourceState = useWorldStore(state => state.resourceStore);
 	const darkEnergyEarned = resourceState.totalThisTranscension.darkEnergy;
-	const { targets, ready: canTranscend } = transcensionGate(resourceState, prestige);
+	const { targets, ready: canTranscend } = transcensionGate(resourceState, prestige, useStatsStore(eraMinutes));
 	const rewards = calculateTranscensionRewards(resourceState.totalAllTime.plasma, resourceState.totalAllTime.quarks, darkEnergyEarned, prestige.anomaliesFromPlasma);
 	return (
 		<>
@@ -975,7 +984,7 @@ function Transcension() {
 					<Stat label="Potential Anomalies" value={formatDecimal(rewards.anomalies)} tone="gold" />
 				</View>
 				<ResetProgress targets={targets} />
-				<Text style={uiStyles.muted}>{prestige.armageddonCount < WORLD_CONSTANTS.transcensionArmageddons ? 'After the second Armageddon, rebuild to 1T Energy in one run.' : 'Another Armageddon restarts the Energy rebuild.'}</Text>
+				<Text style={uiStyles.muted}>{prestige.armageddonCount < WORLD_CONSTANTS.transcensionArmageddons ? 'Save 1,000 focus minutes across the era. After the second Armageddon, rebuild to 1T Energy in one run.' : 'Another Armageddon restarts the Energy rebuild.'}</Text>
 				<ActionButton tone="danger" disabled={!canTranscend} label={canTranscend ? 'Review Transcension' : 'Transcension locked'} onPress={() => confirmAction('Transcend?', 'Gain ' + formatDecimal(darkEnergyEarned) + ' Dark Plasma and ' + formatDecimal(rewards.anomalies) + ' Anomalies. Temporary production, Armageddon progress, spells, fuel and Heart charge reset. This cannot be undone.', [
 					{ text: 'Cancel', style: 'cancel' }, { text: 'Transcend', style: 'destructive', onPress: () => prestige.commitTranscension() },
 				])} />

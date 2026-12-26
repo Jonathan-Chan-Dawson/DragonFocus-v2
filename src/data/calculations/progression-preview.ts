@@ -1,3 +1,5 @@
+import { fleetOutput } from './focus-economy';
+import { useStatsStore } from '@/store/useStatsStore';
 import { WORLD_CONSTANTS } from '@/constants/world.constants';
 import { armageddonPower, naturalPopulationScale } from '@/data/calculations/formula-game';
 import { calculateTimedSpellMultiplier, calculateTitanomachyMultiplier } from '@/data/calculations/formula-resources';
@@ -48,9 +50,10 @@ export const calculateProgressionPreview = (heartCharge: number): ProgressionPre
 		!world.dragonStore.dragonSpawned || !resources.dragon.isAlive ||
 		world.optionsStore.gameMode === 'lock-in' || activity === 'blocked-app';
 
-	const energyPerTick = energyBlocked ? decimal(0) : online
-		.calculateProducerEnergy(WORLD_CONSTANTS.resourceTickSeconds, 1, activity)
-		.times(online.calculateAmplification())
+	const energyPerTick = energyBlocked ? decimal(0) : fleetOutput(
+		online.calculateProducerEnergy(1, 1, activity).times(online.calculateAmplification()),
+		useStatsStore.getState().pomodoroSeconds,
+	)
 		.times(production.goalMultiplierStore.getProductionMultiplier())
 		.times(online.calculateOtherEnergyMultipliers())
 		.times(pomodoroMultiplier(production.levels, activity, 'energy-boost', 'dual-boost', 'trio-boost'))
