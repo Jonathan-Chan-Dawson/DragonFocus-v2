@@ -3,11 +3,11 @@ export const TUTORIAL_CHAPTERS = [
 	{
 		id: 'start',
 		label: 'Start Here',
-		title: 'Awaken the dragon, then follow the signal',
+		title: 'Your first day',
 		body: [
-			'Spawn your dragon in the Nexus and click it for the first Energy. Lifetime Energy determines your Milestone and never falls when you spend Energy.',
+			'Start on Earth. Check in, pin a task and choose a timer. Complete the task in your session, review its rewards in Harvest Goals, then check out.',
 			'The Lair holds production and prestige, Earth holds goals and focus, The Scrolls hold records, and Options contains modes and accessibility settings.',
-			'Locked tabs show their exact Milestone. A warning badge marks newly available pages until you visit them.',
+			'Tap your dragon in the Lair for Energy. Production opens at 50 lifetime Energy. A warning badge marks newly available pages until you visit them.',
 		],
 	},
 	{

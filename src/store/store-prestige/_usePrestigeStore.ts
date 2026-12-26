@@ -25,6 +25,7 @@ export const usePrestigeStore = create<PrestigeStoreState>()(
 			name: 'dragonfocus:prestige',
 			storage: createJSONStorage(() => AsyncStorage),
 			merge: (persisted, current) => {
+				if (persisted == null) return current;
 				const stored = persisted as Omit<Partial<PrestigeStoreState>, 'selectedApocalypse'> & { selectedApocalypse?: ApocalypseType | 'standard' };
 				return {
 					...current,

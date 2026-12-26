@@ -64,6 +64,7 @@ export function GeneralSettings() {
 				<ToggleRow label="Tremors" value={app.weatherEffects.tremors} onChange={value => app.setWeatherEffect('tremors', value)} />
 				<ToggleRow label="Brightness changes" value={app.weatherEffects.brightness} onChange={value => app.setWeatherEffect('brightness', value)} />
 				<ToggleRow label="Reverse icon order" detail="Reverses the orientation of production and world items." value={app.reverseItemLayout} onChange={app.setReverseItemLayout} />
+				<ToggleRow label="Painted scenery" detail="Show the valley behind your dragon and focus sessions." value={app.showScenery} onChange={app.setShowScenery} />
 				<ToggleRow label="No Sprites Mode" detail="Uses a more minimal interface and turns on automatically for Lock-In." value={app.noSpritesMode} onChange={app.setNoSpritesMode} />
 				<ToggleRow label="News bar" detail="Shows rotating news and tips; later milestones unlock more entries." value={app.showNewsBar} onChange={app.setShowNewsBar} />
 			</Card>

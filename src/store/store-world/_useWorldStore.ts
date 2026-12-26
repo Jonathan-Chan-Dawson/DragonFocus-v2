@@ -71,6 +71,7 @@ export const useWorldStore = create<WorldStoreState>()(
 				optionsStore: state.optionsStore,
 			}),
 			merge: (persisted, current) => {
+				if (persisted == null) return current;
 				const stored = persisted as Partial<WorldStoreState>;
 				return {
 					...current,

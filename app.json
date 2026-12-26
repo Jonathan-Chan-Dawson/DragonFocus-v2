@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "DragonFocus",
+    "name": "Dragon Focus",
     "slug": "DragonFocus",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -29,7 +29,7 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#208AEF",
+          "backgroundColor": "#140F1F",
           "android": {
             "image": "./assets/images/expoImages/splash-icon.png",
             "imageWidth": 76

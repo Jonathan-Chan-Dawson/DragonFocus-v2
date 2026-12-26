@@ -74,7 +74,7 @@ export function GoalBoard({ completed }: { completed: boolean }) {
 			</View>
 			{completed ?
 				<Card accent={store.pendingHarvestIds.length ? 'crimson' : 'gold'}>
-					<SectionTitle title="Harvest rewards" detail={`${store.pendingHarvestIds.length} reward bundles are ready. Normal shards: ${store.shardsHarvestedToday}/${isPremium ? 250 : 50} today. Harvest Challenge bonuses bypass the cap.`} action={<ActionButton compact tone="quiet" label={`Auto: ${store.autoHarvestEnabled ? 'On' : 'Off'}`} onPress={() => store.setAutoHarvest(!store.autoHarvestEnabled)} />} />
+					<SectionTitle title="Harvest rewards" detail={`${store.pendingHarvestIds.length} reward ${store.pendingHarvestIds.length === 1 ? 'bundle is' : 'bundles are'} ready. Normal shards: ${store.shardsHarvestedToday}/${isPremium ? 250 : 50} today. Harvest Challenge bonuses bypass the cap.`} action={<ActionButton compact tone="quiet" label={`Auto: ${store.autoHarvestEnabled ? 'On' : 'Off'}`} onPress={() => store.setAutoHarvest(!store.autoHarvestEnabled)} />} />
 					{mode === 'lock-in' ? <Text style={uiStyles.muted}>Reward amounts and harvesting stay hidden until Lock-In is disabled.</Text> : null}
 					<ActionButton
 						label={`${store.pendingHarvestIds.length ? '⚠️ ' : ''}Harvest all (${store.pendingHarvestIds.length})`}

@@ -1,7 +1,7 @@
-import { Chip, ProgressBar } from '@/components/ui/DragonUI';
+import { ProgressBar } from '@/components/ui/DragonUI';
 import { appFonts, dragonTheme } from '@/constants/dragon-theme';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
+import { Switch, Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 
 const { colors, space } = dragonTheme;
 
@@ -35,7 +35,7 @@ export function ToggleRow({ label, detail, value, onChange }: { label: string; d
 	return (
 		<View style={styles.toggleRow}>
 			<View style={styles.copy}><Text style={styles.label}>{label}</Text>{detail ? <Text style={styles.detail}>{detail}</Text> : null}</View>
-			<Chip label={value ? 'On' : 'Off'} selected={value} onPress={() => onChange(!value)} />
+			<Switch accessibilityLabel={label} value={value} onValueChange={onChange} trackColor={{ true: colors.crimson, false: colors.lineStrong }} />
 		</View>
 	);
 }

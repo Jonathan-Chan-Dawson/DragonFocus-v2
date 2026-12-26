@@ -7,7 +7,7 @@ export default function NotFoundScreen() {
 			<Stack.Screen options={{ title: 'Not found' }} />
 			<View style={styles.container}>
 				<Text style={styles.title}>That screen is unavailable.</Text>
-			<Link href="/(_tabs)/earth" style={styles.link}>
+			<Link replace href="/" style={styles.link}>
 					Return to Dragon Focus
 				</Link>
 			</View>

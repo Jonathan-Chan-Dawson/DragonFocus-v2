@@ -31,7 +31,8 @@ import { decimal, formatDecimal } from '@/utils/decimal';
 import { SPELL_SIZES } from '@/data/world-data/spells';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Image, Pressable, Text, TextInput, View } from 'react-native';
+import { DragonSprite, Scenery } from '@/components/ui/Scenery';
+import { Alert, Pressable, Text, TextInput, View } from 'react-native';
 import Animated, { FadeInDown, FadeOutUp, useAnimatedStyle, useSharedValue, withSequence, withSpring } from 'react-native-reanimated';
 import { useShallow } from 'zustand/react/shallow';
 
@@ -42,7 +43,8 @@ const feedbackTop = (y: number) => Math.max(8, y - 10);
 export default function LairRoute() {
 	const params = useLocalSearchParams<{ tab?: LairTab }>();
 	const milestone = milestoneForEnergy(useWorldStore(state => state.resourceStore.totalAllTime.energy));
-	const [tab, setTab] = useState<LairTab>(LAIR_TABS.some(candidate => candidate.id === params.tab) ? params.tab! : 'nexus');
+	const tab = LAIR_TABS.find(item => item.id === params.tab)?.id ?? 'nexus';
+	const setTab = (next: LairTab) => router.setParams({ tab: next });
 	const requiredMilestone = LAIR_TABS.find(candidate => candidate.id === tab)?.unlockMilestone ?? 0;
 	const checkInRequired = useAppStore(state => state.requireDailyCheckIn);
 	const checkOutRequired = useAppStore(state => state.requireDailyCheckOut);
@@ -51,16 +53,17 @@ export default function LairRoute() {
 	const mode = useWorldStore(state => state.optionsStore.gameMode);
 	const panel = tab === 'nexus' ? 'world' : 'resources';
 	const surveyGateAvailable = milestone >= 0.5;
-	const gated = surveyGateAvailable && tab !== 'nexus' && tab !== 'heart' && ((checkInRequired || mode === 'hard' || mode === 'hard-plus') && !checkedIn || checkOutRequired && !checkedOut);
+	const needsCheckIn = (checkInRequired || mode === 'hard' || mode === 'hard-plus') && !checkedIn;
+	const gated = surveyGateAvailable && tab !== 'nexus' && tab !== 'heart' && (needsCheckIn || checkOutRequired && !checkedOut);
 	return (
-		<DragonAppScreen title="Dragon's Lair" panel={panel}>
+		<DragonAppScreen title="Dragon's Lair" simple={tab === "nexus" && milestone < 0.25} panel={panel}>
 			<TabStrip tabs={LAIR_TABS} value={tab} onChange={setTab} milestone={milestone} />
 			{milestone < requiredMilestone ?
 				<EmptyState icon="🔒" title="Lair chamber sealed" description={`Unlocks at Milestone ${milestoneLabel(requiredMilestone)}.`} />
 			: gated ?
 				<Card accent="gold">
-					<SectionTitle title="The Lair is sleeping" detail="Complete today’s check-in to wake production and prestige systems, or disable this gate in Options." />
-					<ActionButton label="Begin check-in" onPress={() => router.push('/check-in-survey')} />
+					<SectionTitle title="The Lair is sleeping" detail={needsCheckIn ? "Check in to open production and prestige." : "Check out to open production and prestige."} />
+					<ActionButton label={needsCheckIn ? "Begin check-in" : "Begin check-out"} onPress={() => router.push(needsCheckIn ? "/check-in-survey" : "/check-out-survey")} />
 				</Card>
 			: tab === 'nexus' ?
 				<Nexus />
@@ -77,18 +80,10 @@ export default function LairRoute() {
 	);
 }
 
-const stageSprites = {
-	egg: require('@/assets/images/dragon-stages/dragon-egg-test.png'),
-	hatchling: require('@/assets/images/dragon-stages/dragon-hatchling-test.png'),
-	dragonet: require('@/assets/images/dragon-stages/dragon-dragonet-test.png'),
-	juvenile: require('@/assets/images/dragon-stages/dragon-juvinelle-test.png'),
-	'young-adult': require('@/assets/images/dragon-stages/dragon-young-adult-test.png'),
-	'elder-dragon': require('@/assets/images/dragon-stages/dragon-elder-test.png'),
-	'great-wyrm': require('@/assets/images/dragon-stages/great-wyrm-test.png'),
-	'heart-of-chaos': require('@/assets/images/dragon-stages/dragon-heart.png'),
-} as const;
 
 function Nexus() {
+	const focused = useProductivityStore(state => state.pomodoro.dailyFocusDate === new Date().toISOString().slice(0, 10) ? state.pomodoro.dailyFocusedSeconds : 0);
+	const target = [30, 900, 1800, 2700, 3600].find(seconds => seconds > focused);
 	const numberFormat = useAppStore(state => state.numberFormat);
 	const noSpritesMode = useAppStore(state => state.noSpritesMode);
 	const cosmetic = useAppStore(state => state.dragonCosmetic);
@@ -105,15 +100,13 @@ function Nexus() {
 	const [stageWidth, setStageWidth] = useState(0);
 	const [clickFeedback, setClickFeedback] = useState<{ id: number; x: number; y: number; energy: string; fury: string }>();
 	const animated = useAnimatedStyle(() => ({ transform: [{ scale: tap.value }] }));
-	const source = stageSprites[dragon.stage as keyof typeof stageSprites] ?? require('@/assets/images/dragon-stages/dragon.png');
 	return (
 		<>
-			<PageIntro eyebrow="The core" title="The Nexus" description="Your dragon is both companion and engine. Tap it to spark Energy and a little Fury." />
 			<Card style={styles.energyHero}>
 				<Text style={styles.metricLabel}>Current Energy</Text>
 				<Text style={styles.energy}>{formatDecimal(resources.energy, 2, heroFormat)}</Text>
 				{currentMilestone < 0.25 ?
-					<Text style={uiStyles.muted}>Tap the dragon to build the first government Energy signal.</Text>
+					<Text style={uiStyles.muted}>Tap your dragon. At 50 lifetime Energy you unlock production and the Crimson Heart.</Text>
 				: progression.heartTicksPerSecond <= 0 ?
 					<View style={styles.heartWarning}>
 						<Text style={styles.heartWarningTitle}>Crimson Heart inactive</Text>
@@ -146,11 +139,12 @@ function Nexus() {
 						setTimeout(() => setClickFeedback(current => (current?.id === id ? undefined : current)), 16);
 					}
 				}}>
+				<Scenery />
 				<View style={[styles.dragonHalo, { backgroundColor: COSMETIC_GLOWS[cosmetic] }]} />
 				<Animated.View style={[styles.dragonWrap, animated]}>
 					{noSpritesMode ?
 						<Text style={styles.dragonGlyph}>♜</Text>
-					:	<Image source={source} resizeMode="contain" style={styles.dragon} />}
+					:	<DragonSprite stage={dragon.stage} size={218} />}
 				</Animated.View>
 				{clickFeedback ?
 					<Animated.Text key={clickFeedback.id} exiting={FadeOutUp.duration(900)} style={[styles.clickFeedback, { left: feedbackLeft(clickFeedback.x, 220, stageWidth), top: feedbackTop(clickFeedback.y) }]}>
@@ -177,8 +171,9 @@ function Nexus() {
 				</>
 			: null}
 			<Card>
-				<SectionTitle title="Missions" detail="The mission board is being prepared." />
-				<EmptyState icon="⌁" title="Coming in a future era" description="Missions will turn longer focus arcs into dragon-specific adventures." />
+				<SectionTitle title="Daily focus rituals" detail={target ? "Earn your next ritual by banking more focused time today." : "All five focus milestones reached today."} />
+				{target && <ProgressBar value={focused} max={target} color={colors.gold} label={[Math.floor(focused), target].join(" / ") + " seconds focused"} />}
+				<ActionButton tone="secondary" label="Plan and focus" onPress={() => router.navigate("/(_tabs)/earth?tab=today")} />
 			</Card>
 		</>
 	);

@@ -17,7 +17,9 @@ import { useWorldStore } from '@/store/store-world/_useWorldStore';
 import { useAppStore } from '@/store/useAppStore';
 import { useStatsStore } from '@/store/useStatsStore';
 import { formatDecimal } from '@/utils/decimal';
-import { Redirect, router, useLocalSearchParams } from 'expo-router';
+import { Today } from '@/components/pages/earth/Today';
+import { Scenery } from '@/components/ui/Scenery';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Image, Pressable, Text, View } from 'react-native';
 import Animated, { FadeOutUp, useAnimatedStyle, useSharedValue, withSequence, withSpring } from 'react-native-reanimated';
@@ -33,13 +35,13 @@ export default function EarthRoute() {
 	const dragonSpawned = useWorldStore(state => state.dragonStore.dragonSpawned);
 	const hasHarvestableGoals = useProductivityStore(state => state.goals.pendingHarvestIds.length > 0);
 	const milestone = milestoneForEnergy(totalEnergy);
-	const [tab, setTab] = useState<EarthTab>(EARTH_TABS.some(candidate => candidate.id === params.tab) ? params.tab! : 'command');
+	const tab = EARTH_TABS.find(item => item.id === params.tab)?.id ?? 'today';
+	const setTab = (next: EarthTab) => router.setParams({ tab: next });
 	const requiredMilestone = EARTH_TABS.find(candidate => candidate.id === tab)?.unlockMilestone ?? 0;
-	if (!dragonSpawned || milestone < 0.25) return <Redirect href="/(_tabs)/lair?tab=nexus" />;
 	return (
-		<DragonAppScreen title="The Earth" panel={tab === 'active' || tab === 'finished' || tab === 'surveys' ? 'goals' : 'population'}>
-			<TabStrip tabs={EARTH_TABS.map(item => item.id === 'finished' ? { ...item, actionWarning: hasHarvestableGoals } : item)} value={tab} onChange={setTab} milestone={milestone} />
-			{milestone < requiredMilestone ?
+		<DragonAppScreen title="Earth" simple={tab !== 'command' && tab !== 'hoard'} panel={tab === 'active' || tab === 'finished' || tab === 'surveys' ? 'goals' : 'population'}>
+			<TabStrip tabs={EARTH_TABS.map(item => item.id === 'finished' ? { ...item, actionWarning: hasHarvestableGoals } : item)} value={tab} onChange={setTab} milestone={dragonSpawned ? milestone : 0} />
+			{tab === 'today' ? <Today open={setTab} /> : (dragonSpawned ? milestone : 0) < requiredMilestone ?
 				<EmptyState icon="🔒" title="Earth chamber sealed" description={`Unlocks at Milestone ${milestoneLabel(requiredMilestone)}.`} />
 			: tab === 'command' ?
 				<CommandCenter />
@@ -126,7 +128,8 @@ function CommandCenter() {
 				accessibilityLabel="Grow the world"
 				onLayout={event => setStageWidth(event.nativeEvent.layout.width)}
 				onPress={event => tapEarth(event.nativeEvent.locationX, event.nativeEvent.locationY)}
-				style={styles.earthStage}>
+				style={[styles.earthStage, { overflow: "hidden", borderRadius: 24 }]}>
+				<Scenery />
 				<View style={styles.orbitOuter}>
 					<View style={styles.orbitInner} />
 				</View>
@@ -186,6 +189,7 @@ function SurveyCenter() {
 }
 
 function FocusCave() {
+	const pending = useProductivityStore(state => state.goals.pendingHarvestIds.length);
 	const pomodoro = useProductivityStore(state => state.pomodoro);
 	const goals = useProductivityStore(useShallow(state => [...state.goals.incompleteHabits, ...state.goals.incompleteTasks]));
 	const levels = useProductionStore(state => state.levels);
@@ -219,7 +223,8 @@ function FocusCave() {
 	const activeSession = pomodoro.status !== 'idle';
 	return (
 		<>
-			<PageIntro eyebrow="Focus chamber" title="Pomodoro Cave" description="Choose a focus format, then enter its dedicated full-screen session. The normal app tabs disappear until you exit." />
+			<PageIntro eyebrow="Focus chamber" title="Pomodoro Cave" />
+			{pending > 0 && <ActionButton tone="secondary" label="Review completed goals" onPress={() => router.setParams({ tab: "finished" })} />}
 			{pomodoro.lastSessionReward ?
 				<Card accent="gold">
 					<SectionTitle title="Last session rewards" detail={`${formatDuration(pomodoro.lastSessionReward.seconds)} ${pomodoro.lastSessionReward.mode} session`} action={<ActionButton compact tone="quiet" label="Dismiss" onPress={pomodoro.clearLastSessionReward} />} />

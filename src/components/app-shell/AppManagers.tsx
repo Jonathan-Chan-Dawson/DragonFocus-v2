@@ -1,3 +1,4 @@
+import { DragonSprite } from '@/components/ui/Scenery';
 import { useOfflineProgressStore } from '@/store/store-offline-progress/_useOfflineProgressStore';
 import { useOnlineProgressStore } from '@/store/store-online-progress/_useOnlineProgressStore';
 import { useWorldStore } from '@/store/store-world/_useWorldStore';
@@ -114,6 +115,7 @@ export function AppManagers() {
 			if (reached.id > 0 && reached.id <= milestone) useWorldStore.getState().claimMilestone(reached.id);
 		}
 	}, [hasEntered, milestone, unlockStoresHydrated]);
+	const focusing = useProductivityStore(state => state.pomodoro.status !== "idle");
 	const pendingLogs = hasEntered ? GOVERNMENT_LOGS.filter(item => !seen.includes(item.id) && milestone >= item.milestone && (!item.requiresDragon || dragonSpawned)) : [];
 	const log = pendingLogs[pendingLogs.length - 1];
 	const deathKey = dragon.lastDeathAt ?? `${dragon.name}-${dragon.ageDays}`;
@@ -122,11 +124,11 @@ export function AppManagers() {
 		: !dragon.isAlive ? buriedDeathKey === deathKey ? 'respawn' : 'bury'
 		: undefined;
 	const lifecycleCopy = lifecyclePhase === 'spawn' ? {
-		eyebrow: 'CLASSIFIED NEXUS',
+		eyebrow: 'YOUR COMPANION',
 		glyph: '◇',
-		title: 'Spawn Your Dragon',
-		body: 'The government Nexus has detected your signal. Spawn your dragon to awaken Energy production and open the rest of Dragon Focus.',
-		button: 'Spawn Dragon',
+		title: 'A spark in the shell',
+		body: 'Your egg is ready. Tap it in the Lair for Energy, or start a focus session on Earth to work toward your first ritual.',
+		button: 'Awaken my dragon',
 	} : lifecyclePhase === 'bury' ? {
 		eyebrow: 'DRAGON FALLEN',
 		glyph: '♢',
@@ -141,7 +143,10 @@ export function AppManagers() {
 		button: 'Respawn Dragon',
 	} : undefined;
 	const handleLifecycleAction = () => {
-		if (lifecyclePhase === 'spawn') useWorldStore.getState().dragonStore.spawnDragon();
+		if (lifecyclePhase === 'spawn') {
+			useAppStore.getState().dismissGovernmentLog('nexus-directive');
+			useWorldStore.getState().dragonStore.spawnDragon();
+		}
 		else if (lifecyclePhase === 'bury') setBuriedDeathKey(deathKey);
 		else if (lifecyclePhase === 'respawn') useWorldStore.getState().dragonStore.reviveDragon();
 	};
@@ -152,7 +157,7 @@ export function AppManagers() {
 			<Modal visible={Boolean(lifecycleCopy)} transparent animationType="fade" onRequestClose={() => undefined}>
 				<View style={managerStyles.scrim}>
 					<View style={[managerStyles.card, lifecyclePhase !== 'spawn' && managerStyles.deathCard]}>
-						<Text style={managerStyles.lifecycleGlyph}>{lifecycleCopy?.glyph}</Text>
+						{lifecyclePhase === 'spawn' ? <DragonSprite stage="egg" size={132} /> : <Text style={managerStyles.lifecycleGlyph}>{lifecycleCopy?.glyph}</Text>}
 						<Text style={managerStyles.eyebrow}>{lifecycleCopy?.eyebrow}</Text>
 						<Text style={managerStyles.title}>{lifecycleCopy?.title}</Text>
 						<Text style={managerStyles.body}>{lifecycleCopy?.body}</Text>
@@ -162,10 +167,10 @@ export function AppManagers() {
 					</View>
 				</View>
 			</Modal>
-			<Modal visible={!lifecycleCopy && Boolean(log)} transparent animationType="fade">
+			<Modal visible={!focusing && !lifecycleCopy && Boolean(log)} transparent animationType="fade">
 				<View style={managerStyles.scrim}><View style={managerStyles.card}><Text style={managerStyles.eyebrow}>SECRET GOVERNMENT LOG · MILESTONE {log ? milestoneLabel(log.milestone) : ''}</Text><Text style={managerStyles.title}>{log?.title}</Text><Text style={managerStyles.body}>{log?.body}</Text><Pressable style={managerStyles.button} onPress={() => pendingLogs.forEach(item => useAppStore.getState().dismissGovernmentLog(item.id))}><Text style={managerStyles.buttonText}>{pendingLogs.length > 1 ? `Acknowledge ${pendingLogs.length} files` : 'Acknowledge'}</Text></Pressable></View></View>
 			</Modal>
-			<Modal visible={!lifecycleCopy && Boolean(specialReward) && !log} transparent animationType="fade" onRequestClose={() => useProductivityStore.getState().goals.dismissSpecialRewardNotification()}>
+			<Modal visible={!focusing && !lifecycleCopy && Boolean(specialReward) && !log} transparent animationType="fade" onRequestClose={() => useProductivityStore.getState().goals.dismissSpecialRewardNotification()}>
 				<View style={managerStyles.scrim}>
 					<View style={managerStyles.card}>
 						<Text style={managerStyles.eyebrow}>SPECIAL REWARD HARVESTED</Text>
@@ -180,7 +185,7 @@ export function AppManagers() {
 					</View>
 				</View>
 			</Modal>
-			<Modal visible={!lifecycleCopy && !specialReward && Boolean(harvestReward) && !log} transparent animationType="fade" onRequestClose={() => useProductivityStore.getState().goals.dismissHarvestRewardNotification()}>
+			<Modal visible={!focusing && !lifecycleCopy && !specialReward && Boolean(harvestReward) && !log} transparent animationType="fade" onRequestClose={() => useProductivityStore.getState().goals.dismissHarvestRewardNotification()}>
 				<View style={managerStyles.scrim}>
 					<View style={managerStyles.card}>
 						<Text style={managerStyles.eyebrow}>GOAL REWARDS HARVESTED</Text>

@@ -46,6 +46,7 @@ export interface AppStoreState {
 	reverseItemLayout: boolean;
 	secondaryPanelLayout: 'horizontal' | 'vertical';
 	showNewsBar: boolean;
+	showScenery: boolean;
 	backgroundStyle: 'nexus' | 'ember' | 'void';
 	dragonCosmetic: 'classic' | 'ember' | 'astral';
 	weatherEffects: { rain: boolean; tremors: boolean; brightness: boolean };
@@ -67,6 +68,7 @@ export interface AppStoreState {
 	setReverseItemLayout: (reversed: boolean) => void;
 	setSecondaryPanelLayout: (layout: AppStoreState['secondaryPanelLayout']) => void;
 	setShowNewsBar: (enabled: boolean) => void;
+	setShowScenery: (enabled: boolean) => void;
 	setBackgroundStyle: (background: AppStoreState['backgroundStyle']) => void;
 	setDragonCosmetic: (cosmetic: AppStoreState['dragonCosmetic']) => void;
 	setWeatherEffect: (effect: keyof AppStoreState['weatherEffects'], enabled: boolean) => void;
@@ -124,6 +126,7 @@ const createAppPreferencesSlice: AppSlice<
 	| 'reverseItemLayout'
 	| 'secondaryPanelLayout'
 	| 'showNewsBar'
+	| 'showScenery'
 	| 'backgroundStyle'
 	| 'dragonCosmetic'
 	| 'weatherEffects'
@@ -145,6 +148,7 @@ const createAppPreferencesSlice: AppSlice<
 	| 'setReverseItemLayout'
 	| 'setSecondaryPanelLayout'
 	| 'setShowNewsBar'
+	| 'setShowScenery'
 	| 'setBackgroundStyle'
 	| 'setDragonCosmetic'
 	| 'setWeatherEffect'
@@ -170,6 +174,7 @@ const createAppPreferencesSlice: AppSlice<
 	reverseItemLayout: false,
 	secondaryPanelLayout: 'horizontal',
 	showNewsBar: true,
+	showScenery: true,
 	backgroundStyle: 'nexus',
 	dragonCosmetic: 'classic',
 	weatherEffects: { rain: false, tremors: false, brightness: false },
@@ -193,6 +198,7 @@ const createAppPreferencesSlice: AppSlice<
 	setReverseItemLayout: reverseItemLayout => set({ reverseItemLayout }),
 	setSecondaryPanelLayout: secondaryPanelLayout => set({ secondaryPanelLayout }),
 	setShowNewsBar: showNewsBar => set({ showNewsBar }),
+	setShowScenery: showScenery => set({ showScenery }),
 	setBackgroundStyle: backgroundStyle => set({ backgroundStyle }),
 	setDragonCosmetic: dragonCosmetic => set({ dragonCosmetic }),
 	setWeatherEffect: (effect, enabled) => set(state => ({ weatherEffects: { ...state.weatherEffects, [effect]: enabled } })),
@@ -221,7 +227,7 @@ const createAppResetSlice: AppSlice<'resetEverything'> = set => ({
 		usePremiumStore.getState().reset();
 		useDevelopmentStore.getState().temporaryCheats.reset();
 		await AsyncStorage.multiRemove(storageKeys);
-		set({ version: 5, hasEntered: false, startedAt: undefined, theme: 'system', autoHarvest: false, soundEffectsVolume: 0.8, musicVolume: 0.5, brightness: 1, progressUpdateFrequencyHz: DEFAULT_PROGRESS_UPDATE_FREQUENCY, requireDailyCheckIn: true, requireDailyCheckOut: false, reverseItemLayout: false, secondaryPanelLayout: 'horizontal', showNewsBar: true, backgroundStyle: 'nexus', dragonCosmetic: 'classic', weatherEffects: { rain: false, tremors: false, brightness: false }, noSpritesMode: false, numberFormat: 'expanded-short', lastOpenedAt: new Date().toISOString(), seenGovernmentLogIds: [], pageUnlockNoticesInitialized: false, seenPageUnlockNoticeIds: [] });
+		set({ version: 5, hasEntered: false, startedAt: undefined, theme: 'system', autoHarvest: false, soundEffectsVolume: 0.8, musicVolume: 0.5, brightness: 1, progressUpdateFrequencyHz: DEFAULT_PROGRESS_UPDATE_FREQUENCY, requireDailyCheckIn: true, requireDailyCheckOut: false, reverseItemLayout: false, secondaryPanelLayout: 'horizontal', showNewsBar: true, showScenery: true, backgroundStyle: 'nexus', dragonCosmetic: 'classic', weatherEffects: { rain: false, tremors: false, brightness: false }, noSpritesMode: false, numberFormat: 'expanded-short', lastOpenedAt: new Date().toISOString(), seenGovernmentLogIds: [], pageUnlockNoticesInitialized: false, seenPageUnlockNoticeIds: [] });
 	},
 });
 

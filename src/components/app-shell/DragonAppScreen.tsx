@@ -1,3 +1,5 @@
+import { useProductivityStore } from '@/store/store-productivity/_useProductivityStore';
+import { ActionButton } from '@/components/ui/DragonUI';
 import { EffectsPanel } from '@/components/app-shell/EffectsPanel';
 import { NewsBar } from '@/components/app-shell/NewsBar';
 import { SecondaryPanel, type PanelMode } from '@/components/app-shell/SecondaryPanel';
@@ -17,9 +19,9 @@ const AnimatedSafeAreaView = Animated.createAnimatedComponent(SafeAreaView);
 const BACKGROUNDS = { nexus: colors.canvas, ember: '#1C0C0D', void: '#090713' } as const;
 
 const menuItems = [
-	{ label: 'Check-in survey', href: '/check-in-survey', milestone: 0.5 },
-	{ label: 'Check-out survey', href: '/check-out-survey', milestone: 0.5 },
-	{ label: 'View goals', href: '/(_tabs)/earth?tab=active', milestone: 0.5 },
+	{ label: 'Check-in survey', href: '/check-in-survey', milestone: 0 },
+	{ label: 'Check-out survey', href: '/check-out-survey', milestone: 0 },
+	{ label: 'View goals', href: '/(_tabs)/earth?tab=active', milestone: 0 },
 	{ label: 'View account', href: '/(_tabs)/archives?tab=pact', milestone: 2 },
 	{ label: 'Game modes', href: '/(_tabs)/options?tab=general', milestone: 0 },
 	{ label: 'Tutorial', href: '/tutorial', milestone: 0 },
@@ -30,17 +32,18 @@ const panelChoices: { id: PanelMode; label: string; milestone: number }[] = [
 	{ id: 'world', label: 'World Panel', milestone: 0 },
 	{ id: 'population', label: 'Population Panel', milestone: 0.25 },
 	{ id: 'resources', label: 'Production Panel', milestone: 0.25 },
-	{ id: 'goals', label: 'Goals Panel', milestone: 0.5 },
+	{ id: 'goals', label: 'Goals Panel', milestone: 0 },
 	{ id: 'spells', label: 'Spell Panel', milestone: 3 },
 ];
 
-export function DragonAppScreen({ title, panel, children, scrollProps }: PropsWithChildren<{ title: string; panel: PanelMode; scrollProps?: ScrollViewProps }>) {
+export function DragonAppScreen({ title, panel, children, scrollProps, simple }: PropsWithChildren<{ title: string; simple?: boolean; panel: PanelMode; scrollProps?: ScrollViewProps }>) {
 	const totalEnergy = useWorldStore(state => state.resourceStore.totalAllTime.energy);
 	const backgroundStyle = useAppStore(state => state.backgroundStyle);
 	const brightness = useAppStore(state => state.brightness);
 	const weatherEffects = useAppStore(state => state.weatherEffects);
 	const showNewsBar = useAppStore(state => state.showNewsBar);
 	const milestone = milestoneForEnergy(totalEnergy);
+	const sessionActive = useProductivityStore(state => state.pomodoro.status !== 'idle');
 	const spellsUnlocked = milestone >= 3;
 	const tremor = useSharedValue(0);
 	const brightnessPulse = useSharedValue(0);
@@ -75,20 +78,21 @@ export function DragonAppScreen({ title, panel, children, scrollProps }: PropsWi
 					<Text numberOfLines={1} style={styles.headerTitle}>{title}</Text>
 				</View>
 				<View style={styles.headerRight}>
-					<Pressable accessibilityRole="button" accessibilityLabel="Configure information panel" onPress={() => setPanelOpen(true)} style={styles.iconButton}>
-						<Text style={styles.panelIcon}>⚙</Text>
+					<Pressable accessibilityRole="button" accessibilityLabel={simple ? "Open tutorial" : "Configure information panel"} onPress={() => simple ? router.push("/tutorial") : setPanelOpen(true)} style={styles.iconButton}>
+						<Text style={styles.panelIcon}>{simple ? '?' : '⚙'}</Text>
 					</Pressable>
 				</View>
 			</Animated.View>
+			{sessionActive && <ActionButton label="Return to session" onPress={() => router.navigate("/focus-session")} />}
 			<ScrollView
 				{...scrollProps}
 				keyboardShouldPersistTaps="handled"
 				showsVerticalScrollIndicator={false}
 				style={[styles.scroll, scrollProps?.style]}
 				contentContainerStyle={[styles.scrollContent, scrollProps?.contentContainerStyle]}>
-				<SecondaryPanel mode={panelMode} />
-				{showNewsBar ? <NewsBar milestone={milestoneForEnergy(totalEnergy)} /> : null}
-				{spellsUnlocked ? <EffectsPanel /> : null}
+				{!simple && <SecondaryPanel mode={panelMode} />}
+				{!simple && showNewsBar ? <NewsBar milestone={milestoneForEnergy(totalEnergy)} /> : null}
+				{!simple && spellsUnlocked ? <EffectsPanel /> : null}
 				<Animated.View entering={FadeInDown.duration(320)} style={[styles.content, styles.contentInner]}>
 					{children}
 				</Animated.View>
@@ -100,7 +104,7 @@ export function DragonAppScreen({ title, panel, children, scrollProps }: PropsWi
 						style={styles.menuRow}
 						onPress={() => {
 							setMenuOpen(false);
-							router.push(href);
+							router.navigate(href);
 						}}>
 						<Text style={styles.menuLabel}>{label}</Text>
 						<Text style={styles.chevron}>›</Text>

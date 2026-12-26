@@ -1,56 +1,24 @@
-# Welcome to your Expo app 👋
+# Dragon Focus
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+A local-first Expo 56 productivity game. Check in on Earth, pin a task, focus and harvest completed goals. Tap your dragon in the Lair to earn Energy and unlock production.
 
-## Get started
+## Run locally
 
-1. Install dependencies
+Use Node 24 and npm. Install the locked dependencies with `npm ci`. Run `npm run web` for development or `npm start` for the Expo device workflow.
 
-   ```bash
-   npm install
-   ```
+For a production web preview run `npx expo export -p web`, then `npm run preview`. Open [the preview](http://localhost:4173). Saves belong to the current browser origin. Changing the hostname or port gives you a separate save.
 
-2. Start the app
+## Checks
 
-   ```bash
-   npx expo start
-   ```
+- `npm test` runs the game stores with in-memory storage stubs and no access to player data.
+- `npx tsc --noEmit` checks route components and store types.
+- `npm run lint` checks Expo and React conventions.
+- [Refresh plan](REFRESH.md) lists the screens, intended changes and manual checks.
 
-In the output, you'll find options to open the app in a
+## Project memory
 
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
+Use the Dragon Focus project (`dragon-focus`) in Prelint for product decisions. The root [review configuration](prelint.json) excludes generated output and installed packages. Automatic pull request reviews also require the [Prelint GitHub App](https://prelint.com/docs/configuration) to have access to the active repository.
 
-You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
+## Art
 
-## Get a fresh project
-
-When you're ready, run:
-
-```bash
-npm run reset-project
-```
-
-This command will move the starter code to the **app-example** directory and create a blank **app** directory where you can start developing.
-
-### Other setup steps
-
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
-
-## Learn more
-
-To learn more about developing your project with Expo, look at the following resources:
-
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
-
-## Join the community
-
-Join our community of developers creating universal apps.
-
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+The landing illustration, cavern and transparent stage atlas are separate files under `assets/images`. The atlas order and crop offsets live in `src/components/ui/Scenery.tsx`. Painted scenery and No Sprites Mode can be changed independently in Options.

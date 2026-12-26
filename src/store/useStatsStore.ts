@@ -133,6 +133,7 @@ export const useStatsStore = create<StatsStoreState>()(
 			storage: createJSONStorage(() => AsyncStorage),
 			partialize: state => ({ ...state, bestResources: serializeResources(state.bestResources) }),
 			merge: (persisted, current) => {
+				if (persisted == null) return current;
 				const stored = persisted as Partial<StatsStoreState> & { bestResources?: Partial<Record<ResourceId, string>> };
 				const validAchievementIds = new Set(ACHIEVEMENTS.map(achievement => achievement.id));
 				return {

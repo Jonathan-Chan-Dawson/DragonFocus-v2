@@ -156,11 +156,12 @@ export function SurveyPage({ kind }: { kind: SurveyKind }) {
 		setHarvestedGoalCount(rewards.length);
 		setHarvested(true);
 	};
+	const closeSurvey = () => router.canGoBack() ? router.back() : router.replace('/(_tabs)/earth?tab=today');
 	const finish = () => {
 		if (isCheckIn) {
 			survey.completeCheckIn({ mood, goalsAdded, reflection });
-			router.back();
-		} else if (survey.completeCheckOut({ mood, goalsHarvested: harvestedGoalCount, reflection, rewards: rewardSummary }, !requireCheckIn)) router.back();
+			closeSurvey();
+		} else if (survey.completeCheckOut({ mood, goalsHarvested: harvestedGoalCount, reflection, rewards: rewardSummary }, !requireCheckIn)) closeSurvey();
 	};
 
 	if (!isCheckIn && requireCheckIn && !survey.checkInCompleted)
@@ -169,6 +170,7 @@ export function SurveyPage({ kind }: { kind: SurveyKind }) {
 				<View style={styles.blocked}>
 					<Text style={styles.title}>Check-in comes first</Text>
 					<Text style={uiStyles.muted}>Complete today’s check-in before closing the day, or disable this requirement in Settings.</Text>
+					<ActionButton tone="quiet" label="Close" onPress={closeSurvey} />
 					<ActionButton label="Go to check-in" onPress={() => router.replace('/check-in-survey')} />
 				</View>
 			</SafeAreaView>
@@ -179,7 +181,7 @@ export function SurveyPage({ kind }: { kind: SurveyKind }) {
 				<View style={styles.blocked}>
 					<Text style={styles.title}>Check-out complete</Text>
 					<Text style={uiStyles.muted}>Fill in another check-in before starting a new check-out cycle.</Text>
-					<ActionButton label="Close" onPress={() => router.back()} />
+					<ActionButton label="Close" onPress={() => closeSurvey()} />
 				</View>
 			</SafeAreaView>
 		);
@@ -187,7 +189,7 @@ export function SurveyPage({ kind }: { kind: SurveyKind }) {
 	return (
 		<SafeAreaView style={styles.safe}>
 			<View style={styles.header}>
-				<ActionButton compact tone="quiet" label="×" accessibilityLabel="Exit survey" onPress={() => router.back()} />
+				<ActionButton compact tone="quiet" label="×" accessibilityLabel="Exit survey" onPress={() => closeSurvey()} />
 				<View style={styles.headerCopy}>
 					<Text style={styles.eyebrow}>{isCheckIn ? 'BEGIN THE DAY' : 'CLOSE THE DAY'}</Text>
 					<Text style={styles.headerTitle}>{isCheckIn ? 'Check-In Survey' : 'Check-Out Survey'}</Text>
@@ -195,7 +197,7 @@ export function SurveyPage({ kind }: { kind: SurveyKind }) {
 				<Text style={styles.step}>{step + 1}/{totalSteps}</Text>
 			</View>
 			<ProgressBar value={step + 1} max={totalSteps} color={isCheckIn ? colors.gold : colors.crimsonBright} />
-			<ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+			<ScrollView key={step} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
 				<Animated.View key={step} entering={FadeInRight.duration(180)} style={styles.question}>
 					{!isResultsStep && preferences.quotePosition === 'start' && step === 0 ? <QuoteCards quotes={quotes} /> : null}
 					{isResultsStep ?

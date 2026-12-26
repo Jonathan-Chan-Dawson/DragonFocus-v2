@@ -426,10 +426,8 @@ export const createGoalSlice: ProductivitySlice<'goals'> = (set, get) => {
 						setSlice({ lastWarning: 'This special goal is checked off automatically by its linked survey or Pomodoro session.' });
 						return false;
 					}
-					if (!isSpecialHabitReady(goal, getRoot())) {
-						setSlice({ lastWarning: 'Complete the linked survey or Pomodoro session before marking this special habit complete.' });
-						return false;
-					}
+					// The session checks every ritual threshold, including ones still out of reach.
+					if (!isSpecialHabitReady(goal, getRoot())) return false;
 				}
 				const time = now.getTime();
 

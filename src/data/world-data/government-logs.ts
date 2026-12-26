@@ -8,10 +8,10 @@ export interface GovernmentLog {
 
 /** One declassification per milestone through M15, followed by major-era reports. */
 export const GOVERNMENT_LOGS: readonly GovernmentLog[] = [
-	{ id: 'nexus-directive', title: 'CLASSIFIED: Nexus Directive', milestone: 0, body: "Only Dragon's Nexus and Options are authorized. Spawn the dragon and click it to establish the first Energy signal. Earth and The Scrolls remain sealed while offline time is recorded locally." },
-	{ id: 'world-signal', title: 'The World Signal', milestone: 0.25, requiresDragon: true, body: 'At 50 lifetime Energy, the dragon reaches the world grid. Earth, Population, Milestones, Fury, base Production, and Dragon Clickers are authorized.' },
-	{ id: 'dark-pathway', title: 'An Obscure Energy', milestone: 0.5, requiresDragon: true, body: 'At 200 lifetime Energy, focused goals reveal Dark Energy. Surveys, Active Goals, Harvest Goals, streaks, and their reward records are cleared.' },
-	{ id: 'pomodoro-blueprint', title: 'The Pomodoro Blueprint', milestone: 0.75, requiresDragon: true, body: "At 500 lifetime Energy, timed focus stabilizes the signal. Pomodoro Cave, Hoard's Cave, offline rewards, pinned goals, and focus boosts become available." },
+	{ id: 'nexus-directive', title: 'CLASSIFIED: Nexus Directive', milestone: 0, body: "Daily tools are ready on Earth. Tap the dragon in the Lair to build Energy and unlock production." },
+	{ id: 'world-signal', title: 'The World Signal', milestone: 0.25, requiresDragon: true, body: 'At 50 lifetime Energy, the dragon reaches the world grid. World controls, Population, Milestones, Fury, base Production, and Dragon Clickers are authorized.' },
+	{ id: 'dark-pathway', title: 'An Obscure Energy', milestone: 0.5, requiresDragon: true, body: 'At 200 lifetime Energy, focused goals reveal Dark Energy. Review completed goals on Earth to collect their rewards.' },
+	{ id: 'pomodoro-blueprint', title: 'The Pomodoro Blueprint', milestone: 0.75, requiresDragon: true, body: "At 500 lifetime Energy, timed focus stabilizes the signal. Visit the Hoard’s Cave on Earth to review offline progress." },
 	{ id: 'amplifier-order', title: 'Amplifier Order', milestone: 1, requiresDragon: true, body: 'Amplifiers and Energy Upgrades are approved. The Scrolls now expose Statistics, achievements, Secret Logs, and Invincible mode.' },
 	{ id: 'controlled-pressure', title: 'Controlled Pressure', milestone: 2, requiresDragon: true, body: 'Producer Type I and II upgrades enter service. Medium and Lock-In modes, the Dragon Pact archive, and daily activity logs receive clearance.' },
 	{ id: 'shard-economy', title: 'The Shard Economy', milestone: 3, requiresDragon: true, body: 'Goal Multipliers, Pomodoro Boost Upgrades, the Black Market, spell records, Hard modes, and the Dragon Graveyard are now visible.' },

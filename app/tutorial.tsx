@@ -18,11 +18,11 @@ export default function TutorialRoute() {
 	return (
 		<SafeAreaView style={styles.safe}>
 			<View style={styles.header}>
-				<ActionButton compact tone="quiet" label="Close" onPress={() => router.back()} />
+				<ActionButton compact tone="quiet" label="Close" onPress={() => router.canGoBack() ? router.back() : router.replace("/")} />
 				<Text style={styles.headerTitle}>Dragon Focus Tutorial</Text>
 				<View style={{ width: 60 }} />
 			</View>
-			<ScrollView contentContainerStyle={styles.content}>
+			<ScrollView key={chapter} contentContainerStyle={styles.content}>
 				<PageIntro eyebrow={`Field guide · ${chapterIndex + 1}/${TUTORIAL_CHAPTERS.length}`} title={current.title} description="Current rules and unlocks, kept short enough to reference while playing." />
 				<ProgressBar value={chapterIndex + 1} max={TUTORIAL_CHAPTERS.length} color={dragonTheme.colors.gold} label={`${Math.round(((chapterIndex + 1) / TUTORIAL_CHAPTERS.length) * 100)}% through the guide`} />
 				<TabStrip tabs={TUTORIAL_CHAPTERS} value={chapter} onChange={setChapter} />

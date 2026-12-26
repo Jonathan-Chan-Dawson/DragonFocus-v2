@@ -74,7 +74,7 @@ export function ActionButton({ label, tone = 'primary', compact = false, disable
 
 export function Chip({ label, selected = false, onPress, disabled = false }: { label: string; selected?: boolean; onPress?: () => void; disabled?: boolean }) {
 	return (
-		<Pressable accessibilityRole="button" disabled={disabled} onPress={onPress} style={[styles.chip, selected && styles.chipSelected, disabled && styles.disabled]}>
+		<Pressable accessibilityRole="button" accessibilityState={{ disabled, selected }} disabled={disabled} onPress={onPress} style={[styles.chip, selected && styles.chipSelected, disabled && styles.disabled]}>
 			<Text style={[styles.chipText, selected && styles.chipTextSelected]}>{label}</Text>
 		</Pressable>
 	);
@@ -168,8 +168,8 @@ const styles = StyleSheet.create({
 	button_quiet: { backgroundColor: colors.surfaceRaised, borderColor: colors.line },
 	buttonText: { color: '#FFF9F0', fontFamily: appFonts.semibold, fontSize: 13 },
 	buttonQuietText: { color: colors.ink },
-	disabled: { opacity: 0.42 },
-	chip: { minHeight: 36, justifyContent: 'center', paddingHorizontal: 14, borderRadius: radius.pill, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line },
+	disabled: { opacity: 0.65 },
+	chip: { minHeight: 40, justifyContent: 'center', paddingHorizontal: 14, borderRadius: radius.pill, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line },
 	chipSelected: { backgroundColor: colors.crimsonSoft, borderColor: colors.crimsonBright },
 	chipText: { color: colors.muted, fontFamily: appFonts.medium, fontSize: 12 },
 	chipTextSelected: { color: '#FFD8D4', fontFamily: appFonts.semibold },

@@ -4,12 +4,14 @@ import { OPTIONS_TABS, type OptionsTab } from '@/components/pages/options/option
 import { SettingsTutorial } from '@/components/pages/options/SettingsTutorial';
 import { SurveySettings } from '@/components/pages/options/SurveySettings';
 import { TabStrip } from '@/components/ui/DragonUI';
-import { useState } from 'react';
+import { router, useLocalSearchParams } from 'expo-router';
 
 export default function OptionsRoute() {
-	const [tab, setTab] = useState<OptionsTab>('general');
+	const params = useLocalSearchParams<{ tab?: OptionsTab }>();
+	const tab = OPTIONS_TABS.find(item => item.id === params.tab)?.id ?? 'general';
+	const setTab = (next: OptionsTab) => router.setParams({ tab: next });
 	return (
-		<DragonAppScreen title="Settings" panel="world">
+		<DragonAppScreen title="Settings" simple panel="world">
 			<TabStrip tabs={OPTIONS_TABS} value={tab} onChange={setTab} />
 			{tab === 'general' ? <GeneralSettings /> : tab === 'surveys' ? <SurveySettings /> : <SettingsTutorial />}
 		</DragonAppScreen>
