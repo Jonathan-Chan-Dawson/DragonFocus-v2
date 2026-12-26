@@ -1,3 +1,5 @@
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useWindowDimensions } from 'react-native';
 import { Redirect, Tabs } from 'expo-router';
 import { BottomTabIcon } from '@/components/app-shell/BottomTabIcon';
 import { dragonTheme } from '@/constants/dragon-theme';
@@ -9,6 +11,8 @@ import { hasUnvisitedPageInSection } from '@/data/world-data/page-unlocks';
 import { milestoneForEnergy } from '@/data/world-data/milestones';
 
 export default function TabLayout() {
+	const { width } = useWindowDimensions();
+	const insets = useSafeAreaInsets();
 	const entered = useAppStore(state => state.hasEntered);
 	const focusSessionActive = useProductivityStore(state => state.pomodoro.status !== 'idle');
 	const hasHarvestableGoals = useProductivityStore(state => state.goals.pendingHarvestIds.length > 0);
@@ -29,14 +33,15 @@ export default function TabLayout() {
 			screenOptions={{
 				headerShown: false,
 				tabBarShowLabel: false,
+				tabBarIconStyle: { width: 72, height: 56 },
 				tabBarHideOnKeyboard: true,
 				sceneStyle: { backgroundColor: dragonTheme.colors.canvas },
-				tabBarStyle: { display: focusSessionActive ? 'none' : 'flex', position: 'absolute', height: 76, paddingTop: 8, paddingBottom: 14, backgroundColor: '#100D17F5', borderTopColor: dragonTheme.colors.line, borderTopWidth: 1, elevation: 0 },
+				tabBarStyle: { display: focusSessionActive ? 'none' : 'flex', position: 'absolute', height: 70 + insets.bottom, paddingTop: 6, paddingBottom: 6 + insets.bottom, paddingHorizontal: Math.max(0, (width - 820) / 2), backgroundColor: '#191123FC', borderTopColor: dragonTheme.colors.line, borderTopWidth: 1, elevation: 0 },
 			}}>
-			<Tabs.Screen name="earth" listeners={{ focus: () => { dismissNotice('earth'); } }} options={{ title: 'The Earth', tabBarIcon: ({ focused }) => <BottomTabIcon symbol="◎" label="Earth" focused={focused} warning={earthWarning} /> }} />
-			<Tabs.Screen name="lair" options={{ title: "Dragon's Lair", tabBarIcon: ({ focused }) => <BottomTabIcon symbol="♜" label="Lair" focused={focused} warning={lairWarning} /> }} />
-			<Tabs.Screen name="archives" listeners={{ tabPress: event => { if (!scrollsUnlocked) event.preventDefault(); else dismissNotice('scrolls'); }, focus: () => { if (scrollsUnlocked) dismissNotice('scrolls'); } }} options={{ title: 'The Scrolls', tabBarIcon: ({ focused }) => <BottomTabIcon symbol={scrollsUnlocked ? '▤' : '🔒'} label={scrollsUnlocked ? 'Scrolls' : 'M1'} focused={focused && scrollsUnlocked} warning={scrollsWarning} /> }} />
-			<Tabs.Screen name="options" options={{ title: 'The Options', tabBarIcon: ({ focused }) => <BottomTabIcon symbol="⚙" label="Options" focused={focused} /> }} />
+			<Tabs.Screen name="earth" listeners={{ focus: () => { dismissNotice('earth'); } }} options={{ title: 'The Earth', tabBarIcon: ({ focused }) => <BottomTabIcon symbol="earth" label="Earth" focused={focused} warning={earthWarning} /> }} />
+			<Tabs.Screen name="lair" options={{ title: "Dragon's Lair", tabBarIcon: ({ focused }) => <BottomTabIcon symbol="lair" label="Lair" focused={focused} warning={lairWarning} /> }} />
+			<Tabs.Screen name="archives" listeners={{ tabPress: event => { if (!scrollsUnlocked) event.preventDefault(); else dismissNotice('scrolls'); }, focus: () => { if (scrollsUnlocked) dismissNotice('scrolls'); } }} options={{ title: scrollsUnlocked ? 'The Scrolls' : 'Scrolls locked until milestone 1', tabBarIcon: ({ focused }) => <BottomTabIcon symbol={scrollsUnlocked ? 'scrolls' : 'lock'} label={scrollsUnlocked ? 'Scrolls' : 'Scrolls M1'} focused={focused && scrollsUnlocked} warning={scrollsWarning} /> }} />
+			<Tabs.Screen name="options" options={{ title: 'Settings', tabBarIcon: ({ focused }) => <BottomTabIcon symbol="settings" label="Settings" focused={focused} /> }} />
 		</Tabs>
 	);
 }

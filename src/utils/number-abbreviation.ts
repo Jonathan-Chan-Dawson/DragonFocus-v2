@@ -1,19 +1,6 @@
-import { decimal, type DecimalSource } from '@/utils/decimal';
+import { formatDecimal, type DecimalFormatStyle, type DecimalSource } from '@/utils/decimal';
 
-const ABBREVIATION_STEPS = [
-	{ suffix: 'K', divisor: 1_000, threshold: 100_000 },
-	{ suffix: 'M', divisor: 1_000_000, threshold: 100_000_000 },
-	{ suffix: 'B', divisor: 1_000_000_000, threshold: 100_000_000_000 },
-	{ suffix: 'T', divisor: 1_000_000_000_000, threshold: 100_000_000_000_000 },
-	{ suffix: 'q', divisor: 1_000_000_000_000_000, threshold: 100_000_000_000_000_000 },
-	{ suffix: 'Q', divisor: 1_000_000_000_000_000_000, threshold: 100_000_000_000_000_000_000 },
-	{ suffix: 's', divisor: 1_000_000_000_000_000_000_000, threshold: 100_000_000_000_000_000_000_000 },
-	{ suffix: 'S', divisor: 1_000_000_000_000_000_000_000_000, threshold: 100_000_000_000_000_000_000_000_000 },
-	{ suffix: 'N', divisor: 1_000_000_000_000_000_000_000_000_000, threshold: 100_000_000_000_000_000_000_000_000_000 },
-	{ suffix: 'D', divisor: 1_000_000_000_000_000_000_000_000_000_000, threshold: 100_000_000_000_000_000_000_000_000_000_000 },
-] as const;
-
-export type NumberFormatStyle = 'short' | 'expanded-short' | 'long' | 'scientific';
+export type NumberFormatStyle = DecimalFormatStyle;
 
 export interface NumberFormatOptions {
 	style: NumberFormatStyle;
@@ -28,33 +15,8 @@ export const NUMBER_FORMAT_OPTIONS: { id: NumberFormatStyle; label: string; desc
 	{ id: 'scientific', label: 'Scientific', description: 'Exponent notation for very large values.' },
 ];
 
-const shortUnits = ['', 'K', 'M', 'B', 'T', 'Qa', 'Qi', 'Sx', 'Sp', 'Oc', 'No', 'Dc'];
-const longUnits = ['', 'Thousand', 'Million', 'Billion', 'Trillion', 'Quadrillion', 'Quintillion', 'Sextillion', 'Septillion', 'Octillion', 'Nonillion', 'Decillion'];
-
-export const formatGameNumber = (value: DecimalSource, options: NumberFormatOptions = { style: 'short' }) => {
-	const amount = decimal(value);
-	if (amount.eq(0)) return '0';
-	const fractionDigits = Math.max(0, options.maximumFractionDigits ?? 2);
-	const threshold = Math.max(1, options.abbreviateBelow ?? 1_000);
-	const sign = amount.lt(0) ? '-' : '';
-	const absolute = amount.abs();
-	if (options.style === 'scientific') return `${sign}${absolute.toPrecision(fractionDigits + 1).replace('+', '')}`;
-	if (absolute.lt(threshold)) return `${sign}${absolute.toNumber().toLocaleString('en-US', { maximumFractionDigits: fractionDigits })}`;
-	const unitIndex = options.style === 'expanded-short' ? Math.max(1, Math.floor(absolute.exponent / 3) - 1) : Math.floor(absolute.exponent / 3);
-	if (unitIndex <= 0) return `${sign}${absolute.toNumber().toLocaleString('en-US', { maximumFractionDigits: fractionDigits })}`;
-	if (unitIndex >= shortUnits.length) return `${sign}${absolute.toPrecision(fractionDigits + 1).replace('+', '')}`;
-	const scaled = absolute
-		.div(decimal(10).pow(unitIndex * 3))
-		.toNumber()
-		.toLocaleString('en-US', { maximumFractionDigits: fractionDigits });
-	if (options.style === 'long') return `${sign}${scaled} ${longUnits[unitIndex]}`;
-	if (options.style === 'expanded-short') return `${sign}${scaled} ${shortUnits[unitIndex]}`;
-	return `${sign}${scaled}${shortUnits[unitIndex]}`;
-};
-
-const formatInteger = (value: number) => {
-	return new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 }).format(Math.round(value));
-};
+export const formatGameNumber = (value: DecimalSource, options: NumberFormatOptions = { style: 'short' }) =>
+	formatDecimal(value, options.maximumFractionDigits ?? 2, options.style, Math.max(1_000, options.abbreviateBelow ?? 1_000));
 
 export const roundToDecimalPlaces = (value: number, places = 3) => {
 	if (!Number.isFinite(value)) return 0;
@@ -82,27 +44,8 @@ export const formatCoinNumber = (value: number, fixedCentsBelowThreshold = false
 	return formatAbbreviatedNumber(value);
 };
 
-export const formatAbbreviatedNumber = (value: number, minimumThreshold = 100_000) => {
-	if (!Number.isFinite(value)) return '0';
-
-	const sign = value < 0 ? '-' : '';
-	const absoluteValue = Math.abs(value);
-
-	if (absoluteValue < minimumThreshold) {
-		return `${sign}${formatInteger(absoluteValue)}`;
-	}
-
-	const matchingStep = [...ABBREVIATION_STEPS].reverse().find(step => absoluteValue >= step.threshold);
-	if (!matchingStep) {
-		return `${sign}${formatInteger(absoluteValue)}`;
-	}
-
-	if (matchingStep.suffix === 'D' && absoluteValue >= matchingStep.threshold * 1000) {
-		return `${sign}${absoluteValue.toExponential(2).replace('+', '')}`;
-	}
-
-	return `${sign}${formatInteger(absoluteValue / matchingStep.divisor)}${matchingStep.suffix}`;
-};
+export const formatAbbreviatedNumber = (value: number, minimumThreshold = 100_000) =>
+	Number.isFinite(value) ? formatDecimal(value, Math.abs(value) < minimumThreshold ? 0 : 2, 'short', minimumThreshold) : '0';
 
 export const formatPopulationNumber = (value: number) => {
 	if (!Number.isFinite(value)) return '0';

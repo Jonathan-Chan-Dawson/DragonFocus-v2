@@ -29,7 +29,8 @@ const challengeLabel = (challenge: Goal['challenge'], difficulty: GoalDifficulty
 	: `Both · cost 9 · ×2 rewards · +${challengeShardBonus[difficulty]} shard${challengeShardBonus[difficulty] === 1 ? '' : 's'} · +${challengeQuarkBonus[difficulty]} quarks`;
 
 export function GoalEditorModal({ target, customCategories, onClose, onSaved }: { target: EditorTarget; customCategories: GoalCategory[]; onClose: () => void; onSaved?: () => void }) {
-	const existing = target.kind === 'edit' ? target.goal : undefined;
+	const [savedGoal, setSavedGoal] = useState<Goal>();
+	const existing = target.kind === 'edit' ? target.goal : savedGoal;
 	const type: EditableGoalType = target.kind === 'create' ? target.type : target.goal.type === 'task' ? 'task' : 'habit';
 	const actions = useProductivityStore(useShallow(state => ({ addGoal: state.goals.addGoal, updateGoal: state.goals.updateGoal, setGoalChallenge: state.goals.setGoalChallenge })));
 	const milestone = useProductionStore(state => state.unlockState.milestone);
@@ -93,6 +94,7 @@ export function GoalEditorModal({ target, customCategories, onClose, onSaved }: 
 				setError('This goal could not be added. Check your active-goal limit.');
 				return;
 			}
+			setSavedGoal(created);
 			goalId = created.id;
 			actions.updateGoal(created.id, { subgoals } as Partial<Goal>);
 		}
@@ -107,8 +109,8 @@ export function GoalEditorModal({ target, customCategories, onClose, onSaved }: 
 	return (
 		<Modal visible animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
 			<SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
-				<ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-					<SectionTitle title={existing ? 'Edit goal' : `Create ${type}`} detail="Tune the goal, its rewards, schedule, and optional challenge." action={<ActionButton compact tone="quiet" label="Close" onPress={onClose} />} />
+				<ScrollView automaticallyAdjustKeyboardInsets contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+					<SectionTitle title={existing ? 'Edit goal' : `Create ${type}`} action={<ActionButton compact tone="quiet" label="Close" onPress={onClose} />} />
 					<Card>
 						<Field label="Title" value={title} onChangeText={setTitle} placeholder="What will you accomplish?" />
 						<Field label="Description" value={description} onChangeText={setDescription} placeholder="Add helpful details" multiline />
@@ -133,7 +135,7 @@ export function GoalEditorModal({ target, customCategories, onClose, onSaved }: 
 					<Card>
 						<SectionTitle title="Subgoals" detail="Break the work into smaller, editable checkpoints." />
 						{subgoals.map(subgoal => <View key={subgoal.id} style={styles.subgoalRow}><Text style={styles.subgoalText}>• {subgoal.title}</Text><ActionButton compact tone="quiet" label="Remove" onPress={() => setSubgoals(current => current.filter(item => item.id !== subgoal.id))} /></View>)}
-						<View style={styles.inputRow}><TextInput value={subgoalTitle} onChangeText={setSubgoalTitle} onSubmitEditing={addSubgoal} placeholder="Add a subgoal" placeholderTextColor={colors.muted} style={styles.input} /><ActionButton compact tone="quiet" label="Add" onPress={addSubgoal} /></View>
+						<View style={styles.inputRow}><TextInput accessibilityLabel="New subgoal" value={subgoalTitle} onChangeText={setSubgoalTitle} onSubmitEditing={addSubgoal} placeholder="Add a subgoal" placeholderTextColor={colors.muted} style={[styles.input, { flex: 1 }]} /><ActionButton compact tone="quiet" label="Add" onPress={addSubgoal} /></View>
 					</Card>
 					<Card accent="violet">
 						<SectionTitle title="Challenge" detail="Premium only. Harvest doubles non-shard rewards and adds 1/2/3 cap-free shards at Medium/Hard/Hard+. Quantum adds 4/8/12 Quarks." />
@@ -145,9 +147,11 @@ export function GoalEditorModal({ target, customCategories, onClose, onSaved }: 
 						{!isPremium ? <Text style={uiStyles.muted}>Dragon Pact Premium is required to enable challenges.</Text> : null}
 						{quantumLocked ? <Text style={uiStyles.muted}>Quantum Challenge unlocks at Milestone 6.</Text> : null}
 					</Card>
-					{error ? <Text style={styles.error}>{error}</Text> : null}
-					<ActionButton label={existing ? 'Save changes' : 'Create goal'} onPress={save} />
 				</ScrollView>
+				<View style={styles.footer}>
+					{error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
+					<ActionButton label={existing ? 'Save changes' : 'Create goal'} onPress={save} />
+				</View>
 			</SafeAreaView>
 		</Modal>
 	);
@@ -155,7 +159,7 @@ export function GoalEditorModal({ target, customCategories, onClose, onSaved }: 
 
 function Field(props: React.ComponentProps<typeof TextInput> & { label: string }) {
 	const { label, multiline, style, ...inputProps } = props;
-	return <View style={styles.field}><Text style={styles.label}>{label}</Text><TextInput {...inputProps} multiline={multiline} placeholderTextColor={colors.muted} style={[styles.input, multiline && styles.multiline, style]} /></View>;
+	return <View style={styles.field}><Text style={styles.label}>{label}</Text><TextInput accessibilityLabel={label} {...inputProps} multiline={multiline} placeholderTextColor={colors.muted} style={[styles.input, multiline && styles.multiline, style]} /></View>;
 }
 
 function ChoiceSection<T extends string>({ title, options, value, onChange }: { title: string; options: readonly T[]; value: T; onChange: (value: T) => void }) {
@@ -164,10 +168,11 @@ function ChoiceSection<T extends string>({ title, options, value, onChange }: { 
 
 const styles = StyleSheet.create({
 	safeArea: { flex: 1, backgroundColor: colors.canvas },
-	content: { padding: space.lg, gap: space.md, paddingBottom: 48 },
+	content: { padding: space.lg, gap: space.md, paddingBottom: 24, width: '100%', maxWidth: 640, alignSelf: 'center' },
+	footer: { width: '100%', alignSelf: 'center', maxWidth: 640, padding: space.md, gap: space.sm, borderTopWidth: 1, borderTopColor: colors.line },
 	field: { gap: space.xs },
-	label: { color: colors.muted, fontFamily: appFonts.medium, fontSize: 11, textTransform: 'uppercase', letterSpacing: 0.6 },
-	input: { flex: 1, minHeight: 46, borderRadius: radius.medium, backgroundColor: colors.surfaceRaised, borderColor: colors.line, borderWidth: 1, color: colors.ink, fontFamily: appFonts.regular, paddingHorizontal: 14, paddingVertical: 10 },
+	label: { color: colors.muted, fontFamily: appFonts.medium, fontSize: 12, textTransform: 'uppercase', letterSpacing: 0.6 },
+	input: { fontSize: 16, minHeight: 46, borderRadius: radius.medium, backgroundColor: colors.surfaceRaised, borderColor: colors.line, borderWidth: 1, color: colors.ink, fontFamily: appFonts.regular, paddingHorizontal: 14, paddingVertical: 10 },
 	multiline: { minHeight: 92, textAlignVertical: 'top' },
 	inputRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
 	subgoalRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },

@@ -6,7 +6,7 @@ import { useAppStore } from '@/store/useAppStore';
 import { useProductivityStore } from '@/store/store-productivity/_useProductivityStore';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { AppState, type AppStateStatus } from 'react-native';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { formatDecimal, setDefaultDecimalFormat } from '@/utils/decimal';
 import { GOVERNMENT_LOGS } from '@/data/world-data/government-logs';
 import { MILESTONES, milestoneForEnergy, milestoneLabel } from '@/data/world-data/milestones';
@@ -104,6 +104,7 @@ export function AppManagers() {
 	const unlockStoresHydrated = useUnlockStoresHydrated();
 	const specialReward = useProductivityStore(state => state.goals.specialRewardNotifications[0]);
 	const harvestReward = useProductivityStore(state => state.goals.harvestRewardNotifications[0]);
+	const [companionName, setCompanionName] = useState('');
 	const [buriedDeathKey, setBuriedDeathKey] = useState<string>();
 	useEffect(() => {
 		if (!unlockStoresHydrated || !hasEntered || noticesInitialized) return;
@@ -127,7 +128,7 @@ export function AppManagers() {
 		eyebrow: 'YOUR COMPANION',
 		glyph: '◇',
 		title: 'A spark in the shell',
-		body: 'Your egg is ready. Tap it in the Lair for Energy, or start a focus session on Earth to work toward your first ritual.',
+		body: 'Give your companion a name. Your egg will hatch after 25 minutes of active play.',
 		button: 'Awaken my dragon',
 	} : lifecyclePhase === 'bury' ? {
 		eyebrow: 'DRAGON FALLEN',
@@ -145,7 +146,7 @@ export function AppManagers() {
 	const handleLifecycleAction = () => {
 		if (lifecyclePhase === 'spawn') {
 			useAppStore.getState().dismissGovernmentLog('nexus-directive');
-			useWorldStore.getState().dragonStore.spawnDragon();
+			useWorldStore.getState().dragonStore.spawnDragon(companionName.trim() || 'Ember');
 		}
 		else if (lifecyclePhase === 'bury') setBuriedDeathKey(deathKey);
 		else if (lifecyclePhase === 'respawn') useWorldStore.getState().dragonStore.reviveDragon();
@@ -155,17 +156,18 @@ export function AppManagers() {
 			<NewGameManager />
 			<NewOfflineManager />
 			<Modal visible={Boolean(lifecycleCopy)} transparent animationType="fade" onRequestClose={() => undefined}>
-				<View style={managerStyles.scrim}>
+				<ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[managerStyles.scrim, { flex: undefined, flexGrow: 1 }]}>
 					<View style={[managerStyles.card, lifecyclePhase !== 'spawn' && managerStyles.deathCard]}>
 						{lifecyclePhase === 'spawn' ? <DragonSprite stage="egg" size={132} /> : <Text style={managerStyles.lifecycleGlyph}>{lifecycleCopy?.glyph}</Text>}
 						<Text style={managerStyles.eyebrow}>{lifecycleCopy?.eyebrow}</Text>
 						<Text style={managerStyles.title}>{lifecycleCopy?.title}</Text>
 						<Text style={managerStyles.body}>{lifecycleCopy?.body}</Text>
+						{lifecyclePhase === "spawn" && <TextInput accessibilityLabel="Dragon name" maxLength={32} autoCapitalize="words" value={companionName} onChangeText={setCompanionName} returnKeyType="done" placeholder="Ember" placeholderTextColor={dragonTheme.colors.muted} style={managerStyles.name} />}
 						<Pressable accessibilityRole="button" style={managerStyles.button} onPress={handleLifecycleAction}>
 							<Text style={managerStyles.buttonText}>{lifecycleCopy?.button}</Text>
 						</Pressable>
 					</View>
-				</View>
+				</ScrollView>
 			</Modal>
 			<Modal visible={!focusing && !lifecycleCopy && Boolean(log)} transparent animationType="fade">
 				<View style={managerStyles.scrim}><View style={managerStyles.card}><Text style={managerStyles.eyebrow}>SECRET GOVERNMENT LOG · MILESTONE {log ? milestoneLabel(log.milestone) : ''}</Text><Text style={managerStyles.title}>{log?.title}</Text><Text style={managerStyles.body}>{log?.body}</Text><Pressable style={managerStyles.button} onPress={() => pendingLogs.forEach(item => useAppStore.getState().dismissGovernmentLog(item.id))}><Text style={managerStyles.buttonText}>{pendingLogs.length > 1 ? `Acknowledge ${pendingLogs.length} files` : 'Acknowledge'}</Text></Pressable></View></View>
@@ -208,7 +210,8 @@ export function AppManagers() {
 
 const managerStyles = StyleSheet.create({
 	scrim: { flex: 1, backgroundColor: '#050308E8', justifyContent: 'center', padding: 24 },
-	card: { backgroundColor: dragonTheme.colors.canvasRaised, borderColor: dragonTheme.colors.gold, borderWidth: 1, borderRadius: 20, padding: 24, gap: 16 },
+	name: { padding: 14, fontSize: 16, color: dragonTheme.colors.ink, borderRadius: 14, backgroundColor: dragonTheme.colors.surfaceRaised },
+	card: { width: '100%', maxWidth: 440, alignSelf: 'center', backgroundColor: dragonTheme.colors.canvasRaised, borderColor: dragonTheme.colors.gold, borderWidth: 1, borderRadius: 20, padding: 24, gap: 16 },
 	deathCard: { borderColor: dragonTheme.colors.crimsonBright },
 	lifecycleGlyph: { color: dragonTheme.colors.gold, fontSize: 44, lineHeight: 50, textAlign: 'center' },
 	eyebrow: { color: dragonTheme.colors.gold, fontSize: 10, fontWeight: '700', letterSpacing: 1.5 },

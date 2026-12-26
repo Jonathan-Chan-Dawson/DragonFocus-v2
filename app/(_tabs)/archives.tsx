@@ -62,18 +62,12 @@ function DragonPact() {
 	);
 	return (
 		<>
-			<PageIntro eyebrow="Account & premium" title="The Dragon Pact" description="Sign in to carry verified progress across supported devices. A backend-verified first signup awards 50 Crimson Shards." />
+			<PageIntro eyebrow="Account & premium" title="The Dragon Pact" description="Progress is stored on this device. Cloud sync and new purchases are unavailable in this build." />
 			<Card accent={premium.isPremium ? 'gold' : 'crimson'}>
-				<SectionTitle title="Account" detail={premium.account ? `Signed in as ${premium.account.displayName ?? premium.account.email ?? premium.account.userId}` : 'Google, Apple, and username/password login require the configured backend.'} />
+				<SectionTitle title="Account" detail={premium.account ? `Signed in as ${premium.account.displayName ?? premium.account.email ?? premium.account.userId}` : 'Playing locally'} />
 				{premium.account ?
 					<ActionButton tone="quiet" label="Sign out" onPress={premium.signOut} />
-				:	<View style={uiStyles.wrap}>
-						<ActionButton disabled label="Continue with Google" />
-						<ActionButton disabled tone="quiet" label="Username & password" />
-						<ActionButton disabled tone="quiet" label="Continue with Apple" />
-					</View>
-				}
-				<Text style={uiStyles.muted}>Account actions stay disabled until server keys, redirect URLs, and verified profile endpoints are configured.</Text>
+				: null}
 			</Card>
 			<Card>
 				<SectionTitle title="Benefits" />
@@ -85,7 +79,7 @@ function DragonPact() {
 				))}
 			</Card>
 			<Card>
-				<SectionTitle title={premium.isPremium ? 'Pact active' : 'Choose your pact'} detail={premium.isPremium ? `${premium.plan ?? 'verified'} access${premium.expiresAt ? ` · renews ${new Date(premium.expiresAt).toLocaleDateString()}` : ''}` : 'Storefront prices replace these display estimates at checkout.'} />
+				<SectionTitle title={premium.isPremium ? 'Pact active' : 'Pact preview'} detail={premium.isPremium ? `${premium.plan ?? 'verified'} access${premium.expiresAt ? ` · renews ${new Date(premium.expiresAt).toLocaleDateString()}` : ''}` : 'Estimated prices only. No charges can be made here.'} />
 				{!premium.isPremium ?
 					<View style={styles.planGrid}>
 						{DRAGON_PACT_PRODUCTS.map(product => (
@@ -112,7 +106,7 @@ function BlackMarket() {
 
 	return (
 		<>
-			<PageIntro eyebrow="Shards & scrolls" title="Black Market" description="Trade Crimson Shards for fixed resources or open the single randomized Dragon Snackbox. Its exact odds are always shown." />
+			<PageIntro eyebrow="Shards & scrolls" title="Black Market" description="Choose a guaranteed resource bundle or check the odds before opening a Snackbox." />
 			<TabStrip
 				tabs={[
 					{ id: 'magic', label: 'Magic Spells' },
@@ -176,10 +170,21 @@ function BlackMarket() {
 
 function Chronicles() {
 	const sessions = useProductivityStore(state => state.surveys.archived);
+	const [view, setView] = useState<'journal' | 'table'>('journal');
+	const [limit, setLimit] = useState(7);
 	return (
 		<>
-			<PageIntro eyebrow="Daily record" title="The Logs" description="Check-ins, check-outs, and daily outcomes stay readable as a horizontal chronicle." />
-			{sessions.length ?
+			<PageIntro eyebrow="Daily record" title="Your journal" description="Look back at what helped you focus and how your mood changed." />
+			<TabStrip tabs={[{ id: "journal", label: "Entries" }, { id: "table", label: "Compare days" }]} value={view} onChange={setView} />
+			{sessions.length && view === "journal" ? <>
+				{sessions.slice(0, limit).map(session => <Card key={session.id}>
+					<SectionTitle title={session.date} detail={[archiveMood(session.checkIn?.mood), archiveMood(session.checkOut?.mood)].join("  →  ")} />
+					{session.checkIn?.reflection && <Text style={uiStyles.body}>{session.checkIn.reflection}</Text>}
+					{session.checkOut?.reflection && <Text style={uiStyles.body}>{session.checkOut.reflection}</Text>}
+					<Text style={uiStyles.muted}>{session.checkIn?.goalsAdded ?? 0} added  ·  {session.checkOut?.goalsHarvested ?? 0} harvested  ·  {formatDecimal(session.checkOut?.rewards?.xp ?? 0)} XP</Text>
+				</Card>)}
+				{sessions.length > limit && <ActionButton label="Earlier entries" tone="quiet" onPress={() => setLimit(current => current + 7)} />}
+			</> : sessions.length ?
 				<Card style={styles.tableCard}>
 					<ScrollView horizontal showsHorizontalScrollIndicator>
 						<View>
@@ -255,7 +260,7 @@ function Records() {
 	] as const;
 	return (
 		<>
-			<PageIntro eyebrow="Legacy" title="Records" description="Achievements, lifetime statistics, and every dragon remembered by the Nexus." />
+			<PageIntro eyebrow="Legacy" title="Records" description="Track your progress and revisit past companions." />
 			<TabStrip
 				tabs={[
 					{ id: 'achievements', label: 'Achievements' },
@@ -365,7 +370,7 @@ function SecretLogs() {
 	const nextLog = GOVERNMENT_LOGS.find(log => milestone < log.milestone);
 	return (
 		<>
-			<PageIntro eyebrow="Government archive" title="Secret Logs" description="Milestones and rare achievements decrypt fragments of the hidden record." />
+			<PageIntro eyebrow="Government archive" title="Secret Logs" description="Each milestone reveals another part of the story." />
 			<Card accent="violet">
 				<SectionTitle title={`${logs.length} / ${GOVERNMENT_LOGS.length} files declassified`} detail={`${recognizedAchievements} / ${ACHIEVEMENTS.length} achievements recognized${nextLog ? ` · next file at Milestone ${milestoneLabel(nextLog.milestone)}` : ''}`} />
 				<ProgressBar value={logs.length} max={GOVERNMENT_LOGS.length} color={colors.violet} label={`Archive clearance through Milestone ${milestoneLabel(milestone)}`} />

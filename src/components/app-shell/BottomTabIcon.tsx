@@ -1,28 +1,25 @@
 import { appFonts, dragonTheme } from '@/constants/dragon-theme';
+import { ShellIcon, type ShellIconName } from './ShellIcon';
 import { StyleSheet, Text, View } from 'react-native';
+import Animated, { FadeIn, ZoomIn } from 'react-native-reanimated';
 
 const { colors } = dragonTheme;
 
-export function BottomTabIcon({ symbol, label, focused, warning = false }: { symbol: string; label: string; focused: boolean; warning?: boolean }) {
+export function BottomTabIcon({ symbol, label, focused, warning = false }: { symbol: ShellIconName; label: string; focused: boolean; warning?: boolean }) {
+	const color = focused ? colors.gold : colors.muted;
 	return (
 		<View style={styles.wrap}>
-			<Text style={[styles.symbol, focused && styles.focused]}>{symbol}</Text>
-			{warning ? <View accessibilityLabel="New page unlocked" style={styles.warning}><Text style={styles.warningText}>!</Text></View> : null}
-			<Text style={[styles.label, focused && styles.labelFocused]}>{label}</Text>
-			{focused ?
-				<View style={styles.dot} />
-			:	null}
+			{focused && <Animated.View entering={FadeIn.duration(190)} style={styles.highlight} />}
+			<ShellIcon name={symbol} color={color} size={22} />
+			{warning && <Animated.View entering={ZoomIn.duration(200)} accessibilityLabel="Needs attention" style={styles.warning} />}
+			<Text numberOfLines={1} style={[styles.label, { color }]}>{label}</Text>
 		</View>
 	);
 }
 
 const styles = StyleSheet.create({
-	wrap: { alignItems: 'center', justifyContent: 'center', gap: 1, minWidth: 62 },
-	symbol: { color: colors.muted, fontSize: 20 },
-	focused: { color: colors.crimsonBright },
-	label: { color: colors.muted, fontFamily: appFonts.medium, fontSize: 9 },
-	labelFocused: { color: colors.ink },
-	dot: { width: 4, height: 4, borderRadius: 2, backgroundColor: colors.gold, position: 'absolute', bottom: -5 },
-	warning: { position: 'absolute', top: -2, right: 8, width: 15, height: 15, borderRadius: 8, backgroundColor: colors.gold, borderColor: colors.canvas, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-	warningText: { color: colors.canvas, fontFamily: appFonts.bold, fontSize: 9, lineHeight: 11 },
+	wrap: { alignItems: 'center', justifyContent: 'center', gap: 3, width: 72, height: 56 },
+	highlight: { ...StyleSheet.absoluteFill, borderRadius: 18, backgroundColor: '#FBAF5418', borderColor: '#FFBE693D', borderWidth: 1 },
+	label: { fontFamily: appFonts.semibold, fontSize: 11 },
+	warning: { position: 'absolute', top: 5, right: 15, width: 10, height: 10, borderRadius: 5, backgroundColor: colors.gold, borderColor: colors.canvas, borderWidth: 1.5 },
 });

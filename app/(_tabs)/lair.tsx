@@ -32,7 +32,8 @@ import { SPELL_SIZES } from '@/data/world-data/spells';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { DragonSprite, Scenery } from '@/components/ui/Scenery';
-import { Alert, Pressable, Text, TextInput, View } from 'react-native';
+import { confirmAction } from '@/components/ui/confirmAction';
+import { Pressable, Text, TextInput, View } from 'react-native';
 import Animated, { FadeInDown, FadeOutUp, useAnimatedStyle, useSharedValue, withSequence, withSpring } from 'react-native-reanimated';
 import { useShallow } from 'zustand/react/shallow';
 
@@ -96,33 +97,16 @@ function Nexus() {
 	const currentMilestone = milestoneForEnergy(totalAllTimeEnergy);
 	const nextMilestone = MILESTONES.find(candidate => candidate.id > currentMilestone);
 	const progression = calculateProgressionPreview(heartCharge);
+	const stage = WORLD_CONSTANTS.dragonStages.find(item => item.id === dragon.stage) ?? WORLD_CONSTANTS.dragonStages[0];
+	const nextStage = WORLD_CONSTANTS.dragonStages.find(item => item.minimumAgeDays > dragon.ageDays);
+	const minutesLeft = nextStage ? Math.ceil((nextStage.minimumAgeDays - dragon.ageDays) * 1440) : 0;
+	const timeLeft = minutesLeft < 60 ? minutesLeft + ' min' : minutesLeft < 1440 ? Math.ceil(minutesLeft / 60) + ' hr' : Math.ceil(minutesLeft / 1440) + ' days';
 	const tap = useSharedValue(1);
 	const [stageWidth, setStageWidth] = useState(0);
 	const [clickFeedback, setClickFeedback] = useState<{ id: number; x: number; y: number; energy: string; fury: string }>();
 	const animated = useAnimatedStyle(() => ({ transform: [{ scale: tap.value }] }));
 	return (
 		<>
-			<Card style={styles.energyHero}>
-				<Text style={styles.metricLabel}>Current Energy</Text>
-				<Text style={styles.energy}>{formatDecimal(resources.energy, 2, heroFormat)}</Text>
-				{currentMilestone < 0.25 ?
-					<Text style={uiStyles.muted}>Tap your dragon. At 50 lifetime Energy you unlock production and the Crimson Heart.</Text>
-				: progression.heartTicksPerSecond <= 0 ?
-					<View style={styles.heartWarning}>
-						<Text style={styles.heartWarningTitle}>Crimson Heart inactive</Text>
-						<Text style={styles.heartWarningText}>Heart is at 0% — passive Energy generation is paused.</Text>
-					</View>
-				: 		<View style={styles.generationStats}>
-						<View style={styles.generationStat}>
-							<Text style={styles.generationLabel}>Energy / tick</Text>
-							<Text style={styles.generationValue}>{formatDecimal(progression.energyPerTick, 2, heroFormat)}</Text>
-						</View>
-						<View style={styles.generationStat}>
-							<Text style={styles.generationLabel}>Heart ticks / second</Text>
-							<Text style={styles.generationValue}>{formatDecimal(progression.heartTicksPerSecond, 3, heroFormat)}</Text>
-						</View>
-					</View>}
-			</Card>
 			<Pressable
 				accessibilityRole="button"
 				accessibilityLabel="Gather Energy from the dragon"
@@ -140,6 +124,9 @@ function Nexus() {
 					}
 				}}>
 				<Scenery />
+				<View pointerEvents="none" style={styles.energyBadge}>
+					<Text numberOfLines={1} adjustsFontSizeToFit style={styles.badgeText}>✦  {formatDecimal(resources.energy, 2, heroFormat)} Energy</Text>
+				</View>
 				<View style={[styles.dragonHalo, { backgroundColor: COSMETIC_GLOWS[cosmetic] }]} />
 				<Animated.View style={[styles.dragonWrap, animated]}>
 					{noSpritesMode ?
@@ -151,14 +138,36 @@ function Nexus() {
 						+{formatDecimal(clickFeedback.energy)} Energy{currentMilestone >= 0.25 ? ` · +${formatDecimal(clickFeedback.fury, 3)} Fury` : ''}
 					</Animated.Text>
 				:	null}
-				<Text style={styles.dragonName}>{dragon.name}</Text>
+				<Text style={styles.dragonName} numberOfLines={1} adjustsFontSizeToFit>{dragon.name}</Text>
 				<Text style={styles.dragonMeta}>
-					{dragon.stage.replaceAll('-', ' ')} · age {dragon.ageDays.toFixed(2)} days · {cosmetic} cosmetic
+					{stage.label}  ·  Tap to gather Energy
 				</Text>
 			</Pressable>
-			<Card accent="gold">
-				<SectionTitle title={nextMilestone ? `Approaching Milestone ${milestoneLabel(nextMilestone.id)}` : 'All known milestones reached'} detail={nextMilestone ? `${formatDecimal(totalAllTimeEnergy)} / ${formatDecimal(nextMilestone.energy)} lifetime Energy` : 'The horizon is yours.'} />
-				{nextMilestone ? <ProgressBar value={totalAllTimeEnergy.div(nextMilestone.energy).times(100).toNumber()} label={`Progress to Milestone ${milestoneLabel(nextMilestone.id)}`} color={colors.gold} /> : null}
+			<Card style={styles.energyHero}>
+				<SectionTitle title={nextMilestone ? "Next unlock" : "Energy production"} detail={nextMilestone ? [formatDecimal(totalAllTimeEnergy), formatDecimal(nextMilestone.energy)].join(" / ") + " lifetime Energy" : "All known milestones reached"} />
+				{nextMilestone && <ProgressBar value={totalAllTimeEnergy.div(nextMilestone.energy).times(100).toNumber()} label={"Milestone " + milestoneLabel(nextMilestone.id)} color={colors.gold} />}
+				{currentMilestone < 0.25 ?
+					<Text style={uiStyles.muted}>Unlock production and the Crimson Heart at 50 Energy. Tap your dragon or save a focus session for 10 Energy per full minute.</Text>
+				: progression.heartTicksPerSecond <= 0 ?
+					<View style={styles.heartWarning}>
+						<Text style={styles.heartWarningTitle}>Crimson Heart inactive</Text>
+						<Text style={styles.heartWarningText}>Heart is at 0% — passive Energy generation is paused.</Text>
+					</View>
+				: 		<View style={styles.generationStats}>
+						<View style={styles.generationStat}>
+							<Text style={styles.generationLabel}>Energy / tick</Text>
+							<Text style={styles.generationValue}>{formatDecimal(progression.energyPerTick, 2, heroFormat)}</Text>
+						</View>
+						<View style={styles.generationStat}>
+							<Text style={styles.generationLabel}>Heart ticks / second</Text>
+							<Text style={styles.generationValue}>{formatDecimal(progression.heartTicksPerSecond, 3, heroFormat)}</Text>
+						</View>
+					</View>}
+			</Card>
+			<Card>
+				<SectionTitle title={nextStage ? "Next form · " + nextStage.label : stage.label} detail={nextStage ? timeLeft + " of dragon age to go" : "Your companion has reached its final form."} action={<DragonSprite stage={nextStage?.id ?? stage.id} size={64} />} />
+				{nextStage && <ProgressBar value={dragon.ageDays - stage.minimumAgeDays} max={nextStage.minimumAgeDays - stage.minimumAgeDays} color={colors.violet} />}
+				<ActionButton tone="secondary" label={currentMilestone < 0.25 ? "Choose a focus session" : "Visit production"} onPress={() => currentMilestone < 0.25 ? router.navigate("/(_tabs)/earth?tab=today") : router.setParams({tab: "production"})} />
 			</Card>
 			{currentMilestone >= 0.25 ?
 				<>
@@ -193,7 +202,7 @@ function Production() {
 	const items = tab === 'producers' ? PRODUCERS : AMPLIFIERS;
 	return (
 		<>
-			<PageIntro eyebrow="Energy systems" title="Production" description="Build from the core outward. Every output follows production × amplification × goal multiplier × other effects." />
+			<PageIntro eyebrow="Energy systems" title="Production" description="Start with a Solar Panel. Amplifiers multiply output across your whole fleet." />
 			<TabStrip tabs={PRODUCTION_TABS} value={tab} onChange={setTab} milestone={milestone} />
 			{milestone < requiredMilestone ?
 				<EmptyState icon="🔒" title="Production system sealed" description={`Unlocks at Milestone ${requiredMilestone}.`} />
@@ -307,9 +316,6 @@ function GoalMultiplierList() {
 
 function ItemList({ items, quantity = 1, revealSequentially = false, purchaseItem }: { items: readonly ProductionItem[]; quantity?: number; revealSequentially?: boolean; purchaseItem?: (itemId: string, quantity: number) => boolean }) {
 	const reverseItemLayout = useAppStore(state => state.reverseItemLayout);
-	const online = useOnlineProgressStore.getState();
-	const totalProducerRate = online.calculateProducerEnergy(1, 1, 'idle');
-	const totalAmplification = online.calculateAmplification();
 	const store = useProductionStore(
 		useShallow(state => ({
 			levels: state.levels,
@@ -342,7 +348,7 @@ function ItemList({ items, quantity = 1, revealSequentially = false, purchaseIte
 				const requestedCount = quantity === 999 ? maximumAffordable(store, item.id, resources) : quantity;
 				const remainingLevels = item.maxLevel === undefined ? Number.POSITIVE_INFINITY : Math.max(0, item.maxLevel - level);
 				const count = Math.min(requestedCount, remainingLevels);
-				const costs = store.getCosts(item.id, count);
+				const costs = store.getCosts(item.id, Math.max(1, count));
 				const maxed = remainingLevels === 0;
 				const missing = maxed ? ['Maximum level reached.'] : missingPurchaseCosts(costs, resources);
 				const progress = store.producerStore.progress[item.id];
@@ -353,10 +359,6 @@ function ItemList({ items, quantity = 1, revealSequentially = false, purchaseIte
 				const forgeSlotsFull = !forged && forgedIds.length >= Math.min(3, forgeLevel);
 				const itemRate = item.kind === 'producer' && 'baseProduction' in item ? decimal(item.baseProduction).times(level) : decimal(0);
 				const itemAmplification = item.kind === 'amplifier' && 'amplification' in item ? decimal(item.amplification).times(level) : decimal(0);
-				const contribution =
-					item.kind === 'producer' && totalProducerRate.gt(0) ? itemRate.div(totalProducerRate).times(100)
-					: item.kind === 'amplifier' && totalAmplification.gt(0) ? itemAmplification.div(totalAmplification).times(100)
-					: decimal(0);
 				const blueprintRequirements: UnlockRequirement[] = [
 					...(item.kind === 'amplifier' && index > 0 ? [{ metric: 'owned-item' as const, itemId: items[index - 1]!.id, amount: AMPLIFIER_UNLOCK_LEVEL }] : []),
 					...(item.unlocks ?? []),
@@ -410,12 +412,12 @@ function ItemList({ items, quantity = 1, revealSequentially = false, purchaseIte
 										</Text>
 										{item.kind === 'producer' ?
 											<Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.62} style={styles.metric}>
-												⚡ {formatDecimal(itemRate)} /s · {formatDecimal(contribution, 1)}%
+												Base · {formatDecimal(itemRate)} Energy / 100 ticks
 											</Text>
 										:	null}
 										{item.kind === 'amplifier' ?
 											<Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.62} style={styles.metric}>
-												⌁ +{formatDecimal(itemAmplification)} · {formatDecimal(contribution, 1)}%
+												Base boost · +{formatDecimal(itemAmplification)}
 											</Text>
 										:	null}
 										<Text numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.58} style={styles.cost}>
@@ -423,7 +425,7 @@ function ItemList({ items, quantity = 1, revealSequentially = false, purchaseIte
 										</Text>
 									</View>
 									<View style={styles.itemActions}>
-										{maxed ? <Text style={styles.maxedText}>MAXXED</Text> : <LairPurchaseButton
+										{maxed ? <Text style={styles.maxedText}>MAX</Text> : <LairPurchaseButton
 											compact
 											label={item.kind === 'deity' || item.kind === 'titan' ? (level > 0 ? 'Upgrade' : 'Summon') : item.maxLevel === 1 ? 'Unlock' : quantity === 999 ? `Buy MAX (${formatDecimal(count, 0)})` : `Buy ${formatDecimal(count, 0)}`}
 											disabled={!count || !store.canPurchase(item.id) || missing.length > 0}
@@ -593,7 +595,7 @@ function SpecialProduction() {
 	const requiredMilestone = SPECIAL_PRODUCTION_TABS.find(candidate => candidate.id === tab)?.unlockMilestone ?? 0;
 	return (
 		<>
-			<PageIntro eyebrow="Independent systems" title="Special Production" description="Special generators, the Primordial Incinerator, and the Convertor share one chamber while retaining their own rules." />
+			<PageIntro eyebrow="Independent systems" title="Special Production" description="Generate resources, burn fuel for a temporary boost or convert your reserves." />
 			<TabStrip tabs={SPECIAL_PRODUCTION_TABS} value={tab} onChange={setTab} milestone={milestone} />
 			{milestone < requiredMilestone ?
 				<EmptyState icon="🔒" title="Special system sealed" description={`Unlocks at Milestone ${requiredMilestone}.`} />
@@ -732,7 +734,7 @@ function Upgrades() {
 		: [];
 	return (
 		<>
-			<PageIntro eyebrow="Dark energy" title="Upgrades" description="Permanent unlocks, activations, efficiencies, and the machine-to-dragon evolution path." />
+			<PageIntro eyebrow="Dark energy" title="Upgrades" description="Spend Dark Energy from harvested goals to improve your machines and evolve producers." />
 			<TabStrip tabs={UPGRADE_TABS} value={tab} onChange={setTab} milestone={milestone} />
 			{milestone < requiredMilestone ?
 				<EmptyState icon="🔒" title="Upgrade chamber sealed" description={`Unlocks at Milestone ${milestoneLabel(requiredMilestone)}.`} />
@@ -804,7 +806,7 @@ function Prestige() {
 	const rerollCost = (kind: 'deity' | 'titan') => decimal(4).pow(kind === 'deity' ? prestige.deityRerolls : prestige.titanRerolls);
 	const purchaseTitan = (itemId: string, quantity: number) => {
 		if (itemId === 'kronos' && (production.levels.kronos ?? 0) === 0) {
-			Alert.alert('Summon Kronos?', 'Kronos weakens Zeus to ×2.5, begins Chaos Energy production, and opens the risky Titan path.', [
+			confirmAction('Summon Kronos?', 'Kronos weakens Zeus to ×2.5, begins Chaos Energy production, and opens the risky Titan path.', [
 				{ text: 'Cancel', style: 'cancel' },
 				{ text: 'Summon', style: 'destructive', onPress: () => prestige.unlockTitan(itemId) },
 			]);
@@ -816,7 +818,7 @@ function Prestige() {
 	const canOpenTartarus = production.isEffectActive('tartarus-unlocked') && (production.levels.kronos ?? 0) > 0;
 	return (
 		<>
-			<PageIntro eyebrow="Beyond the world" title="Prestige & Pantheons" description="Sacrifice a run for Plasma, transcend for Dark Plasma and Anomalies, then negotiate with gods and Titans." />
+			<PageIntro eyebrow="Beyond the world" title="Prestige & Pantheons" description="Review what you will keep before resetting a run. Armageddon grants Plasma. Transcension grants Dark Plasma and Anomalies." />
 			<TabStrip tabs={PRESTIGE_TABS} value={tab} onChange={setTab} />
 			{tab === 'armageddon' ?
 				<Armageddon />
@@ -887,7 +889,7 @@ function Armageddon() {
 				<SectionTitle title="Commit Armageddon" detail={`Run ${prestige.armageddonCount + 1} · Great Sacrifice starts at Level 1 and converts Energy accumulated during this Armageddon into Plasma.`} />
 				<Text style={styles.prestigeNumber}>{formatDecimal(accumulatedEnergy)} accumulated Energy</Text>
 				<ProgressBar value={darkEnergyEarned.min(darkEnergyRequired).toNumber()} max={darkEnergyRequired} color={colors.crimsonBright} label={`${formatDecimal(darkEnergyEarned)} / ${formatDecimal(darkEnergyRequired)} Dark Energy earned all-time`} />
-				<ActionButton tone="danger" disabled={!canCommit} label={canCommit ? 'Commit Armageddon' : `Earn ${formatDecimal(decimal(darkEnergyRequired).minus(darkEnergyEarned))} more Dark Energy`} onPress={prestige.commitArmageddon} />
+				<ActionButton tone="danger" disabled={!canCommit} label={canCommit ? 'Commit Armageddon' : `Earn ${formatDecimal(decimal(darkEnergyRequired).minus(darkEnergyEarned))} more Dark Energy`} onPress={() => confirmAction("Commit Armageddon?", "End the current run and apply the selected Apocalypse. This reset cannot be undone.", [{ text: "Cancel", style: "cancel" }, { text: "Commit", style: "destructive", onPress: () => prestige.commitArmageddon() }])} />
 			</Card>
 			<Card>
 				<SectionTitle title="Apocalypse types" detail="A special Apocalypse remains classified until both of its required archetypes reach Goal Level 1." />
@@ -947,7 +949,7 @@ function Transcension() {
 					<Stat label="Potential Anomalies" value={formatDecimal(rewards.anomalies)} tone="gold" />
 				</View>
 				<ProgressBar value={darkEnergyEarned.min(darkEnergyRequired).toNumber()} max={darkEnergyRequired} color={colors.violet} label={`${formatDecimal(darkEnergyEarned)} / ${formatDecimal(darkEnergyRequired)} Dark Energy earned this Transcension`} />
-				<ActionButton tone="danger" disabled={!canTranscend} label={canTranscend ? 'Transcend' : `Earn ${formatDecimal(decimal(darkEnergyRequired).minus(darkEnergyEarned))} more Dark Energy`} onPress={prestige.commitTranscension} />
+				<ActionButton tone="danger" disabled={!canTranscend} label={canTranscend ? 'Transcend' : `Earn ${formatDecimal(decimal(darkEnergyRequired).minus(darkEnergyEarned))} more Dark Energy`} onPress={() => confirmAction("Transcend?", "Reset this era of production and prestige for permanent currencies. This reset cannot be undone.", [{ text: "Cancel", style: "cancel" }, { text: "Transcend", style: "destructive", onPress: () => prestige.commitTranscension() }])} />
 			</Card>
 			<ItemList items={TRANSCENSION_MONUMENTS} />
 			<MonumentBars />

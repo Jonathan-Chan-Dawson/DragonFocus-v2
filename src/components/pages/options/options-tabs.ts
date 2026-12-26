@@ -2,7 +2,7 @@
 export type OptionsTab = 'general' | 'surveys' | 'tutorial';
 
 export const OPTIONS_TABS: readonly { id: OptionsTab; label: string }[] = [
-	{ id: 'general', label: '⚙ General & Game Modes' },
-	{ id: 'surveys', label: '☀ Check-In & Out' },
-	{ id: 'tutorial', label: '📖 Tutorial' },
+	{ id: 'general', label: 'General' },
+	{ id: 'surveys', label: 'Surveys' },
+	{ id: 'tutorial', label: 'Guide' },
 ];

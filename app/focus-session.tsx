@@ -7,9 +7,9 @@ import { useWorldStore } from '@/store/store-world/_useWorldStore';
 import { decimal, formatDecimal } from '@/utils/decimal';
 import { DragonSprite, Scenery } from '@/components/ui/Scenery';
 import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { ScrollView, Text, View } from 'react-native';
-import Animated, { FadeIn, useAnimatedStyle, useSharedValue, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
+import { memo, useEffect, useState } from 'react';
+import { ScrollView, Text, View, useWindowDimensions } from 'react-native';
+import Animated, { FadeIn } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useShallow } from 'zustand/react/shallow';
 
@@ -25,6 +25,9 @@ const modeCopy: Record<FocusMode, { eyebrow: string; title: string; detail: stri
 
 export default function FocusSessionRoute() {
 	const [confirm, setConfirm] = useState(false);
+	const [more, setMore] = useState(false);
+	const { width, height } = useWindowDimensions();
+	const diameter = Math.max(220, Math.min(326, width - 52, height * 0.43));
 	const pomodoro = useProductivityStore(state => state.pomodoro);
 	const mode: FocusMode = pomodoro.sessionMode === 'break' ? 'pomodoro' : pomodoro.sessionMode;
 	const pinnedGoals = useProductivityStore(useShallow(state => [...state.goals.incompleteHabits, ...state.goals.incompleteTasks].filter(goal => state.pomodoro.pinnedGoalIds.includes(goal.id))));
@@ -33,18 +36,13 @@ export default function FocusSessionRoute() {
 	const gameMode = useWorldStore(state => state.optionsStore.gameMode);
 	const heart = useProductionSpecialStore(state => state.crimsonHeart.charge);
 	const maximumHeart = useProductionSpecialStore(state => state.crimsonHeart.getMaximumCharge());
-	const heartPercent = Math.max(0, heart);
-	const glow = useSharedValue(0.25);
-
-	useEffect(() => {
-		glow.value = withRepeat(withSequence(withTiming(0.75, { duration: 1_800 }), withTiming(0.25, { duration: 1_800 })), -1, true);
-	}, [glow]);
 	useEffect(() => {
 		if (pomodoro.status === 'idle') router.replace('/(_tabs)/earth?tab=focus');
 	}, [pomodoro.status]);
-	const glowStyle = useAnimatedStyle(() => ({ opacity: glow.value, transform: [{ scale: 0.96 + glow.value * 0.06 }] }));
 	const seconds = pomodoro.status === 'count-up' ? pomodoro.elapsedSeconds : pomodoro.secondsRemaining;
 	const endContainment = () => setConfirm(true);
+	const countUp = pomodoro.status === "count-up";
+	const progress = countUp ? (seconds % 60) / 60 : pomodoro.elapsedSeconds / Math.max(1, pomodoro.activeDurationSeconds);
 	const copy = pomodoro.status === 'countdown-break' ? { eyebrow: 'RECOVERY INTERVAL', title: 'Pomodoro Break', detail: 'The Heart holds at break strength for five minutes, then returns to normal app charge.' } : modeCopy[mode];
 	const liveGains = sessionGains(pomodoro.sessionStartResources, resources);
 
@@ -52,66 +50,82 @@ export default function FocusSessionRoute() {
 		<SafeAreaView style={styles.safe}>
 			{mode !== "wall" && <Scenery dim />}
 			<View style={styles.header}>
-				<ActionButton compact tone="quiet" label="×" accessibilityLabel="End focus session" onPress={endContainment} />
+				<ActionButton compact tone="quiet" label="End" accessibilityLabel="End focus session" onPress={endContainment} />
 				<View style={styles.headerCopy}>
 					<Text style={styles.eyebrow}>{copy.eyebrow}</Text>
 					<Text style={styles.title}>{copy.title}</Text>
 				</View>
-				<View style={styles.headerSpacer} />
+				<ActionButton compact tone="quiet" label="Hide" accessibilityLabel="Minimize session" onPress={() => router.canGoBack() ? router.back() : router.replace("/(_tabs)/earth?tab=today")} />
 			</View>
 			<ScrollView contentContainerStyle={styles.session}>
-				{confirm ? <Card>
-					<Text style={styles.goalsTitle}>End this session?</Text>
+				{confirm ? <Card style={styles.controls}>
+					<Text style={styles.title}>{pomodoro.status === "countdown-break" ? "End this break?" : "End this session?"}</Text>
+					{mode !== "wall" && <Text style={styles.detail}>{formatClock(pomodoro.elapsedSeconds)} elapsed</Text>}
 					{pomodoro.status !== "countdown-break" && <ActionButton label="Save focused time" onPress={() => pomodoro.endSession(true)} />}
 					<ActionButton tone="danger" label={pomodoro.status === "countdown-break" ? "End break" : "Discard session"} onPress={() => pomodoro.endSession(false)} />
 					<ActionButton tone="quiet" label="Keep going" onPress={() => setConfirm(false)} />
 				</Card> : <>
-				<Animated.View entering={FadeIn.duration(450)} style={[styles.glow, glowStyle]} />
-				<View style={styles.heart}>
-					{mode !== "wall" && <DragonSprite stage="heart-of-chaos" size={104} />}
-					<Text style={styles.heartText}>{heartPercent.toFixed(1)}%</Text>
-					<Text style={styles.heartChargeDetail}>{heart.toFixed(1)} / {maximumHeart.toFixed(1)} charge</Text>
-				</View>
-				{!pomodoro.timerHidden ? <Text style={styles.timer}>{formatClock(pomodoro.status === 'count-up' ? seconds : Math.ceil(seconds))}</Text> : <Text style={styles.hiddenMessage}>{mode === 'wall' ? 'Look away from the screen.' : 'Timer hidden'}</Text>}
-				<Text style={styles.detail}>{pomodoro.isPaused ? 'Paused' : copy.detail}</Text>
-				{!pomodoro.timerHidden && pomodoro.status !== 'count-up' && <View style={styles.heartBar}>
-					<ProgressBar value={pomodoro.elapsedSeconds} max={pomodoro.activeDurationSeconds} color={colors.gold} label="Session progress" />
-				</View>}
-				<Text style={styles.reward}>Session gains · {formatGains(liveGains)}</Text>
-				<View style={styles.heartBar}>
-					<ProgressBar value={heart} max={Math.max(0.1, maximumHeart)} color={colors.crimsonBright} label={`Crimson Heart · ${heartPercent.toFixed(1)}%`} />
-				</View>
+				<Animated.View entering={FadeIn.duration(400)} style={[styles.dial, { width: diameter, height: diameter }]}>
+					{mode !== 'wall' && <>
+						<DialMarks filled={pomodoro.timerHidden ? 0 : Math.floor(progress * 60)} />
+						<DragonSprite stage={pomodoro.status === 'countdown-break' ? 'sun' : 'heart-of-chaos'} size={diameter * 0.34} />
+					</>}
+					{pomodoro.timerHidden ?
+						<Text style={styles.hiddenMessage}>{mode === 'wall' ? 'Look away from the screen.' : 'Timer hidden'}</Text>
+					: <Text accessibilityRole="timer" numberOfLines={1} adjustsFontSizeToFit style={[styles.timer, { fontSize: diameter * 0.182 }]}>{formatClock(countUp ? seconds : Math.ceil(seconds))}</Text>}
+					<Text accessibilityLiveRegion="polite" style={styles.eyebrow}>{pomodoro.isPaused ? 'PAUSED' : pomodoro.timerHidden ? 'FOCUSING' : countUp ? 'ELAPSED' : 'REMAINING'}</Text>
+				</Animated.View>
+				{mode !== 'wall' && !pomodoro.controlsHidden && <Text style={styles.detail}>{copy.detail}</Text>}
 				{!pomodoro.controlsHidden ?
-					<Card style={styles.controls}>
+					<View style={styles.controls}>
+						<ActionButton label={pomodoro.isPaused ? 'Resume' : 'Pause'} onPress={pomodoro.isPaused ? pomodoro.resume : pomodoro.pause} />
 						<View style={styles.actions}>
-							<ActionButton label={pomodoro.isPaused ? 'Resume' : 'Pause'} onPress={pomodoro.isPaused ? pomodoro.resume : pomodoro.pause} />
-							{mode !== 'wall' ? <ActionButton tone="quiet" label={pomodoro.timerHidden ? 'Show timer' : 'Hide timer'} onPress={() => pomodoro.setTimerHidden(!pomodoro.timerHidden)} /> : null}
+							{mode !== 'wall' && <ActionButton compact tone="quiet" label={pomodoro.timerHidden ? 'Show timer' : 'Hide timer'} onPress={() => pomodoro.setTimerHidden(!pomodoro.timerHidden)} />}
+							{mode !== 'wall' && !countUp && <ActionButton compact tone="quiet" label={more ? 'Less' : 'Adjust'} accessibilityState={{ expanded: more }} onPress={() => setMore(!more)} />}
+							<ActionButton compact tone="quiet" label="Hide controls" onPress={() => pomodoro.setControlsHidden(true)} />
 						</View>
-						{mode !== 'wall' && pomodoro.status !== 'count-up' ?
+						{more && mode !== 'wall' && !countUp &&
 							<View style={styles.adjustments}>
 								{[-600, -60, -10, 10, 60, 600].map(amount => <Chip key={amount} label={`${amount > 0 ? '+' : ''}${Math.abs(amount) >= 60 ? `${amount / 60}m` : `${amount}s`}`} onPress={() => pomodoro.adjustTime(amount)} />)}
 							</View>
-						: null}
-						{mode === 'pomodoro' && pomodoro.status !== 'countdown-break' ?
+						}
+						{more && mode === 'pomodoro' && pomodoro.status !== 'countdown-break' ?
 							<View style={styles.actions}>
-								<ActionButton tone="secondary" label="Short break" onPress={() => { pomodoro.endSession(true); pomodoro.startBreak('short'); }} />
-								<ActionButton tone="secondary" label="Long break" onPress={() => { pomodoro.endSession(true); pomodoro.startBreak('long'); }} />
+								<ActionButton tone="secondary" label={`Break · ${pomodoro.shortBreakSeconds / 60} min`} onPress={() => { pomodoro.endSession(true); pomodoro.startBreak('short'); }} />
+								<ActionButton tone="secondary" label={`Break · ${pomodoro.longBreakSeconds / 60} min`} onPress={() => { pomodoro.endSession(true); pomodoro.startBreak('long'); }} />
 							</View>
 						: null}
-						<ActionButton compact tone="quiet" label="Hide controls" onPress={() => pomodoro.setControlsHidden(true)} />
-						<ActionButton compact tone="danger" label="End session" onPress={endContainment} />
-					</Card>
+					</View>
 				: <ActionButton tone="quiet" label="Show controls" onPress={() => pomodoro.setControlsHidden(false)} />}
-				{gameMode !== 'lock-in' && pomodoro.activeBoostIds.length ? <Text style={styles.boosts}>Active boosts · {pomodoro.activeBoostIds.join(' · ')}</Text> : null}
-				<Card style={styles.goals}>
-					<Text style={styles.goalsTitle}>Pinned goals · {pinnedGoals.length} remaining</Text>
-					{pinnedGoals.length ? pinnedGoals.map(goal => <View key={goal.id} style={styles.goalRow}><Text style={styles.goalTitle}>{goal.title}</Text><ActionButton compact label="Done" onPress={() => completeGoal(goal.id)} /></View>) : <Text style={styles.detail}>All pinned goals are complete. Pin more from the Pomodoro Cave after containment.</Text>}
-				</Card>
+				{!pomodoro.controlsHidden && <>
+				{pinnedGoals.length > 0 && <Card style={styles.goals}>
+					<Text style={styles.goalsTitle}>Pinned goals · {pinnedGoals.length}</Text>
+					{pinnedGoals.map(goal => <View key={goal.id} style={styles.goalRow}>
+						<Text style={styles.goalTitle}>{goal.title}</Text>
+						<ActionButton compact label="Done" accessibilityLabel={'Complete ' + goal.title} onPress={() => completeGoal(goal.id)} />
+					</View>)}
+				</Card>}
+				{mode !== 'wall' && <Card style={styles.goals}>
+					<ProgressBar value={heart} max={Math.max(0.1, maximumHeart)} color={colors.crimsonBright} label={`Crimson Heart · ${heart.toFixed(1)} / ${maximumHeart.toFixed(1)} charge`} />
+					{gameMode !== 'lock-in' && <Text style={styles.reward}>Session gains · {formatGains(liveGains)}</Text>}
+					{gameMode !== 'lock-in' && pomodoro.activeBoostIds.length > 0 && <Text style={styles.boosts}>Active boosts · {pomodoro.activeBoostIds.join(' · ')}</Text>}
+				</Card>}
+				</>}
 			</>}
 			</ScrollView>
 		</SafeAreaView>
 	);
 }
+
+const DialMarks = memo(function DialMarks({ filled }: { filled: number }) {
+	return <View pointerEvents="none" style={styles.marks}>
+		{Array.from({ length: 60 }, (_, index) => (
+			<View key={index} style={[styles.markArm, { transform: [{ rotate: (index * 6) + 'deg' }] }]}>
+				<View style={[styles.mark, index % 5 === 0 && styles.major, index < filled && styles.filled]} />
+			</View>
+		))}
+	</View>;
+});
 
 const formatClock = (seconds: number) => `${Math.floor(seconds / 60).toString().padStart(2, '0')}:${Math.floor(seconds % 60).toString().padStart(2, '0')}`;
 

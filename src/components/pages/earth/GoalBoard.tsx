@@ -17,8 +17,8 @@ type GoalFilter = 'habit' | 'task' | 'special-habit' | 'all';
 const GOAL_FILTERS = [
 	{ id: 'habit', label: 'Habits' },
 	{ id: 'task', label: 'Tasks' },
-	{ id: 'all', label: 'View all' },
-	{ id: 'special-habit', label: 'Dragon Rituals' },
+	{ id: 'all', label: 'All' },
+	{ id: 'special-habit', label: 'Rituals' },
 ] as const;
 
 export function GoalBoard({ completed }: { completed: boolean }) {
@@ -30,7 +30,7 @@ export function GoalBoard({ completed }: { completed: boolean }) {
 	const [editorTarget, setEditorTarget] = useState<EditorTarget>();
 	const [harvestSummary, setHarvestSummary] = useState<GoalReward>();
 	const active = [...store.incompleteHabits, ...store.incompleteTasks];
-	const goals = completed ? store.completed : active;
+	const goals = completed ? [...store.completed, ...store.specialHabits.filter(goal => goal.status === 'completed')] : active;
 	const shown =
 		filter === 'special-habit' ? store.specialHabits.filter(goal => goal.status === (completed ? 'completed' : 'incomplete'))
 		: filter === 'all' ? goals
@@ -38,21 +38,18 @@ export function GoalBoard({ completed }: { completed: boolean }) {
 
 	return (
 		<>
-			<PageIntro eyebrow={completed ? 'Ready for rewards' : 'Today'} title={completed ? 'Harvest Goals' : 'Active Goals'} description={completed ? 'Review, undo, or permanently harvest every completed goal.' : 'Habits first, then tasks, with permanent Dragon Rituals alongside them.'} />
+			<PageIntro eyebrow={completed ? 'Ready for rewards' : 'Today'} title={completed ? 'Harvest Goals' : 'Active Goals'} description={completed ? 'Undo any mistakes before collecting your rewards.' : `${store.incompleteTasks.length} tasks · ${store.incompleteHabits.length} habits`} />
 			<TabStrip tabs={GOAL_FILTERS} value={filter} onChange={setFilter} />
 			{!completed ?
-				<Card>
-					<SectionTitle title="Add a goal" detail="Configure its schedule, archetype, subgoals, and optional challenge." />
-					<View style={styles.addRow}>
+				<View style={styles.addRow}>
 						<ActionButton label="New habit" onPress={() => setEditorTarget({ kind: 'create', type: 'habit' })} />
 						<ActionButton tone="secondary" label="New task" onPress={() => setEditorTarget({ kind: 'create', type: 'task' })} />
 					</View>
-				</Card>
 			: null}
 			{store.lastWarning ? <Card accent="crimson"><Text style={styles.warning}>⚠️ {store.lastWarning}</Text></Card> : null}
 			{harvestSummary ?
 				<Card accent="gold">
-					<SectionTitle title="Harvest collected" detail="These are the amounts that were actually granted after today’s shard cap." />
+					<SectionTitle title="Harvest collected" detail="Added to your balance after today’s shard cap." />
 					<RewardLine reward={harvestSummary} />
 				</Card>
 			: null}
@@ -77,7 +74,7 @@ export function GoalBoard({ completed }: { completed: boolean }) {
 					<SectionTitle title="Harvest rewards" detail={`${store.pendingHarvestIds.length} reward ${store.pendingHarvestIds.length === 1 ? 'bundle is' : 'bundles are'} ready. Normal shards: ${store.shardsHarvestedToday}/${isPremium ? 250 : 50} today. Harvest Challenge bonuses bypass the cap.`} action={<ActionButton compact tone="quiet" label={`Auto: ${store.autoHarvestEnabled ? 'On' : 'Off'}`} onPress={() => store.setAutoHarvest(!store.autoHarvestEnabled)} />} />
 					{mode === 'lock-in' ? <Text style={uiStyles.muted}>Reward amounts and harvesting stay hidden until Lock-In is disabled.</Text> : null}
 					<ActionButton
-						label={`${store.pendingHarvestIds.length ? '⚠️ ' : ''}Harvest all (${store.pendingHarvestIds.length})`}
+						label={`Harvest all (${store.pendingHarvestIds.length})`}
 						disabled={!store.pendingHarvestIds.length || mode === 'lock-in'}
 						onPress={() => setHarvestSummary(sumRewards(store.harvestAllPending(mode)))}
 					/>
@@ -92,6 +89,7 @@ export function GoalBoard({ completed }: { completed: boolean }) {
 }
 
 function GoalCard({ goal, completed, reward, rewardsHidden, onAction, onEdit, onRemove }: { goal: Goal; completed: boolean; reward?: GoalReward; rewardsHidden?: boolean; onAction: () => void; onEdit?: () => void; onRemove?: () => void }) {
+	const [deleting, setDeleting] = useState(false);
 	return (
 		<Animated.View entering={FadeInDown.duration(240)}>
 			<Card>
@@ -109,11 +107,14 @@ function GoalCard({ goal, completed, reward, rewardsHidden, onAction, onEdit, on
 						<Text style={uiStyles.muted}>{goal.importance.replace('-', ' ')}{goal.type !== 'task' ? ` · ${goal.streak} streak · ${goal.streakState}` : ` · ${goal.estimatedMinutes} min`}{goal.dueAt ? ` · Due ${new Date(goal.dueAt).toLocaleString()}` : ''}</Text>
 						{rewardsHidden ? <Text style={styles.rewardHidden}>Rewards hidden during Lock-In</Text> : reward ? <RewardLine reward={reward} /> : null}
 					</View>
-					<View style={styles.goalActions}>
+					{deleting ? <View style={styles.goalActions}>
+						<ActionButton compact tone="danger" label="Confirm deletion" onPress={onRemove} />
+						<ActionButton compact tone="quiet" label="Cancel" onPress={() => setDeleting(false)} />
+					</View> : <View style={styles.goalActions}>
 						<ActionButton compact tone={completed ? 'quiet' : 'primary'} label={completed ? 'Undo' : goal.type === 'special-habit' ? 'Automatic' : 'Done'} disabled={!completed && goal.type === 'special-habit'} onPress={onAction} />
 						{onEdit ? <ActionButton compact tone="quiet" label="Edit" onPress={onEdit} /> : null}
-						{onRemove ? <ActionButton compact tone="danger" label="Delete" onPress={onRemove} /> : null}
-					</View>
+						{onRemove ? <ActionButton compact tone="quiet" label="Delete" onPress={() => setDeleting(true)} /> : null}
+					</View>}
 				</View>
 			</Card>
 		</Animated.View>
@@ -138,17 +139,17 @@ const sumRewards = (rewards: GoalReward[]): GoalReward =>
 	);
 
 const styles = StyleSheet.create({
-	addRow: { flexDirection: 'row', gap: space.sm },
+	addRow: { flexWrap: 'wrap', flexDirection: 'row', gap: space.sm },
 	goalList: { gap: space.sm },
-	goalRow: { flexDirection: 'row', gap: space.md, alignItems: 'center' },
-	goalCopy: { flex: 1, gap: 5 },
-	goalActions: { gap: space.xs },
-	goalTitle: { color: colors.ink, fontFamily: appFonts.semibold, fontSize: 15 },
-	goalType: { color: colors.gold, fontFamily: appFonts.bold, fontSize: 10, textTransform: 'uppercase' },
-	goalMeta: { color: colors.muted, fontFamily: appFonts.medium, fontSize: 10, textTransform: 'uppercase' },
+	goalRow: { gap: space.md },
+	goalCopy: { gap: 5 },
+	goalActions: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+	goalTitle: { color: colors.ink, fontFamily: appFonts.semibold, fontSize: 17 },
+	goalType: { color: colors.gold, fontFamily: appFonts.bold, fontSize: 11, textTransform: 'uppercase' },
+	goalMeta: { color: colors.muted, fontFamily: appFonts.medium, fontSize: 11, textTransform: 'uppercase' },
 	challenge: { color: colors.violet, fontFamily: appFonts.bold, fontSize: 10, textTransform: 'uppercase' },
 	warning: { color: colors.danger, fontFamily: appFonts.semibold, fontSize: 12, lineHeight: 18 },
 	reward: { color: colors.gold, fontFamily: appFonts.semibold, fontSize: 11, lineHeight: 17 },
 	rewardHidden: { color: colors.violet, fontFamily: appFonts.semibold, fontSize: 11 },
-	surveyRow: { flexDirection: 'row', gap: space.sm },
+	surveyRow: { flexWrap: 'wrap', flexDirection: 'row', gap: space.sm },
 });

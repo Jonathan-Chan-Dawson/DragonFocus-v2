@@ -1,4 +1,4 @@
-import { calculateExponentialGrowth, calculateGeometricCost } from '@/data/calculations/formula-production';
+import { calculateExponentialGrowth, calculateGeometricCost, equipmentCost } from '@/data/calculations/formula-production';
 import { DEITIES, PRODUCERS_BY_ID, PRODUCTION_ITEMS, TITANS } from '@/data/production-data';
 import type { ProductionEffectId, ProductionItem } from '@/types/production.types';
 import type { SpendableResourceId } from '@/types/resources.types';
@@ -22,11 +22,15 @@ const RESPEC_EFFECTS: Record<RespecPowerId, ProductionEffectId> = {
 	'cyclopes-forge': 'forge-respec',
 };
 
-const fullRefund = (item: ProductionItem, level: number, paidLevel: number, resources: readonly SpendableResourceId[]) => {
+const fullRefund = (item: ProductionItem, production: ProductionStoreState, resources: readonly SpendableResourceId[]) => {
+	const level = production.levels[item.id] ?? 0;
+	const paidLevel = production.paidCostLevels[item.id] ?? 0;
 	for (const cost of item.costs) {
 		if (!resources.includes(cost.resource)) continue;
 		const refundedLevels = item.oneTimeUntilTranscension?.includes(cost.resource) ? Math.max(level, paidLevel) : level;
-		const refund = calculateGeometricCost(cost, 0, refundedLevels);
+		const refund = item.kind === 'amplifier'
+			? equipmentCost(cost, 0, refundedLevels, production.energyDiscounts[item.id])
+			: calculateGeometricCost(cost, 0, refundedLevels);
 		useWorldStore.getState().resourceStore.addConvertedResource(cost.resource, refund);
 	}
 };
@@ -37,7 +41,7 @@ const itemsMatching = (predicate: (item: ProductionItem) => boolean, production:
 
 const refundAndClear = (items: readonly ProductionItem[], resources: readonly SpendableResourceId[], production: ProductionStoreState) => {
 	if (!items.length) return false;
-	for (const item of items) fullRefund(item, production.levels[item.id] ?? 0, production.paidCostLevels[item.id] ?? 0, resources);
+	for (const item of items) fullRefund(item, production, resources);
 	production.clearItems(items.map(item => item.id));
 	return true;
 };

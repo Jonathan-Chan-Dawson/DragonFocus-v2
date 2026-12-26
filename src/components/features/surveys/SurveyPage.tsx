@@ -1,3 +1,4 @@
+import { DragonSprite, Scenery } from '@/components/ui/Scenery';
 import { ActionButton, Card, Chip, EmptyState, ProgressBar, SectionTitle, uiStyles } from '@/components/ui/DragonUI';
 import { SurveyGoalEditor } from '@/components/features/surveys/SurveyGoalEditor';
 import { appFonts, dragonTheme } from '@/constants/dragon-theme';
@@ -68,6 +69,7 @@ const rewardTotal = (rewards: SurveyRewardSummary[]): SurveyRewardSummary => ({
 export function SurveyPage({ kind }: { kind: SurveyKind }) {
 	const survey = useProductivityStore(useShallow(state => ({
 		checkInCompleted: state.surveys.checkInCompleted,
+		previous: state.surveys.activeSession.checkIn,
 		checkOutCompleted: state.surveys.checkOutCompleted,
 		completeCheckIn: state.surveys.completeCheckIn,
 		completeCheckOut: state.surveys.completeCheckOut,
@@ -99,14 +101,17 @@ export function SurveyPage({ kind }: { kind: SurveyKind }) {
 	const gameMode = useWorldStore(state => state.optionsStore.gameMode);
 	const { getAdvice, getQuote } = survey;
 	const [step, setStep] = useState(0);
-	const [mood, setMood] = useState(preferences.emotions[0] ?? 'calm');
+	const previous = kind === 'check-in' && !survey.checkOutCompleted ? survey.previous : undefined;
+	const [mood, setMood] = useState(previous?.mood ?? '');
+	const [group, setGroup] = useState('');
+	const [feedback, setFeedback] = useState('');
 	const [goalTitle, setGoalTitle] = useState('');
-	const [goalsAdded, setGoalsAdded] = useState(0);
-	const [reflection, setReflection] = useState('');
+	const [goalsAdded, setGoalsAdded] = useState(previous?.goalsAdded ?? 0);
+	const [reflection, setReflection] = useState(previous?.reflection ?? '');
 	const [harvested, setHarvested] = useState(false);
 	const [harvestedGoalCount, setHarvestedGoalCount] = useState(0);
 	const [rewardSummary, setRewardSummary] = useState<SurveyRewardSummary>(EMPTY_REWARDS);
-	const [rewardPopupDismissed, setRewardPopupDismissed] = useState(false);
+	const [showRewards, setShowRewards] = useState(false);
 	const isCheckIn = kind === 'check-in';
 	const isFirstSurvey = surveyHistory.checkIns + surveyHistory.checkOuts === 0;
 	const questions = useMemo(() => {
@@ -116,7 +121,7 @@ export function SurveyPage({ kind }: { kind: SurveyKind }) {
 			if (isFirstSurvey && isCheckIn && (question === 'create-habit' || question === 'create-task')) return false;
 			return true;
 		});
-		return enabled.includes('advice') ? ['advice', ...enabled.filter(question => question !== 'advice')] : enabled;
+		return enabled;
 	}, [isCheckIn, isFirstSurvey, preferences.enabledQuestions, preferences.questionOrder]);
 	const totalSteps = Math.max(1, questions.length + (isCheckIn ? 1 : 2));
 	const question = questions[step];
@@ -135,16 +140,28 @@ export function SurveyPage({ kind }: { kind: SurveyKind }) {
 		const other = available.filter(value => !known.has(value.toLowerCase()));
 		return other.length ? [...groups, { label: 'Other', values: other }] : groups;
 	}, [preferences.emotions]);
+	const currentGroup = moodGroups.find(item => item.label === group) ?? moodGroups.find(item => item.values.includes(mood)) ?? moodGroups.find(item => item.label === 'Basic') ?? moodGroups[0];
 	const harvestableGoals = useMemo(() => {
 		const completed = [...goals.completed, ...goals.specialHabits.filter(goal => goal.status === 'completed')];
 		return completed.filter(goal => goals.pendingHarvestIds.includes(goal.id));
 	}, [goals.completed, goals.pendingHarvestIds, goals.specialHabits]);
 	const addSurveyGoal = (type: 'habit' | 'task') => {
-		if (!goalTitle.trim()) return;
-		if (goals.addGoal({ title: goalTitle, type })) {
+		if (!goalTitle.trim()) return false;
+		if (goals.addGoal({ title: goalTitle.trim(), type })) {
+			setFeedback('Added ' + goalTitle.trim());
 			setGoalTitle('');
 			setGoalsAdded(current => current + 1);
+		return true;
 		}
+		setFeedback(useProductivityStore.getState().goals.lastWarning || 'Check your goal limit.');
+		return false;
+	};
+	const hasDraft = (question === 'create-habit' || question === 'create-task') && goalTitle.trim().length > 0;
+	const moveStep = (offset: number) => {
+		if (offset > 0 && hasDraft && !addSurveyGoal(question === 'create-habit' ? 'habit' : 'task')) return;
+		setStep(current => current + offset);
+		setGoalTitle('');
+		setFeedback('');
 	};
 	const harvestRewards = () => {
 		if (gameMode === 'lock-in') {
@@ -152,16 +169,16 @@ export function SurveyPage({ kind }: { kind: SurveyKind }) {
 			return;
 		}
 		const rewards = goals.harvestAllPending(gameMode);
-		setRewardSummary(rewardTotal(rewards));
-		setHarvestedGoalCount(rewards.length);
+		setRewardSummary(current => rewardTotal([current, ...rewards]));
+		setHarvestedGoalCount(current => current + rewards.length);
 		setHarvested(true);
 	};
 	const closeSurvey = () => router.canGoBack() ? router.back() : router.replace('/(_tabs)/earth?tab=today');
 	const finish = () => {
 		if (isCheckIn) {
-			survey.completeCheckIn({ mood, goalsAdded, reflection });
+			survey.completeCheckIn({ mood: mood || undefined, goalsAdded, reflection });
 			closeSurvey();
-		} else if (survey.completeCheckOut({ mood, goalsHarvested: harvestedGoalCount, reflection, rewards: rewardSummary }, !requireCheckIn)) closeSurvey();
+		} else if (survey.completeCheckOut({ mood: mood || undefined, goalsHarvested: harvestedGoalCount, reflection, rewards: rewardSummary }, !requireCheckIn)) closeSurvey();
 	};
 
 	if (!isCheckIn && requireCheckIn && !survey.checkInCompleted)
@@ -188,61 +205,63 @@ export function SurveyPage({ kind }: { kind: SurveyKind }) {
 
 	return (
 		<SafeAreaView style={styles.safe}>
+			<Scenery dim />
 			<View style={styles.header}>
-				<ActionButton compact tone="quiet" label="×" accessibilityLabel="Exit survey" onPress={() => closeSurvey()} />
+				<ActionButton compact tone="quiet" label="Exit" accessibilityLabel="Exit survey" onPress={() => closeSurvey()} />
 				<View style={styles.headerCopy}>
 					<Text style={styles.eyebrow}>{isCheckIn ? 'BEGIN THE DAY' : 'CLOSE THE DAY'}</Text>
-					<Text style={styles.headerTitle}>{isCheckIn ? 'Check-In Survey' : 'Check-Out Survey'}</Text>
+					<Text style={styles.headerTitle}>{isCheckIn ? 'Check-in' : 'Check-out'}</Text>
 				</View>
 				<Text style={styles.step}>{step + 1}/{totalSteps}</Text>
 			</View>
 			<ProgressBar value={step + 1} max={totalSteps} color={isCheckIn ? colors.gold : colors.crimsonBright} />
-			<ScrollView key={step} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+			<ScrollView key={step} automaticallyAdjustKeyboardInsets contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
 				<Animated.View key={step} entering={FadeInRight.duration(180)} style={styles.question}>
 					{!isResultsStep && preferences.quotePosition === 'start' && step === 0 ? <QuoteCards quotes={quotes} /> : null}
 					{isResultsStep ?
-						<SurveyResults isCheckIn={isCheckIn} mood={mood} goalsAdded={goalsAdded} pendingGoalCount={goals.pendingHarvestIds.length} harvestedGoalCount={harvestedGoalCount} rewards={rewardSummary} onOpenRewards={() => setRewardPopupDismissed(false)} />
+						<SurveyResults isCheckIn={isCheckIn} mood={mood} goalsAdded={goalsAdded} pendingGoalCount={goals.pendingHarvestIds.length} harvestedGoalCount={harvestedGoalCount} rewards={rewardSummary} onOpenRewards={() => setShowRewards(true)} />
 					: isHarvestStep ?
 						<HarvestReview goals={harvestableGoals} pendingCount={goals.pendingHarvestIds.length} gameMode={gameMode} harvested={harvested} onRestore={goals.restoreGoal} onHarvest={harvestRewards} />
 					: question === 'mood' ?
 						<View style={styles.moodQuestion}>
 							<Text style={[styles.questionTitle, styles.centeredText]}>How do you feel?</Text>
-							<Text style={[styles.questionDescription, styles.centeredText]}>Choose the mood that best fits right now. It gently reduces Fury by 5, 3, or 1.</Text>
-							{moodGroups.map(group => (
-								<View key={group.label} style={styles.moodGroup}>
-									<Text style={styles.moodGroupLabel}>{group.label}</Text>
-									<View style={styles.moods}>{group.values.map(value => <Chip key={value} label={moodLabel(value)} selected={mood === value} onPress={() => setMood(value)} />)}</View>
-								</View>
-							))}
+							<Text style={[styles.questionDescription, styles.centeredText]}>Choose a group, then tap the feeling closest to yours.</Text>
+							<View style={styles.moods}>
+								{moodGroups.map(item => <Chip key={item.label} label={item.label} selected={currentGroup === item} onPress={() => setGroup(item.label)} />)}
+							</View>
+							<View style={styles.moods}>
+								{currentGroup?.values.map(value => (
+									<Pressable key={value} accessibilityLabel={value} accessibilityRole="button" accessibilityState={{ selected: mood === value }}
+										onPress={() => setMood(value === mood ? '' : value)} style={[styles.feeling, mood === value && styles.selectedFeeling]}>
+										<Text style={styles.face}>{MOOD_EMOJIS[value.toLowerCase()] || '💭'}</Text>
+										<Text style={styles.feelingName}>{titleCase(value)}</Text>
+									</Pressable>
+								))}
+							</View>
+							<Text accessibilityLiveRegion="polite" style={styles.moodGroupLabel}>{mood ? moodLabel(mood) + ' · −' + surveyFuryLoss(mood) + ' Fury' : 'Optional'}</Text>
 						</View>
-					: question === 'create-habit' ?
+					: question === 'create-habit' || question === 'create-task' ?
 						<>
-							<Text style={styles.questionTitle}>Create a Habit</Text>
-							<Text style={styles.questionDescription}>Choose one repeatable action to carry through the day.</Text>
-							<TextInput value={goalTitle} onChangeText={setGoalTitle} placeholder="A small, sustainable habit" placeholderTextColor={colors.muted} style={styles.input} />
-							<View style={styles.goalButtons}><ActionButton tone="quiet" label="Add Habit" disabled={!goalTitle.trim()} onPress={() => addSurveyGoal('habit')} /></View>
-						</>
-					: question === 'create-task' ?
-						<>
-							<Text style={styles.questionTitle}>Create a Task</Text>
-							<Text style={styles.questionDescription}>Name one concrete action that would move today forward.</Text>
-							<TextInput value={goalTitle} onChangeText={setGoalTitle} placeholder="A small, specific task" placeholderTextColor={colors.muted} style={styles.input} />
-							<View style={styles.goalButtons}><ActionButton label="Add Task" disabled={!goalTitle.trim()} onPress={() => addSurveyGoal('task')} /></View>
+							<Text style={styles.questionTitle}>{question === 'create-habit' ? 'Build a habit' : 'Choose a task'}</Text>
+							<Text style={styles.questionDescription}>{question === 'create-habit' ? 'What would you like to repeat?' : 'What could you finish today?'}</Text>
+							<TextInput accessibilityLabel="Goal title" value={goalTitle} onChangeText={value => { setGoalTitle(value); setFeedback(''); }} placeholder={question === 'create-habit' ? 'Read for ten minutes' : 'Draft the first page'} placeholderTextColor={colors.muted} style={styles.input} />
+							<ActionButton tone="secondary" label={question === 'create-habit' ? 'Add habit' : 'Add task'} disabled={!goalTitle.trim()} onPress={() => addSurveyGoal(question === 'create-habit' ? 'habit' : 'task')} />
+							{feedback ? <Text accessibilityLiveRegion="polite" style={uiStyles.body}>{feedback}</Text> : null}
 						</>
 					: question === 'review-goals' ?
 						<SurveyGoalEditor kind={kind} onGoalAdded={() => setGoalsAdded(current => current + 1)} />
 						: question === 'advice' ?
 						<>
-							<Text style={styles.questionTitle}>Survey Advice</Text>
-							<Text style={styles.questionDescription}>A small encouragement for completing the briefing or debriefing.</Text>
+							<DragonSprite stage={isCheckIn ? "sun" : "elder-dragon"} size={150} />
+							<Text style={[styles.questionTitle, styles.centeredText]}>{isCheckIn ? "A thought for today" : "Before you rest"}</Text>
 							<Card accent="violet"><Text style={styles.advice}>{advice}</Text></Card>
-							<View style={styles.moods}>{preferences.adviceCategories.map(category => <Chip key={category} label={category} />)}</View>
+							<Text style={[uiStyles.muted, styles.centeredText]}>{preferences.adviceCategories.map(titleCase).join(" · ")}</Text>
 						</>
 					: question === 'journal' ?
 						<>
 							<Text style={styles.questionTitle}>{isCheckIn ? 'Set your intention' : 'Leave a final note'}</Text>
-							<Text style={styles.questionDescription}>{isCheckIn ? 'What would make today feel deliberately spent?' : 'What should tomorrow remember?'}</Text>
-							<TextInput multiline value={reflection} onChangeText={setReflection} placeholder="Write a brief reflection…" placeholderTextColor={colors.muted} style={[styles.input, styles.journal]} />
+							<Text style={styles.questionDescription}>{isCheckIn ? 'What would make today feel worthwhile?' : 'What should tomorrow remember?'}</Text>
+							<TextInput accessibilityLabel="Reflection" multiline value={reflection} onChangeText={setReflection} placeholder="Write a brief reflection…" placeholderTextColor={colors.muted} style={[styles.input, styles.journal]} />
 							<Card accent={isCheckIn ? 'gold' : 'crimson'}><SectionTitle title={isCheckIn ? 'The dragon is listening' : 'The archive is ready'} detail={isCheckIn ? `${goals.incompleteHabits.length + goals.incompleteTasks.length} active goals will enter the day.` : `${goals.pendingHarvestIds.length} rewards can be collected from Harvest Goals.`} /></Card>
 						</>
 					: 	<><Text style={styles.questionTitle}>Ready when you are</Text><Text style={styles.questionDescription}>No optional questions are enabled. Complete the survey to continue.</Text></>}
@@ -250,12 +269,12 @@ export function SurveyPage({ kind }: { kind: SurveyKind }) {
 				</Animated.View>
 			</ScrollView>
 			<View style={styles.footer}>
-				{step > 0 ? <ActionButton tone="quiet" label="Back" onPress={() => setStep(current => current - 1)} /> : <View />}
+				{step > 0 ? <ActionButton tone="quiet" label="Back" onPress={() => moveStep(-1)} /> : <View />}
 				{step < totalSteps - 1 ?
-					<ActionButton label={isHarvestStep ? 'Continue to results' : 'Continue'} disabled={isHarvestStep && goals.pendingHarvestIds.length > 0 && !harvested && gameMode !== 'lock-in'} onPress={() => setStep(current => current + 1)} />
+					<ActionButton label={hasDraft ? "Add and continue" : isHarvestStep ? "Review" : question === "mood" && !mood ? "Skip" : "Continue"} disabled={isHarvestStep && goals.pendingHarvestIds.length > 0 && gameMode !== 'lock-in'} onPress={() => moveStep(1)} />
 				:	<ActionButton label={isCheckIn ? 'Complete check-in' : 'Complete check-out'} onPress={finish} />}
 			</View>
-			<RewardPopup visible={isResultsStep && !rewardPopupDismissed} isCheckIn={isCheckIn} mood={mood} rewards={rewardSummary} onClose={() => setRewardPopupDismissed(true)} />
+			<RewardPopup visible={isResultsStep && showRewards} isCheckIn={isCheckIn} mood={mood} rewards={rewardSummary} onClose={() => setShowRewards(false)} />
 		</SafeAreaView>
 	);
 }
@@ -263,21 +282,21 @@ export function SurveyPage({ kind }: { kind: SurveyKind }) {
 function HarvestReview({ goals, pendingCount, gameMode, harvested, onRestore, onHarvest }: { goals: Goal[]; pendingCount: number; gameMode: GameMode; harvested: boolean; onRestore: (id: string) => boolean; onHarvest: () => void }) {
 	return (
 		<Card accent="gold">
-			<Text style={styles.questionTitle}>Harvest Goals!</Text>
-			<Text style={styles.questionDescription}>Confirm the completed goals that will become rewards. You can un-complete any goal before harvesting.</Text>
+			<Text style={styles.questionTitle}>Collect rewards</Text>
+			<Text style={styles.questionDescription}>Undo any mistakes before collecting your rewards.</Text>
 			{goals.length ?
 				<View style={styles.harvestList}>
 					{goals.map(goal => (
 						<View key={goal.id} style={styles.harvestRow}>
-							<View style={styles.goalCopy}><Text style={styles.reviewTitle}>{goal.title}</Text><Text style={uiStyles.muted}>{goal.type === 'habit' ? 'Habit' : 'Task'} · {goal.difficulty}</Text></View>
-							<ActionButton compact tone="quiet" label="Un-complete" onPress={() => onRestore(goal.id)} />
+							<View style={styles.goalCopy}><Text style={styles.reviewTitle}>{goal.title}</Text><Text style={uiStyles.muted}>{goal.type === 'habit' ? 'Habit' : goal.type === 'task' ? 'Task' : 'Dragon ritual'} · {goal.difficulty}</Text></View>
+							<ActionButton compact tone="quiet" label="Undo" onPress={() => onRestore(goal.id)} />
 						</View>
 					))}
 				</View>
-			:	<EmptyState icon={harvested ? '✦' : '○'} title={harvested ? 'Rewards harvested' : 'No completed goals yet'} description={harvested ? 'Your confirmed rewards are ready in the results.' : 'Complete a goal in the editor above, or continue without a harvest.'} />}
+			:	<EmptyState icon={harvested ? '✦' : '○'} title={harvested ? 'Rewards harvested' : 'No completed goals yet'} description={harvested ? 'Your confirmed rewards are ready in the results.' : 'Go back to mark a goal done, or continue.'} />}
 			{gameMode === 'lock-in' ?
 				<Text style={uiStyles.muted}>Lock-In keeps rewards hidden until the mode ends.</Text>
-			:	<ActionButton label={harvested ? 'Rewards harvested' : `Harvest ${pendingCount} reward${pendingCount === 1 ? '' : 's'}`} disabled={harvested || !pendingCount} onPress={onHarvest} />}
+			:	<ActionButton label={harvested && !pendingCount ? 'Rewards harvested' : `Harvest ${pendingCount} reward${pendingCount === 1 ? '' : 's'}`} disabled={!pendingCount} onPress={onHarvest} />}
 		</Card>
 	);
 }
@@ -285,10 +304,11 @@ function HarvestReview({ goals, pendingCount, gameMode, harvested, onRestore, on
 function SurveyResults({ isCheckIn, mood, goalsAdded, pendingGoalCount, harvestedGoalCount, rewards, onOpenRewards }: { isCheckIn: boolean; mood: string; goalsAdded: number; pendingGoalCount: number; harvestedGoalCount: number; rewards: SurveyRewardSummary; onOpenRewards: () => void }) {
 	return (
 		<View style={styles.results}>
-			<Text style={styles.questionTitle}>Results</Text>
-			<Text style={styles.questionDescription}>{isCheckIn ? 'Your briefing is complete. Check-out remains available until the end of the day.' : 'Your debriefing is complete. These rewards have been added to your progression.'}</Text>
+			<DragonSprite stage={isCheckIn ? "hatchling" : "elder-dragon"} size={106} />
+			<Text style={styles.questionTitle}>{isCheckIn ? "Ready for today?" : "Ready to wrap up?"}</Text>
+			<Text style={styles.questionDescription}>{isCheckIn ? 'Complete your check-in to save your plan.' : 'Finish your check-out to save today’s reflection.'}</Text>
 			<Card accent={isCheckIn ? 'gold' : 'crimson'}>
-				<SectionTitle title={`${moodLabel(mood)} mood`} detail={isCheckIn ? `${goalsAdded} goal${goalsAdded === 1 ? '' : 's'} added · ${pendingGoalCount} ready for Check-Out harvest` : `${harvestedGoalCount} goal${harvestedGoalCount === 1 ? '' : 's'} harvested`} action={<ActionButton compact tone="quiet" label="Reward details" onPress={onOpenRewards} />} />
+				<SectionTitle title={mood ? moodLabel(mood) : "Today’s goals"} detail={isCheckIn ? `${goalsAdded} goal${goalsAdded === 1 ? '' : 's'} added · ${pendingGoalCount} ready for Check-Out harvest` : `${harvestedGoalCount} goal${harvestedGoalCount === 1 ? '' : 's'} harvested`} action={<ActionButton compact tone="quiet" label="Reward details" onPress={onOpenRewards} />} />
 			</Card>
 			{!isCheckIn ?
 				<Card accent="gold">
@@ -309,11 +329,12 @@ function RewardPopup({ visible, isCheckIn, mood, rewards, onClose }: { visible: 
 		<Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
 			<Pressable style={styles.rewardScrim} onPress={onClose}>
 				<Pressable style={styles.rewardModal} onPress={event => event.stopPropagation()}>
+					<ScrollView contentContainerStyle={{ gap: space.sm }}>
 					<View style={styles.rewardModalHeader}>
 						<View><Text style={styles.rewardEyebrow}>SURVEY REWARDS</Text><Text style={styles.rewardTitle}>{isCheckIn ? 'Check-In Results' : 'Check-Out Results'}</Text></View>
 						<Pressable accessibilityRole="button" accessibilityLabel="Close rewards" onPress={onClose}><Text style={styles.rewardClose}>×</Text></Pressable>
 					</View>
-					<RewardRow label={`Take ${isCheckIn ? 'Check-In' : 'Check-Out'} Survey · Fury loss`} value={`-${surveyFuryLoss(mood)}`} />
+					<RewardRow label="Mood · Fury change" value={mood ? `-${surveyFuryLoss(mood)}` : "0"} />
 					{!isCheckIn ?
 						<>
 							<RewardRow label="Goal experience" value={rewards.xp} />
@@ -325,6 +346,7 @@ function RewardPopup({ visible, isCheckIn, mood, rewards, onClose }: { visible: 
 					:	null}
 					<Text style={styles.rewardNote}>Linked survey and Pomodoro special goals are checked off automatically when their event happens.</Text>
 					<ActionButton label="Continue" onPress={onClose} />
+					</ScrollView>
 				</Pressable>
 			</Pressable>
 		</Modal>
@@ -343,7 +365,7 @@ const styles = StyleSheet.create({
 	safe: { flex: 1, backgroundColor: colors.canvas },
 	header: { minHeight: 74, flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.lg, gap: space.md },
 	headerCopy: { flex: 1, alignItems: 'center' },
-	eyebrow: { color: colors.gold, fontFamily: appFonts.semibold, fontSize: 9, letterSpacing: 1.7 },
+	eyebrow: { color: colors.gold, fontFamily: appFonts.semibold, fontSize: 11, letterSpacing: 1.7 },
 	headerTitle: { color: colors.ink, fontFamily: appFonts.bold, fontSize: 16 },
 	step: { width: 42, color: colors.muted, fontFamily: appFonts.mono, fontSize: 11, textAlign: 'right' },
 	content: { flexGrow: 1, padding: space.xl, justifyContent: 'center' },
@@ -352,23 +374,23 @@ const styles = StyleSheet.create({
 	centeredText: { textAlign: 'center' },
 	questionTitle: { color: colors.ink, fontFamily: appFonts.black, fontSize: 30, letterSpacing: -0.8 },
 	questionDescription: { color: colors.muted, fontFamily: appFonts.regular, fontSize: 14, lineHeight: 22 },
-	moodGroup: { width: '100%', alignItems: 'center', gap: space.sm },
+	feeling: { width: '30%', minHeight: 78, justifyContent: 'center', alignItems: 'center', borderRadius: radius.medium, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, padding: 6 },
+	selectedFeeling: { borderColor: colors.gold, backgroundColor: colors.goldSoft },
+	face: { fontSize: 25 },
+	feelingName: { color: colors.ink, fontFamily: appFonts.medium, fontSize: 12, textAlign: 'center' },
 	moodGroupLabel: { color: colors.gold, fontFamily: appFonts.semibold, fontSize: 11, letterSpacing: 1, textTransform: 'uppercase' },
 	moods: { width: '100%', flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center', gap: space.sm },
-	input: { minHeight: 52, borderRadius: radius.medium, backgroundColor: colors.surface, borderColor: colors.line, borderWidth: 1, color: colors.ink, fontFamily: appFonts.regular, paddingHorizontal: 15, paddingVertical: 12 },
+	input: { fontSize: 16, minHeight: 52, borderRadius: radius.medium, backgroundColor: colors.surface, borderColor: colors.line, borderWidth: 1, color: colors.ink, fontFamily: appFonts.regular, paddingHorizontal: 15, paddingVertical: 12 },
 	journal: { minHeight: 140, textAlignVertical: 'top' },
-	goalButtons: { flexDirection: 'row', gap: space.sm, flexWrap: 'wrap' },
-	reviewList: { gap: space.sm },
-	review: { flexDirection: 'row', alignItems: 'center', gap: space.sm, backgroundColor: colors.surface, borderColor: colors.line, borderWidth: 1, borderRadius: radius.medium, padding: space.md },
 	goalCopy: { flex: 1, gap: 3 },
 	reviewTitle: { flex: 1, color: colors.ink, fontFamily: appFonts.medium, fontSize: 13 },
 	harvestList: { gap: space.sm },
 	harvestRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, backgroundColor: colors.canvas, borderColor: colors.line, borderWidth: 1, borderRadius: radius.medium, padding: space.md },
 	results: { gap: space.lg },
 	resultRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderTopColor: colors.line, borderTopWidth: 1, paddingVertical: space.sm },
-	resultLabel: { color: colors.muted, fontFamily: appFonts.medium, fontSize: 13 },
+	resultLabel: { flex: 1, color: colors.muted, fontFamily: appFonts.medium, fontSize: 13 },
 	resultValue: { color: colors.gold, fontFamily: appFonts.bold, fontSize: 14 },
-	footer: { minHeight: 78, borderTopColor: colors.line, borderTopWidth: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: space.lg, gap: space.md },
+	footer: { backgroundColor: colors.canvasRaised, flexWrap: 'wrap', paddingVertical: space.sm, minHeight: 78, borderTopColor: colors.line, borderTopWidth: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: space.lg, gap: space.md },
 	blocked: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: space.lg, padding: 30 },
 	title: { color: colors.ink, fontFamily: appFonts.black, fontSize: 28 },
 	quoteList: { gap: space.sm },
@@ -376,7 +398,7 @@ const styles = StyleSheet.create({
 	quote: { color: colors.ink, fontFamily: appFonts.medium, fontSize: 14, lineHeight: 21 },
 	quoteAuthor: { color: colors.gold, fontFamily: appFonts.semibold, fontSize: 11 },
 	rewardScrim: { flex: 1, backgroundColor: '#050308D9', justifyContent: 'center', padding: space.xl },
-	rewardModal: { width: '100%', maxWidth: 520, alignSelf: 'center', backgroundColor: colors.canvasRaised, borderColor: colors.gold, borderWidth: 1, borderRadius: radius.large, padding: space.lg, gap: space.sm },
+	rewardModal: { maxHeight: '92%', width: '100%', maxWidth: 520, alignSelf: 'center', backgroundColor: colors.canvasRaised, borderColor: colors.gold, borderWidth: 1, borderRadius: radius.large, padding: space.lg, gap: space.sm },
 	rewardModalHeader: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: space.md, paddingBottom: space.sm },
 	rewardEyebrow: { color: colors.gold, fontFamily: appFonts.semibold, fontSize: 10, letterSpacing: 1.5 },
 	rewardTitle: { color: colors.ink, fontFamily: appFonts.black, fontSize: 24, marginTop: 4 },

@@ -5,9 +5,9 @@ import { StyleSheet } from 'react-native';
 const { colors, radius, space } = dragonTheme;
 
 export const styles = StyleSheet.create({
-	populationCard: { backgroundColor: '#111922', borderColor: '#253E4B' },
-	populationRow: { flexDirection: 'row', justifyContent: 'space-between', gap: space.md },
-	metricLabel: { color: colors.muted, fontFamily: appFonts.medium, fontSize: 10, textTransform: 'uppercase', letterSpacing: 1 },
+	populationCard: { backgroundColor: colors.surface, borderColor: colors.lineStrong },
+	populationRow: { flexWrap: 'wrap', flexDirection: 'row', justifyContent: 'space-between', gap: space.md },
+	metricLabel: { color: colors.muted, fontFamily: appFonts.medium, fontSize: 11, textTransform: 'uppercase', letterSpacing: 1 },
 	population: { color: colors.blue, fontFamily: appFonts.black, fontSize: 28 },
 	deathColumn: { alignItems: 'flex-end' },
 	deaths: { color: colors.muted, fontFamily: appFonts.bold, fontSize: 18 },
@@ -16,7 +16,7 @@ export const styles = StyleSheet.create({
 	heartWarningText: { color: colors.ink, fontFamily: appFonts.medium, fontSize: 11, textAlign: 'center' },
 	generationStats: { width: '100%', flexDirection: 'row', justifyContent: 'center', flexWrap: 'wrap', gap: space.xl, marginTop: space.md },
 	generationStat: { minWidth: 120, alignItems: 'center', gap: 2 },
-	generationLabel: { color: colors.muted, fontFamily: appFonts.medium, fontSize: 10, textTransform: 'uppercase', letterSpacing: 0.7, textAlign: 'center' },
+	generationLabel: { color: colors.muted, fontFamily: appFonts.medium, fontSize: 11, textTransform: 'uppercase', letterSpacing: 0.7, textAlign: 'center' },
 	generationValue: { color: colors.gold, fontFamily: appFonts.bold, fontSize: 17, textAlign: 'center' },
 	furyDanger: { color: colors.danger, fontFamily: appFonts.bold, fontSize: 12, textAlign: 'center' },
 	earthStage: { height: 310, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
@@ -26,7 +26,7 @@ export const styles = StyleSheet.create({
 	earthImage: { width: '100%', height: '100%' },
 	earthGlyph: { color: colors.blue, fontFamily: appFonts.black, fontSize: 150, textAlign: 'center', lineHeight: 220 },
 	clickFeedback: { position: 'absolute', width: 220, color: colors.gold, fontFamily: appFonts.bold, fontSize: 14, textAlign: 'center' },
-	tapHint: { color: colors.muted, fontFamily: appFonts.medium, fontSize: 11, marginTop: 13 },
+	tapHint: { color: colors.ink, backgroundColor: '#130C21DE', paddingHorizontal: 14, paddingVertical: 5, borderRadius: 16, fontFamily: appFonts.medium, fontSize: 13, marginTop: 13 },
 	surveyRow: { flexDirection: 'row', gap: space.sm },
 	heartCard: { alignItems: 'center', paddingVertical: 28 },
 	heartGlyph: { color: colors.crimsonBright, fontSize: 72, textShadowColor: colors.crimson, textShadowRadius: 18 },

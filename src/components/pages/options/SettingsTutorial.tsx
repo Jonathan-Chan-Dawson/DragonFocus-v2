@@ -1,4 +1,5 @@
 import { ActionButton, Card, PageIntro, SectionTitle, uiStyles } from '@/components/ui/DragonUI';
+import { useState } from 'react';
 import { router } from 'expo-router';
 import { Text, View } from 'react-native';
 
@@ -15,13 +16,14 @@ const lessons = [
 ] as const;
 
 export function SettingsTutorial() {
+	const [open, setOpen] = useState<string>();
 	return (
 		<>
-			<PageIntro eyebrow="📖 Field guide" title="Tutorial" description="A compact guide to the systems you will use most often." />
+			<PageIntro eyebrow="Field guide" title="Tutorial" description="A compact guide to the systems you will use most often." />
 			{lessons.map(lesson => (
 				<Card key={lesson.title}>
-					<SectionTitle title={`${lesson.icon} ${lesson.title}`} />
-					<Text style={uiStyles.body}>{lesson.body}</Text>
+					<ActionButton tone="quiet" label={lesson.title + (open === lesson.title ? "  −" : "  +")} onPress={() => setOpen(open === lesson.title ? undefined : lesson.title)} />
+					{open === lesson.title && <Text style={uiStyles.body}>{lesson.body}</Text>}
 				</Card>
 			))}
 			<Card accent="gold">

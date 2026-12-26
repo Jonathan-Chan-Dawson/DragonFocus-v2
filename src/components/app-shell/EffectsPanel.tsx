@@ -34,7 +34,7 @@ const formatTime = (seconds: number) =>
 		.padStart(2, '0')}`;
 
 const styles = StyleSheet.create({
-	panel: { minHeight: 48, justifyContent: 'center', backgroundColor: '#241728', borderBottomColor: colors.line, borderBottomWidth: 1 },
+	panel: { minHeight: 48, justifyContent: 'center', backgroundColor: colors.surface, borderRadius: radius.medium, overflow: 'hidden', marginTop: 4 },
 	panelContent: { minHeight: 48, flexDirection: 'row', alignItems: 'center' },
 	effectsScroll: { flex: 1 },
 	effects: { paddingHorizontal: space.md, gap: space.sm, alignItems: 'center' },

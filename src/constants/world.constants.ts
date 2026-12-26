@@ -40,9 +40,9 @@ export const WORLD_CONSTANTS = {
 	},
 	dragonStages: [
 		{ id: 'egg', minimumAgeDays: 0, label: 'Egg' },
-		{ id: 'hatchling', minimumAgeDays: 10, label: 'Hatchling' },
-		{ id: 'dragonet', minimumAgeDays: 20, label: 'Dragonet' },
-		{ id: 'juvenile', minimumAgeDays: 30, label: 'Juvenile' },
+		{ id: 'hatchling', minimumAgeDays: 25 / 1440, label: 'Hatchling' },
+		{ id: 'dragonet', minimumAgeDays: 1, label: 'Dragonet' },
+		{ id: 'juvenile', minimumAgeDays: 7, label: 'Juvenile' },
 		{ id: 'young-adult', minimumAgeDays: 60, label: 'Young Adult' },
 		{ id: 'grown-adult', minimumAgeDays: 90, label: 'Grown Adult' },
 		{ id: 'apex-adult', minimumAgeDays: 135, label: 'Apex Adult' },

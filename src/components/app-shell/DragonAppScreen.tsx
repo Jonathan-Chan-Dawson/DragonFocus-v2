@@ -1,18 +1,20 @@
+import { ShellIcon } from './ShellIcon';
+import { formatDecimal } from '@/utils/decimal';
 import { useProductivityStore } from '@/store/store-productivity/_useProductivityStore';
 import { ActionButton } from '@/components/ui/DragonUI';
 import { EffectsPanel } from '@/components/app-shell/EffectsPanel';
 import { NewsBar } from '@/components/app-shell/NewsBar';
 import { SecondaryPanel, type PanelMode } from '@/components/app-shell/SecondaryPanel';
 import { appFonts, dragonTheme } from '@/constants/dragon-theme';
-import { milestoneForEnergy } from '@/data/world-data/milestones';
+import { MILESTONES, milestoneLabel, milestoneForEnergy } from '@/data/world-data/milestones';
 import { useWorldStore } from '@/store/store-world/_useWorldStore';
 import { useAppStore } from '@/store/useAppStore';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import type { PropsWithChildren } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewProps } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import Animated, { FadeIn, FadeInDown, cancelAnimation, useAnimatedStyle, useSharedValue, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
-import { useEffect, useState } from 'react';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import Animated, { FadeInDown, cancelAnimation, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
+import { useEffect, useRef, useState } from 'react';
 
 const { colors, radius, space } = dragonTheme;
 const AnimatedSafeAreaView = Animated.createAnimatedComponent(SafeAreaView);
@@ -29,92 +31,98 @@ const menuItems = [
 ] as const;
 
 const panelChoices: { id: PanelMode; label: string; milestone: number }[] = [
-	{ id: 'world', label: 'World Panel', milestone: 0 },
-	{ id: 'population', label: 'Population Panel', milestone: 0.25 },
-	{ id: 'resources', label: 'Production Panel', milestone: 0.25 },
-	{ id: 'goals', label: 'Goals Panel', milestone: 0 },
-	{ id: 'spells', label: 'Spell Panel', milestone: 3 },
+	{ id: 'world', label: 'World', milestone: 0 },
+	{ id: 'population', label: 'Population', milestone: 0.25 },
+	{ id: 'resources', label: 'Production', milestone: 0.25 },
+	{ id: 'goals', label: 'Goals', milestone: 0 },
+	{ id: 'spells', label: 'Spells', milestone: 3 },
 ];
 
 export function DragonAppScreen({ title, panel, children, scrollProps, simple }: PropsWithChildren<{ title: string; simple?: boolean; panel: PanelMode; scrollProps?: ScrollViewProps }>) {
-	const totalEnergy = useWorldStore(state => state.resourceStore.totalAllTime.energy);
+	const milestone = useWorldStore(state => milestoneForEnergy(state.resourceStore.totalAllTime.energy));
 	const backgroundStyle = useAppStore(state => state.backgroundStyle);
 	const brightness = useAppStore(state => state.brightness);
 	const weatherEffects = useAppStore(state => state.weatherEffects);
 	const showNewsBar = useAppStore(state => state.showNewsBar);
-	const milestone = milestoneForEnergy(totalEnergy);
+	const scroll = useRef<ScrollView>(null);
+	const { tab } = useLocalSearchParams<{ tab?: string }>();
+	const reduced = useReducedMotion();
+	const insets = useSafeAreaInsets();
+	useEffect(() => { scroll.current?.scrollTo({ y: 0, animated: false }); }, [tab]);
 	const sessionActive = useProductivityStore(state => state.pomodoro.status !== 'idle');
 	const spellsUnlocked = milestone >= 3;
 	const tremor = useSharedValue(0);
 	const brightnessPulse = useSharedValue(0);
 	useEffect(() => {
-		if (weatherEffects.tremors) tremor.value = withRepeat(withSequence(withTiming(-1, { duration: 90 }), withTiming(1, { duration: 90 }), withTiming(0, { duration: 90 })), -1);
+		if (!reduced && weatherEffects.tremors) tremor.value = withRepeat(withSequence(withTiming(-1, { duration: 90 }), withTiming(1, { duration: 90 }), withTiming(0, { duration: 90 })), -1);
 		else {
 			cancelAnimation(tremor);
 			tremor.value = 0;
 		}
 		return () => cancelAnimation(tremor);
-	}, [tremor, weatherEffects.tremors]);
+	}, [reduced, tremor, weatherEffects.tremors]);
 	useEffect(() => {
-		if (weatherEffects.brightness) brightnessPulse.value = withRepeat(withSequence(withTiming(0.06, { duration: 1_800 }), withTiming(0, { duration: 1_800 })), -1);
+		if (!reduced && weatherEffects.brightness) brightnessPulse.value = withRepeat(withSequence(withTiming(0.06, { duration: 1_800 }), withTiming(0, { duration: 1_800 })), -1);
 		else {
 			cancelAnimation(brightnessPulse);
 			brightnessPulse.value = 0;
 		}
 		return () => cancelAnimation(brightnessPulse);
-	}, [brightnessPulse, weatherEffects.brightness]);
+	}, [reduced, brightnessPulse, weatherEffects.brightness]);
 	const tremorStyle = useAnimatedStyle(() => ({ transform: [{ translateX: tremor.value }] }));
 	const brightnessOverlayStyle = useAnimatedStyle(() => ({ opacity: Math.abs(brightness - 1) * 0.22 + brightnessPulse.value }));
 	const [menuOpen, setMenuOpen] = useState(false);
 	const [panelOpen, setPanelOpen] = useState(false);
-	const [panelMode, setPanelMode] = useState(panel);
+	const [chosenMode, setPanelMode] = useState<PanelMode>();
+	const [expanded, setExpanded] = useState<boolean>();
+	const shown = expanded ?? !simple;
+	const available = panelChoices.filter(choice => milestone >= choice.milestone);
+	const panelMode = available.find(choice => choice.id === (chosenMode ?? panel))?.id ?? 'world';
 	return (
-		<AnimatedSafeAreaView style={[styles.safe, { backgroundColor: BACKGROUNDS[backgroundStyle] }, tremorStyle]}>
-			<Animated.View entering={FadeIn.duration(250)} style={styles.header}>
-				<Pressable accessibilityRole="button" accessibilityLabel="Open menu" onPress={() => setMenuOpen(true)} style={styles.iconButton}>
-					<Text style={styles.icon}>☰</Text>
-				</Pressable>
-				<View pointerEvents="none" style={styles.headerCenter}>
-					<Text numberOfLines={1} style={styles.headerTitle}>{title}</Text>
-				</View>
-				<View style={styles.headerRight}>
-					<Pressable accessibilityRole="button" accessibilityLabel={simple ? "Open tutorial" : "Configure information panel"} onPress={() => simple ? router.push("/tutorial") : setPanelOpen(true)} style={styles.iconButton}>
-						<Text style={styles.panelIcon}>{simple ? '?' : '⚙'}</Text>
-					</Pressable>
-				</View>
-			</Animated.View>
+		<AnimatedSafeAreaView edges={['top', 'left', 'right']} style={[styles.safe, { backgroundColor: BACKGROUNDS[backgroundStyle] }, tremorStyle]}>
+			<DashboardHeader title={title} milestone={milestone} expanded={shown} onMenu={() => setMenuOpen(true)}
+				onToggle={() => {
+					setExpanded(!shown);
+					if (!shown) scroll.current?.scrollTo({ y: 0, animated: !reduced });
+				}} />
 			{sessionActive && <ActionButton label="Return to session" onPress={() => router.navigate("/focus-session")} />}
 			<ScrollView
+				ref={scroll}
 				{...scrollProps}
 				keyboardShouldPersistTaps="handled"
 				showsVerticalScrollIndicator={false}
 				style={[styles.scroll, scrollProps?.style]}
-				contentContainerStyle={[styles.scrollContent, scrollProps?.contentContainerStyle]}>
-				{!simple && <SecondaryPanel mode={panelMode} />}
-				{!simple && showNewsBar ? <NewsBar milestone={milestoneForEnergy(totalEnergy)} /> : null}
-				{!simple && spellsUnlocked ? <EffectsPanel /> : null}
-				<Animated.View entering={FadeInDown.duration(320)} style={[styles.content, styles.contentInner]}>
+				contentContainerStyle={[{ paddingBottom: 98 + insets.bottom }, scrollProps?.contentContainerStyle]}>
+				{shown && <Animated.View entering={FadeInDown.duration(210)} style={styles.frame}>
+					<SecondaryPanel key={panelMode} mode={panelMode} configure={() => setPanelOpen(true)} />
+					{showNewsBar && <NewsBar milestone={milestone} />}
+					{spellsUnlocked && <EffectsPanel />}
+				</Animated.View>}
+				<Animated.View entering={FadeInDown.duration(260)} style={styles.content}>
 					{children}
 				</Animated.View>
 			</ScrollView>
-			<MenuModal visible={menuOpen} title="Command menu" onClose={() => setMenuOpen(false)}>
+			<MenuModal visible={menuOpen} title="Dragon Focus" onClose={() => setMenuOpen(false)}>
 				{menuItems.filter(item => milestone >= item.milestone).map(({ label, href }) => (
 					<Pressable
 						key={label}
-						style={styles.menuRow}
+						accessibilityRole="button"
+						style={({ pressed }) => [styles.menuRow, pressed && styles.menuRowSelected]}
 						onPress={() => {
 							setMenuOpen(false);
 							router.navigate(href);
 						}}>
 						<Text style={styles.menuLabel}>{label}</Text>
-						<Text style={styles.chevron}>›</Text>
+						<ShellIcon name="right" size={16} color={colors.gold} />
 					</Pressable>
 				))}
 			</MenuModal>
 			<MenuModal visible={panelOpen} title="Information panel" onClose={() => setPanelOpen(false)}>
-				{panelChoices.filter(choice => milestone >= choice.milestone).map(choice => (
+				{available.map(choice => (
 					<Pressable
 						key={choice.id}
+						accessibilityRole="button"
+						accessibilityState={{ selected: choice.id === panelMode }}
 						style={[styles.menuRow, choice.id === panelMode && styles.menuRowSelected]}
 						onPress={() => {
 							setPanelMode(choice.id);
@@ -131,44 +139,90 @@ export function DragonAppScreen({ title, panel, children, scrollProps, simple }:
 	);
 }
 
-function MenuModal({ visible, title, onClose, children }: PropsWithChildren<{ visible: boolean; title: string; onClose: () => void }>) {
+function DashboardHeader({ title, milestone, expanded, onMenu, onToggle }: {
+	title: string; milestone: number; expanded: boolean; onMenu: () => void; onToggle: () => void;
+}) {
+	const energy = useWorldStore(state => formatDecimal(state.resourceStore.resources.energy, 2, 'short'));
+	const shards = useWorldStore(state => formatDecimal(state.resourceStore.resources.shards, 2, 'short'));
+	const next = MILESTONES.find(item => item.id > milestone);
+	const percent = useWorldStore(state => next ? Math.min(100, state.resourceStore.totalAllTime.energy.div(next.energy).toNumber() * 100) : 100);
 	return (
-		<Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-			<Pressable style={styles.scrim} onPress={onClose}>
-				<Pressable style={styles.drawer} onPress={event => event.stopPropagation()}>
+		<View style={styles.header}>
+			<View style={styles.headerInner}>
+				<Pressable accessibilityRole="button" accessibilityLabel="Open menu" onPress={onMenu}
+					style={({ pressed }) => [styles.iconButton, pressed && styles.menuRowSelected]}>
+					<ShellIcon name="menu" color={colors.gold} />
+				</Pressable>
+				<View style={styles.heading}>
+					<Text numberOfLines={1} adjustsFontSizeToFit style={styles.headerTitle}>{title}</Text>
+					<Text numberOfLines={1} adjustsFontSizeToFit style={styles.level}>◆  MILESTONE {milestoneLabel(milestone)}</Text>
+				</View>
+				<Pressable accessibilityRole="button" accessibilityState={{ expanded }}
+					accessibilityLabel={`${energy} Energy, ${shards} Shards. ${expanded ? 'Collapse' : 'Expand'} information panel`}
+					onPress={onToggle} style={({ pressed }) => [styles.wallet, (expanded || pressed) && styles.walletActive]}>
+					<View style={styles.currency}>
+						<ShellIcon name="energy" size={17} color={colors.gold} />
+						<Text numberOfLines={1} adjustsFontSizeToFit style={styles.amount}>{energy}</Text>
+					</View>
+					<View style={styles.divider} />
+					<View style={styles.currency}>
+						<ShellIcon name="shard" size={18} color="#FF8992" />
+						<Text numberOfLines={1} adjustsFontSizeToFit style={styles.amount}>{shards}</Text>
+					</View>
+					<ShellIcon name={expanded ? 'up' : 'down'} color={colors.gold} size={15} />
+				</Pressable>
+			</View>
+			<View accessibilityRole="progressbar" accessibilityLabel="Energy towards next milestone"
+				accessibilityValue={{ min: 0, max: 100, now: Math.round(percent) }} style={styles.track}>
+				<View style={{ width: `${percent}%`, height: 2, backgroundColor: colors.gold }} />
+			</View>
+		</View>
+	);
+}
+
+function MenuModal({ visible, title, onClose, children }: PropsWithChildren<{ visible: boolean; title: string; onClose: () => void }>) {
+	const reduced = useReducedMotion();
+	return (
+		<Modal visible={visible} transparent animationType={reduced ? 'none' : 'fade'} onRequestClose={onClose}>
+			<View style={styles.scrim}>
+				<Pressable accessible={false} style={StyleSheet.absoluteFill} onPress={onClose} />
+				<Animated.View entering={FadeInDown.duration(240)} style={styles.drawer}>
 					<View style={styles.drawerHeader}>
 						<Text style={styles.drawerTitle}>{title}</Text>
-						<Pressable onPress={onClose}>
-							<Text style={styles.close}>×</Text>
+						<Pressable accessibilityLabel="Close" accessibilityRole="button" style={styles.iconButton} onPress={onClose}>
+							<ShellIcon name="close" color={colors.gold} />
 						</Pressable>
 					</View>
-					{children}
-				</Pressable>
-			</Pressable>
+					<ScrollView>{children}</ScrollView>
+				</Animated.View>
+			</View>
 		</Modal>
 	);
 }
 
 const styles = StyleSheet.create({
 	safe: { flex: 1, backgroundColor: colors.canvas },
-	header: { minHeight: 58, backgroundColor: colors.canvasRaised, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: space.md, borderBottomWidth: 1, borderBottomColor: colors.line },
-	iconButton: { height: 42, minWidth: 42, borderRadius: radius.medium, justifyContent: 'center', alignItems: 'center' },
-	icon: { color: colors.ink, fontSize: 22 },
-	panelIcon: { color: colors.gold, fontSize: 28 },
-	headerCenter: { position: 'absolute', top: 0, right: 64, bottom: 0, left: 64, alignItems: 'center', justifyContent: 'center' },
-	headerTitle: { color: colors.ink, fontFamily: appFonts.bold, fontSize: 17, textAlign: 'center' },
-	headerRight: { flexDirection: 'row', alignItems: 'center', zIndex: 1 },
+	header: { backgroundColor: '#1D142B' },
+	headerInner: { width: '100%', maxWidth: 820, alignSelf: 'center', minHeight: 72, flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.md, gap: 10 },
+	iconButton: { width: 44, height: 44, borderRadius: 15, borderWidth: 1, borderColor: '#604262', backgroundColor: '#33243F', alignItems: 'center', justifyContent: 'center' },
+	heading: { flex: 1, minWidth: 0 },
+	headerTitle: { color: colors.ink, fontFamily: appFonts.bold, fontSize: 19, letterSpacing: -0.45 },
+	level: { color: colors.gold, fontFamily: appFonts.semibold, fontSize: 9, letterSpacing: 1 },
+	wallet: { maxWidth: '51%', borderRadius: 16, minHeight: 44, paddingHorizontal: 9, flexDirection: 'row', gap: 7, alignItems: 'center', backgroundColor: '#100B19', borderWidth: 1, borderColor: colors.line },
+	walletActive: { borderColor: '#B7885B', backgroundColor: '#2D1F2F' },
+	currency: { flexShrink: 1, minWidth: 33, flexDirection: 'row', alignItems: 'center', gap: 3 },
+	amount: { color: colors.ink, fontFamily: appFonts.semibold, fontSize: 13, flexShrink: 1 },
+	divider: { height: 18, width: 1, backgroundColor: colors.line },
+	track: { height: 2, backgroundColor: '#503849' },
 	scroll: { flex: 1 },
-	scrollContent: { paddingBottom: 120 },
-	content: { paddingHorizontal: space.lg, paddingTop: space.lg },
-	contentInner: { width: '100%', maxWidth: 820, alignSelf: 'center', gap: space.lg },
+	frame: { width: '100%', maxWidth: 820, alignSelf: 'center', paddingHorizontal: space.lg, paddingTop: space.md },
+	content: { paddingHorizontal: space.lg, paddingTop: space.md, width: '100%', maxWidth: 820, alignSelf: 'center', gap: space.lg },
 	scrim: { flex: 1, backgroundColor: '#050308D9', justifyContent: 'flex-end' },
-	drawer: { backgroundColor: colors.canvasRaised, borderTopLeftRadius: 28, borderTopRightRadius: 28, borderWidth: 1, borderColor: colors.line, padding: space.lg, paddingBottom: 34, gap: 5 },
+	drawer: { width: '100%', maxWidth: 540, alignSelf: 'center', maxHeight: '90%', backgroundColor: colors.surface, borderTopLeftRadius: 28, borderTopRightRadius: 28, borderWidth: 1, borderColor: colors.line, padding: space.lg, paddingBottom: 34, gap: 5 },
 	drawerHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingBottom: space.md },
 	drawerTitle: { color: colors.ink, fontFamily: appFonts.bold, fontSize: 21 },
-	close: { color: colors.muted, fontSize: 28, paddingHorizontal: 8 },
 	menuRow: { minHeight: 50, borderRadius: radius.medium, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: space.md },
-	menuRowSelected: { backgroundColor: colors.crimsonSoft },
+	menuRowSelected: { backgroundColor: colors.surfaceRaised },
 	menuLabel: { color: colors.ink, fontFamily: appFonts.medium, fontSize: 14 },
 	chevron: { color: colors.gold, fontSize: 20 },
 	rain: { position: 'absolute', zIndex: 20, top: 52, left: 0, right: 0, bottom: 0, color: '#A8CBFF55', fontSize: 34, lineHeight: 78, letterSpacing: 18, textAlign: 'center' },

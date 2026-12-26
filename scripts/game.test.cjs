@@ -138,3 +138,183 @@ test('a short interrupted focus interval does not flash a ritual warning', () =>
 	assert.equal(state().goals.lastWarning, undefined);
 	assert.equal(timer().dailyFocusedSeconds, 11);
 });
+
+test('all twelve growth stages have artwork and the first hatch takes 25 active minutes', () => {
+	const { WORLD_CONSTANTS } = require('@/constants/world.constants');
+	const { dragonArt } = require('@/constants/dragon-art');
+	const { dragonStageForAge } = require('@/store/store-online-progress/createPopulationOnlineSlice');
+	const windows = new Set();
+	for (const stage of WORLD_CONSTANTS.dragonStages) {
+		assert.equal(dragonStageForAge(stage.minimumAgeDays), stage.id);
+		assert.ok(dragonArt[stage.id]);
+		windows.add(JSON.stringify(dragonArt[stage.id]));
+	}
+	assert.equal(windows.size, 12);
+	assert.equal(dragonStageForAge(24 / 1440), 'egg');
+	assert.equal(dragonStageForAge(25 / 1440), 'hatchling');
+});
+
+test('focus grants opening Energy only once and only for saved full minutes', () => {
+	const world = appStoreSlices.world.getState;
+	world().reset();
+	state().resetProductivity();
+	world().dragonStore.spawnDragon('Cinder');
+	const energy = () => world().resourceStore.totalAllTime.energy.toNumber();
+	timer().startCountdown(5);
+	timer().tick(125);
+	timer().endSession(false);
+	assert.equal(energy(), 0);
+	timer().startCountdown(5);
+	timer().tick(119);
+	timer().endSession(true);
+	assert.equal(energy(), 10);
+	timer().startCountdown(5);
+	assert.equal(timer().tick(300).gains.energy, '40');
+	assert.equal(energy(), 50);
+	assert.ok(world().resourceStore.spendResource('energy', 25));
+	timer().startCountdown(1);
+	timer().tick(60);
+	assert.equal(energy(), 50);
+	assert.equal(world().resourceStore.resources.energy.toNumber(), 25);
+});
+
+// Exercise each economy scenario against fresh stores and restore other tests' data.
+function economyScenario(t) {
+	const { production, world } = appStoreSlices;
+	const before = [production.getState(), world.getState()];
+	t.after(() => {
+		production.setState(before[0], true);
+		world.setState(before[1], true);
+	});
+	production.getState().reset();
+	world.getState().resourceStore.reset();
+	return { shop: production.getState, wallet: () => world.getState().resourceStore };
+}
+
+test('compact prices use clean boundaries, including tiny shortfalls and Void values', () => {
+	const { formatDecimal } = require('@/utils/decimal');
+	const { formatGameNumber } = require('@/utils/number-abbreviation');
+	for (const [amount, expected] of [[350000, '350K'], [500000, '500K'], [1000000, '1M'], [999999, '1M'], [0.0001, '1e-4'], ['5e146', '5e146']]) {
+		assert.equal(formatDecimal(amount, 2, 'short'), expected);
+		assert.equal(formatGameNumber(amount), expected);
+	}
+	assert.equal(formatDecimal(1000000, 2, 'long'), '1 Million');
+	assert.equal(formatDecimal(1000000, 2, 'expanded-short'), '1,000 K');
+});
+
+test('first prices are exact and a missing shard never partially charges Energy', t => {
+	const { shop, wallet } = economyScenario(t);
+	const { PRODUCERS, AMPLIFIERS } = require('@/data/production-data');
+	for (const item of [...PRODUCERS, ...AMPLIFIERS]) {
+		assert.ok(shop().getCosts(item.id).energy.eq(item.costs[0].base), item.id);
+	}
+	shop().updateUnlockState({ pomodoroMinutes: 300 });
+	wallet().setResource('energy', 350000);
+	wallet().setResource('shards', 49);
+	assert.equal(shop().purchase('time-machine'), false);
+	assert.equal(wallet().resources.energy.toNumber(), 350000);
+	wallet().setResource('shards', 50);
+	assert.equal(shop().purchase('time-machine'), true);
+	assert.ok(wallet().resources.energy.eq(0));
+	assert.ok(wallet().resources.shards.eq(0));
+	assert.equal(shop().getCosts('time-machine').shards, undefined);
+});
+
+test('linear upgrades charge level one and bulk purchases match individual levels', t => {
+	const { shop } = economyScenario(t);
+	assert.ok(shop().getCosts('true-dragon-clicks').darkEnergy.eq(10));
+	assert.ok(shop().getCosts('true-dragon-clicks', 5).darkEnergy.eq(150));
+	assert.ok(shop().getCosts('un-worldly-clicks', 5).darkEnergy.eq(225));
+	const total = shop().getCost('solar-panel', 25);
+	let single = 0;
+	for (let index = 0; index < 25; index++) {
+		shop().setLevel('solar-panel', index);
+		single += shop().getCost('solar-panel').toNumber();
+	}
+	assert.ok(Math.abs(total.toNumber() - single) < 1e-8);
+});
+
+test('free repairs cannot generate Energy and sales never add lifetime earnings', t => {
+	const { shop, wallet } = economyScenario(t);
+	wallet().setResource('energy', 10);
+	assert.equal(shop().purchase('solar-panel'), true);
+	shop().setLevel('producer-discount', 4);
+	assert.equal(shop().producerStore.applyArmageddonDestruction(1), 1);
+	assert.equal(shop().producerStore.repair('solar-panel'), true);
+	assert.equal(shop().sell('solar-panel'), true);
+	assert.ok(wallet().resources.energy.eq(0));
+	wallet().setResource('energy', 10);
+	assert.equal(shop().purchase('solar-panel'), true);
+	assert.equal(shop().sell('solar-panel'), true);
+	assert.ok(wallet().resources.energy.eq(5));
+	assert.ok(wallet().totalAllTime.energy.eq(0));
+});
+
+test('discounted amplifier respec refunds the amount paid after Hermes changes', t => {
+	const { shop, wallet } = economyScenario(t);
+	shop().updateUnlockState({ milestone: 12 });
+	shop().setLevel('hermes', 100);
+	shop().setLevel('amplifier-discount-glitch', 1);
+	const cost = shop().getCost('amplifier', 5);
+	assert.ok(cost.gt(0));
+	wallet().setResource('energy', cost);
+	assert.equal(shop().purchase('amplifier', 5), true);
+	shop().setLevel('hermes', 0);
+	shop().setLevel('amplifier-discount-glitch', 0);
+	shop().setEffect('titan-pantheon', true);
+	shop().setEffect('amplifier-respec', true);
+	assert.equal(shop().respecStore.performRespec('amplifiers'), true);
+	assert.ok(wallet().resources.energy.eq(cost));
+	assert.equal(shop().respecStore.performRespec('amplifiers'), false);
+});
+
+test('the entire amplifier ladder has rising power and can unlock the Void in sequence', t => {
+	const { shop, wallet } = economyScenario(t);
+	const { AMPLIFIERS, AMPLIFIER_UNLOCK_LEVEL } = require('@/data/production-data');
+	const { decimal } = require('@/utils/decimal');
+	shop().updateUnlockState({ milestone: 50 });
+	let previous = decimal(0);
+	for (const item of AMPLIFIERS) {
+		assert.ok(decimal(item.amplification).gt(previous), item.id);
+		assert.ok(shop().isItemUnlocked(item.id), item.id);
+		const price = shop().getCost(item.id, AMPLIFIER_UNLOCK_LEVEL);
+		wallet().setResource('energy', price);
+		assert.equal(shop().purchase(item.id, AMPLIFIER_UNLOCK_LEVEL), true, item.id);
+		assert.ok(wallet().resources.energy.eq(0));
+		previous = decimal(item.amplification);
+	}
+	assert.ok(appStoreSlices.online.getState().calculateAmplification().gte('5e83'));
+});
+
+test('older saves retain levels and unlocks but use current prices and amplifier power', t => {
+	const { shop } = economyScenario(t);
+	const store = appStoreSlices.production;
+	const id = 'useless-infinity-amplifier';
+	const saved = JSON.parse(JSON.stringify(shop()));
+	delete saved.energyDiscounts;
+	saved.levels[id] = 5;
+	saved.amplifierStore.unlockedIds.push(id);
+	saved.amplifierStore.amplifiers.find(item => item.id === id).amplification = '0.001';
+	saved.producerStore.producers.find(item => item.id === 'time-machine').costs[0].base = '200000';
+	const restored = store.persist.getOptions().merge(saved, store.getInitialState());
+	assert.equal(restored.levels[id], 5);
+	assert.ok(restored.amplifierStore.unlockedIds.includes(id));
+	assert.equal(restored.amplifierStore.amplifiers.find(item => item.id === id).amplification, '5e23');
+	assert.equal(restored.producerStore.producers.find(item => item.id === 'time-machine').costs[0].base, '350000');
+	assert.deepEqual(restored.energyDiscounts, {});
+});
+
+test('a single bulk quote can contain free repairs and a paid expansion', t => {
+	const { shop, wallet } = economyScenario(t);
+	shop().setLevel('solar-panel', 10);
+	shop().setLevel('producer-discount', 4);
+	assert.equal(shop().producerStore.applyArmageddonDestruction(1), 1);
+	assert.ok(shop().getCost('solar-panel').eq(0));
+	const cost = shop().getCost('solar-panel', 2);
+	assert.ok(cost.gt(10));
+	wallet().setResource('energy', cost);
+	assert.equal(shop().purchase('solar-panel', 2), true);
+	assert.ok(wallet().resources.energy.eq(0));
+	assert.equal(shop().sell('solar-panel', 2), true);
+	assert.ok(wallet().resources.energy.eq(cost.times(0.5)));
+});

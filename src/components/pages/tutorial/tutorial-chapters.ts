@@ -7,6 +7,7 @@ export const TUTORIAL_CHAPTERS = [
 		body: [
 			'Start on Earth. Check in, pin a task and choose a timer. Complete the task in your session, review its rewards in Harvest Goals, then check out.',
 			'The Lair holds production and prestige, Earth holds goals and focus, The Scrolls hold records, and Options contains modes and accessibility settings.',
+			'A saved focus session earns 10 Energy per full minute until you reach 50 lifetime Energy. Lock-In pauses this bonus. Your dragon hatches after 25 minutes of active play.',
 			'Tap your dragon in the Lair for Energy. Production opens at 50 lifetime Energy. A warning badge marks newly available pages until you visit them.',
 		],
 	},

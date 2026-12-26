@@ -23,7 +23,7 @@ export default function TutorialRoute() {
 				<View style={{ width: 60 }} />
 			</View>
 			<ScrollView key={chapter} contentContainerStyle={styles.content}>
-				<PageIntro eyebrow={`Field guide · ${chapterIndex + 1}/${TUTORIAL_CHAPTERS.length}`} title={current.title} description="Current rules and unlocks, kept short enough to reference while playing." />
+				<PageIntro eyebrow={`Field guide · ${chapterIndex + 1}/${TUTORIAL_CHAPTERS.length}`} title={current.title} description="Choose a chapter or follow the guide in order." />
 				<ProgressBar value={chapterIndex + 1} max={TUTORIAL_CHAPTERS.length} color={dragonTheme.colors.gold} label={`${Math.round(((chapterIndex + 1) / TUTORIAL_CHAPTERS.length) * 100)}% through the guide`} />
 				<TabStrip tabs={TUTORIAL_CHAPTERS} value={chapter} onChange={setChapter} />
 				<Card accent="gold">

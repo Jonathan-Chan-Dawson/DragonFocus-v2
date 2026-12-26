@@ -1,30 +1,66 @@
+import { dragonArt } from '@/constants/dragon-art';
 import { useAppStore } from '@/store/useAppStore';
+import { useEffect } from 'react';
 import { Image, StyleSheet, View } from 'react-native';
-import Animated, { FadeInUp } from 'react-native-reanimated';
+import Animated, { cancelAnimation, Easing, FadeInUp, interpolate, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
+
+const landscapes = {
+	nexus: require('@/assets/images/cavern.png'),
+	ember: require('@/assets/images/ember.png'),
+	void: require('@/assets/images/void.png'),
+};
+
+const sheets = {
+	base: require('@/assets/images/stages.png'),
+	ascended: require('@/assets/images/ascended.png'),
+};
+
+function Ember({ offset, phase }: { offset: number; phase: number }) {
+	const time = useSharedValue(0);
+	useEffect(() => {
+		time.set(withRepeat(withTiming(1, { duration: 4400 + phase * 2300, easing: Easing.linear }), -1));
+		return () => cancelAnimation(time);
+	}, [phase, time]);
+	const motion = useAnimatedStyle(() => {
+		const progress = (time.get() + phase) % 1;
+		return {
+			opacity: interpolate(progress, [0, .2, .65, 1], [0, .9, .65, 0]),
+			transform: [{ translateY: -progress * 145 }, { translateX: Math.sin(progress * 7 + offset) * 10 }],
+		};
+	});
+	return <Animated.View style={[styles.ember, { left: `${offset}%` }, motion]} />;
+}
 
 export function Scenery({ dim = false }: { dim?: boolean }) {
+	const landscape = useAppStore(state => state.backgroundStyle);
 	const visible = useAppStore(state => state.showScenery);
+	const cosmetic = useAppStore(state => state.dragonCosmetic);
+	const reduceMotion = useReducedMotion();
 	if (!visible) return null;
-	return <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-		<Image accessible={false} source={require('@/assets/images/cavern.png')}
-		style={{ width: '100%', height: '100%', opacity: dim ? 0.16 : 1 }} />
+	return <View pointerEvents="none" style={[StyleSheet.absoluteFill, { overflow: 'hidden' }]}>
+		<Image accessible={false} source={landscapes[landscape]}
+			style={{ width: '100%', height: '100%', opacity: dim ? 0.16 : 1 }} />
+		{!dim && cosmetic !== 'classic' && <View style={[StyleSheet.absoluteFill, { backgroundColor: cosmetic === 'astral' ? '#37229166' : '#F64E133D' }]} />}
+		{!dim && !reduceMotion && [7, 16, 28, 37, 63, 76, 83, 94].map((offset, index) =>
+			<Ember key={offset} offset={offset} phase={index * .37 % 1} />)}
 	</View>;
 }
 
-const stages = ['egg', 'hatchling', 'dragonet', 'juvenile', 'young-adult', 'elder-dragon', 'great-wyrm', 'heart-of-chaos', 'sun'];
-
 export function DragonSprite({ stage, size }: { stage: string; size: number }) {
 	const hidden = useAppStore(state => state.noSpritesMode);
+	const reduceMotion = useReducedMotion();
 	if (hidden) return null;
-	const index = Math.max(0, stages.indexOf(stage));
-	// The atlas has slightly uneven gutters. Clip at the empty pixels between poses.
-	const side = size * 3;
-	const left = [0, 0.322, 0.655][index % 3];
-	const top = [0, 0.318, 0.65][Math.floor(index / 3)];
-	return <Animated.View key={stage} entering={FadeInUp.duration(420)} pointerEvents="none" style={{ alignSelf: 'center' }}>
-		<View style={{ width: size, height: size, overflow: 'hidden' }}>
-			<Image accessible={false} resizeMode="stretch" source={require('@/assets/images/stages.png')}
-				style={{ position: 'absolute', width: side, height: side, left: -side * left, top: -side * top }} />
+	const [sheet, x, y, w, h] = dragonArt[stage as keyof typeof dragonArt] ?? dragonArt.egg;
+	const side = size / Math.max(w, h);
+	return <Animated.View key={stage} entering={reduceMotion ? undefined : FadeInUp.duration(520)} pointerEvents="none"
+		style={{ alignSelf: 'center', width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+		<View style={{ width: side * w, height: side * h, overflow: 'hidden' }}>
+			<Image accessible={false} resizeMode="stretch" source={sheets[sheet]}
+				style={{ position: 'absolute', width: side, height: side, left: -side * x, top: -side * y }} />
 		</View>
 	</Animated.View>;
 }
+
+const styles = StyleSheet.create({
+	ember: { position: 'absolute', bottom: '16%', width: 3, height: 4, borderRadius: 3, backgroundColor: '#FFE4A2', boxShadow: '0 0 6px 2px #FF952D' },
+});

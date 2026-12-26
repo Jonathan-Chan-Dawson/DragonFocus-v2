@@ -1,4 +1,4 @@
-import { calculateExponentialGrowth, calculateGeometricCost } from '@/data/calculations/formula-production';
+import { calculateExponentialGrowth, calculateGeometricCost, equipmentCost, type DiscountBand } from '@/data/calculations/formula-production';
 import { DEITIES, PRODUCTION_BY_ID, TITANS } from '@/data/production-data';
 import type { ProductionEffectId, ProductionItem, ProductionUnlockState, PurchaseCost } from '@/types/production.types';
 import type { SpendableResourceId } from '@/types/resources.types';
@@ -23,6 +23,7 @@ export interface ProductionStoreState {
 	respecStore: RespecStoreState;
 	levels: Record<string, number>;
 	paidCostLevels: Record<string, number>;
+	energyDiscounts: Record<string, DiscountBand[]>;
 	effects: Partial<Record<ProductionEffectId, boolean>>;
 	unlockState: ProductionUnlockState;
 	unlockedItemIds: string[];
@@ -63,6 +64,34 @@ const emptyUnlockState = (): ProductionUnlockState => ({
 	checkOutCompleted: false,
 });
 const geometricCost = (cost: PurchaseCost, owned: number, quantity: number) => calculateGeometricCost(cost, owned, quantity);
+
+const priceBands = (item: ProductionItem, state: ProductionStoreState, owned: number, amount: number): DiscountBand[] => {
+	const { levels, producerStore } = state;
+	const producer = item.kind === 'producer';
+	const upgrades = levels[producer ? 'producer-discount-glitch' : 'amplifier-discount-glitch'] ?? 0;
+	let factor = 1;
+	if (upgrades > 0) {
+		const streak = useProductivityStore.getState().goals.incompleteHabits.some(habit => habit.streakState === 'active' && habit.streak > 0);
+		const hermes = getDeityLevels(levels, streak).hermes ?? 0;
+		// A forged Hermes can exceed 90 effective levels. Keep a price on new equipment.
+		factor = Math.max(0.05, Math.pow(Math.max(0, 0.9 - hermes * 0.01), upgrades));
+	}
+	const repairs = producer ? Math.min(amount, producerStore.destroyedLevels[item.id] ?? 0, Math.max(0, (producerStore.bestLevels[item.id] ?? owned) - owned)) : 0;
+	const repairFactor = Math.max(0, 1 - (levels['producer-discount'] ?? 0) * 0.25);
+	if (!repairs || repairFactor === 1) return [{ start: owned, factor }];
+	const bands = [{ start: owned, factor: factor * repairFactor }];
+	if (repairs < amount) bands.push({ start: owned + repairs, factor });
+	return bands;
+};
+
+const recordDiscount = (item: ProductionItem, state: ProductionStoreState, owned: number, amount: number) => {
+	if (item.kind !== 'producer' && item.kind !== 'amplifier') return state.energyDiscounts;
+	const bands = (state.energyDiscounts[item.id] ?? []).filter(band => band.start < owned);
+	for (const band of priceBands(item, state, owned, amount)) {
+		if (band.factor !== (bands.at(-1)?.factor ?? 1)) bands.push(band);
+	}
+	return { ...state.energyDiscounts, [item.id]: bands };
+};
 
 /** Evaluates every unlock requirement against the current world and production state. */
 const requirementsMet = (item: ProductionItem, state: ProductionStoreState) => {
@@ -122,6 +151,7 @@ const requirementsMet = (item: ProductionItem, state: ProductionStoreState) => {
 const initialState = () => ({
 	levels: {} as Record<string, number>,
 	paidCostLevels: {} as Record<string, number>,
+	energyDiscounts: {} as Record<string, DiscountBand[]>,
 	effects: {} as Partial<Record<ProductionEffectId, boolean>>,
 	unlockState: emptyUnlockState(),
 	unlockedItemIds: [] as string[],
@@ -137,8 +167,9 @@ const effectsForLevels = (levels: Record<string, number>) =>
 const createProductionSlice: StateCreator<ProductionStoreState, [], [], ProductionCoreState> = (set, get) => ({
 	...initialState(),
 	purchase: (itemId, quantity = 1) => {
+		if (!Number.isSafeInteger(quantity) || quantity < 1) return false;
 		const item = PRODUCTION_BY_ID[itemId];
-		const amount = Math.max(1, Math.floor(quantity));
+		const amount = quantity;
 		const owned = get().levels[itemId] ?? 0;
 		if (!item || !get().canPurchase(itemId) || (item.maxLevel !== undefined && owned + amount > item.maxLevel)) return false;
 		const costs = get().getCosts(itemId, amount);
@@ -147,6 +178,7 @@ const createProductionSlice: StateCreator<ProductionStoreState, [], [], Producti
 		for (const [resource, cost] of Object.entries(costs)) resources.spendResource(resource as SpendableResourceId, cost);
 		set(state => ({
 				levels: { ...state.levels, [itemId]: owned + amount },
+				energyDiscounts: recordDiscount(item, state, owned, amount),
 				paidCostLevels: item.oneTimeUntilTranscension?.length ? { ...state.paidCostLevels, [itemId]: Math.max(state.paidCostLevels[itemId] ?? 0, owned + amount) } : state.paidCostLevels,
 				effects: item.effectId ? { ...state.effects, [item.effectId]: true } : state.effects,
 				unlockedItemIds: [...new Set([...(state.unlockedItemIds ?? []), itemId])],
@@ -156,9 +188,10 @@ const createProductionSlice: StateCreator<ProductionStoreState, [], [], Producti
 		return true;
 	},
 	sell: (itemId, quantity = 1) => {
+		if (!Number.isSafeInteger(quantity) || quantity < 1) return false;
 		const item = PRODUCTION_BY_ID[itemId];
 		const owned = get().levels[itemId] ?? 0;
-		const amount = Math.min(owned, Math.max(1, Math.floor(quantity)));
+		const amount = Math.min(owned, quantity);
 		if (!item || !amount || item.effectId) return false;
 		const requiresRespec = ['energy-upgrade', 'producer-upgrade', 'goal-multiplier', 'pomodoro-boost', 'deity', 'titan', 'forge'].includes(item.kind);
 		if (requiresRespec && !get().effects['pantheon-respec']) return false;
@@ -166,7 +199,11 @@ const createProductionSlice: StateCreator<ProductionStoreState, [], [], Producti
 			item.kind === 'producer' || item.kind === 'amplifier' ? 0.5
 			: item.kind === 'deity' || item.kind === 'titan' ? 1
 			: 0.7;
-		for (const cost of item.costs) useWorldStore.getState().resourceStore.addResource(cost.resource, geometricCost(cost, owned - amount, amount).times(refundRate));
+		for (const cost of item.costs) {
+			if (item.oneTimeUntilTranscension?.includes(cost.resource)) continue;
+			const paid = equipmentCost(cost, owned - amount, amount, get().energyDiscounts[itemId]);
+			useWorldStore.getState().resourceStore.addConvertedResource(cost.resource, paid.times(refundRate));
+		}
 		set(state => ({ levels: { ...state.levels, [itemId]: owned - amount } }));
 		return true;
 	},
@@ -181,14 +218,6 @@ const createProductionSlice: StateCreator<ProductionStoreState, [], [], Producti
 		if (!item) return {};
 		const owned = get().levels[itemId] ?? 0;
 		const levels = get().levels;
-		const streakActive = useProductivityStore.getState().goals.incompleteHabits.some(habit => habit.streakState === 'active' && habit.streak > 0);
-		const deityLevels = getDeityLevels(levels, streakActive);
-		const hermesDiscount = (deityLevels.hermes ?? 0) * 0.01;
-		const repairDiscount = item.kind === 'producer' ? Math.min(1, (levels['producer-discount'] ?? 0) * 0.25) : 0;
-		const amplifierDiscountLevels = item.kind === 'amplifier' ? (levels['amplifier-discount-glitch'] ?? 0) : 0;
-		const producerDiscountLevels = item.kind === 'producer' ? (levels['producer-discount-glitch'] ?? 0) : 0;
-		const glitchFactorPerLevel = Math.max(0, 1 - (0.1 + hermesDiscount));
-		const purchaseDiscountFactor = Math.pow(glitchFactorPerLevel, amplifierDiscountLevels + producerDiscountLevels);
 		const amount = Math.max(1, Math.floor(quantity));
 		const paidLevel = get().paidCostLevels[itemId] ?? 0;
 		const totals: Partial<Record<SpendableResourceId, ReturnType<typeof decimal>>> = {};
@@ -221,18 +250,14 @@ const createProductionSlice: StateCreator<ProductionStoreState, [], [], Producti
 			if (!payableQuantity) continue;
 			if (cost.resource === 'anomaly' && (item.id === 'crimson-offline-awakening' || item.id === 'crimson-pomodoro-awakening')) {
 				const value = Array.from({ length: payableQuantity }, (_, index) =>
-					decimal(Math.floor(calculateExponentialGrowth(cost, start + index).toNumber())),
+					calculateExponentialGrowth(cost, start + index).floor(),
 				).reduce((total, levelCost) => total.plus(levelCost), decimal(0));
 				totals.anomaly = (totals.anomaly ?? decimal(0)).plus(value);
 				continue;
 			}
-			const destroyed = item.kind === 'producer' ? (get().producerStore.destroyedLevels[itemId] ?? 0) : 0;
-			const belowPreviousBest = Math.max(0, (get().producerStore.bestLevels[itemId] ?? owned) - owned);
-			const repairQuantity = Math.min(payableQuantity, destroyed, belowPreviousBest);
-			const regularQuantity = payableQuantity - repairQuantity;
-			const repairValue = repairQuantity ? geometricCost(cost, start, repairQuantity).times(1 - repairDiscount).times(purchaseDiscountFactor) : decimal(0);
-			const regularValue = regularQuantity ? geometricCost(cost, start + repairQuantity, regularQuantity).times(purchaseDiscountFactor) : decimal(0);
-			const value = repairValue.plus(regularValue);
+			const value = item.kind === 'producer' || item.kind === 'amplifier'
+				? equipmentCost(cost, start, payableQuantity, priceBands(item, get(), start, payableQuantity))
+				: geometricCost(cost, start, payableQuantity);
 			totals[cost.resource] = (totals[cost.resource] ?? decimal(0)).plus(value);
 		}
 		if (owned === 0 && !(get().unlockedItemIds ?? []).includes(itemId)) {
@@ -287,6 +312,7 @@ const createProductionSlice: StateCreator<ProductionStoreState, [], [], Producti
 			return {
 				levels,
 				paidCostLevels: {},
+				energyDiscounts: {},
 				effects: effectsForLevels(levels),
 			};
 		});
@@ -332,11 +358,12 @@ export const useProductionStore = create<ProductionStoreState>()(
 					levels: { ...current.levels, ...(stored.levels ?? {}) },
 					producerStore: {
 						...merged.producerStore,
+						producers: current.producerStore.producers,
 						progress: stored.producerProgress ?? merged.producerStore.progress,
 						bestLevels: stored.bestProducerLevels ?? merged.producerStore.bestLevels,
 						destroyedLevels: stored.destroyedProducerLevels ?? merged.producerStore.destroyedLevels,
 					},
-					amplifierStore: { ...merged.amplifierStore, unlockedIds: stored.unlockedAmplifierIds ?? merged.amplifierStore.unlockedIds },
+					amplifierStore: { ...merged.amplifierStore, amplifiers: current.amplifierStore.amplifiers, unlockedIds: stored.unlockedAmplifierIds ?? merged.amplifierStore.unlockedIds },
 					forgingStore: {
 						...merged.forgingStore,
 						gildedAmplifierIds: stored.gildedAmplifierIds ?? merged.forgingStore.gildedAmplifierIds,

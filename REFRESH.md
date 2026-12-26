@@ -30,3 +30,18 @@ Keep the Expo 56 checkout and its Git history at C:\dev\Dragon-Focus. Compare th
 ## Pass 4 • Verify before handoff
 
 Run TypeScript, lint, repeatable store tests and a production web export. Walk onboarding, daily actions, timer and settings in a browser. Inspect artwork boundaries and small-screen layout. Record failures, untested devices and any remaining work. Publish the feature branch if authorized and provide a runnable local preview. Native lifecycle, purchases, endgame balance and real-device accessibility require separate validation before release.
+
+## Pass 5 • Progression and screen refinement
+
+The second pass replaces the initial gates on productivity with an earned start to production. Saving full focus minutes gives 10 Energy per minute up to 50 lifetime Energy. Breaks, discarded sessions and Lock-In do not pay. Taps remain an alternative. The first active-age thresholds are now 25 minutes, one day and seven days. Existing older dragons advance to the appropriate stage when the world updates. The remaining stages retain their previous ages.
+
+The header shows spendable Energy and Shards. Its thin progress bar uses lifetime Energy. Expand the balances to inspect metrics and switch the detailed panel. Try Dawn, Ember and Moonrise in Options. The scenery and character layers can be turned off separately. System reduced motion suppresses drifting sparks.
+
+Review [the economy notes](BALANCE.md) before tuning prices. Preserve legacy item IDs. Production, sales, respecs and unlock charges must all use the same catalogue. Save migration tests cover the missing discount history on legacy purchases.
+
+### Release checks still needed
+
+- Test real interruptions, low memory, background timing and the software keyboard on both native platforms.
+- Measure the time from the first Solar Panel to each prestige reset on longer playthroughs.
+- Check every destructive confirmation with disposable saves.
+- Account sync and real-money checkout remain unavailable. Keep the local save intact until a migration has been tested.

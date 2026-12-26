@@ -24,7 +24,7 @@ export function SurveySettings() {
 	const preferences = useProductivityStore(state => state.surveyPreferences);
 	return (
 		<>
-			<PageIntro eyebrow="☀ Daily ritual" title="Check-In & Out Options" description="Choose what each survey asks, its order, and the vocabulary used for goals, emotions, advice, and quotes." />
+			<PageIntro eyebrow="Daily ritual" title="Your surveys" description="Choose which prompts appear and in what order." />
 			<Card accent="gold">
 				<SectionTitle title="Check-in requirements" />
 				<ToggleRow label="Require daily check-in" detail="Locks check-in-dependent Lair systems until today’s check-in is complete." value={requireCheckIn} onChange={setRequireCheckIn} />
@@ -39,8 +39,8 @@ export function SurveySettings() {
 							<Text style={styles.orderLabel}>{QUESTION_LABELS[question]}</Text>
 							<Chip label={preferences.enabledQuestions[question] ? 'Enabled' : 'Disabled'} selected={preferences.enabledQuestions[question]} onPress={() => preferences.setQuestionEnabled(question, !preferences.enabledQuestions[question])} />
 						</View>
-						<ActionButton compact tone="quiet" label="↑" disabled={index === 0} onPress={() => preferences.moveQuestion(question, -1)} />
-						<ActionButton compact tone="quiet" label="↓" disabled={index === preferences.questionOrder.length - 1} onPress={() => preferences.moveQuestion(question, 1)} />
+						<ActionButton compact tone="quiet" accessibilityLabel={"Move up " + QUESTION_LABELS[question]} label="↑" disabled={index === 0} onPress={() => preferences.moveQuestion(question, -1)} />
+						<ActionButton compact tone="quiet" accessibilityLabel={"Move down " + QUESTION_LABELS[question]} label="↓" disabled={index === preferences.questionOrder.length - 1} onPress={() => preferences.moveQuestion(question, 1)} />
 					</View>
 				))}
 			</Card>

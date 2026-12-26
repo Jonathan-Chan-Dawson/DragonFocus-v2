@@ -24,9 +24,9 @@ export default function LandingRoute() {
 					<Image source={require('@/assets/images/dawn.png')} style={{ width: '100%', height: '100%', position: 'absolute' }} />
 				</Animated.View>
 				<Animated.View key={String(planning)} entering={FadeInDown.duration(320)} style={[styles.content, wide && { flex: 1, padding: 36 }]}>
-					<Text style={styles.kicker}>{planning ? '02   /   FIRST TASK' : '01   /   THE AWAKENING'}</Text>
+					<Text style={styles.kicker}>{planning ? 'FIRST TASK' : 'THE AWAKENING'}</Text>
 					<Text accessibilityRole="header" style={styles.title}>{planning ? 'One small win' : 'Dragon Focus'}</Text>
-					<Text style={styles.copy}>{planning ? 'What would you like to finish today? Your task will appear inside the timer.' : 'Raise a dragon as you work. Pick a task, give it your attention, then harvest rewards to grow your world.'}</Text>
+					<Text style={styles.copy}>{planning ? 'Pick one thing you can finish today. You can check it off inside the timer.' : 'Your first five minutes of focus unlock production. Keep working to hatch your dragon and grow your world.'}</Text>
 					{planning ? <>
 						<QuickTask onSaved={() => enter()} />
 						<ActionButton tone="quiet" label="Choose later" onPress={() => enter()} />

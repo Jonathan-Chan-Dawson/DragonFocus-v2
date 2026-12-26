@@ -23,23 +23,36 @@ export const deserializeDecimal = (value: unknown, fallback: DecimalSource = 0) 
 };
 
 export type DecimalFormatStyle = 'short' | 'expanded-short' | 'long' | 'scientific';
-let defaultDecimalFormat: DecimalFormatStyle = 'expanded-short';
+let defaultDecimalFormat: DecimalFormatStyle = 'short';
 export const setDefaultDecimalFormat = (style: DecimalFormatStyle) => {
 	defaultDecimalFormat = style;
 };
 
-export const formatDecimal = (value: DecimalSource, digits = 2, style: DecimalFormatStyle = defaultDecimalFormat) => {
+const shortUnits = ['', 'K', 'M', 'B', 'T', 'Qa', 'Qi', 'Sx', 'Sp', 'Oc', 'No', 'Dc'];
+const longUnits = ['', 'Thousand', 'Million', 'Billion', 'Trillion', 'Quadrillion', 'Quintillion', 'Sextillion', 'Septillion', 'Octillion', 'Nonillion', 'Decillion'];
+
+export const formatDecimal = (value: DecimalSource, digits = 2, style: DecimalFormatStyle = defaultDecimalFormat, threshold = 1_000) => {
 	const amount = decimal(value);
 	if (amount.eq(0)) return '0';
-	if (style === 'scientific') return amount.toPrecision(Math.max(2, digits + 1)).replace('+', '');
-	if (amount.abs().lt(1_000) && amount.exponent > -4) {
-		return amount.toNumber().toLocaleString('en-US', { maximumFractionDigits: digits });
+	const places = Math.min(20, Math.max(0, Math.floor(digits)));
+	const absolute = amount.abs();
+	const scientific = () => {
+		const coefficient = Number(amount.mantissa.toFixed(places));
+		return Math.abs(coefficient) === 10 ? `${Math.sign(coefficient)}e${amount.exponent + 1}` : `${coefficient}e${amount.exponent}`;
+	};
+	// A small remaining cost must never be presented as zero.
+	if (style === 'scientific' || absolute.exponent < -places) return scientific();
+	const naturalIndex = Math.floor(absolute.exponent / 3);
+	let index = absolute.lt(threshold) ? 0 : style === 'expanded-short' ? Math.max(1, naturalIndex - 1) : naturalIndex;
+	if (index >= shortUnits.length) return scientific();
+	const render = (unit: number) => amount.div(decimal(10).pow(unit * 3)).toNumber().toLocaleString('en-US', { maximumFractionDigits: places });
+	let label = render(index);
+	// Promote rounded boundaries (999.999K → 1M) using the same rounding as the label.
+	const boundary = style === 'expanded-short' && index > 0 ? '1,000,000' : '1,000';
+	if (label.replace('-', '') === boundary && (index > 0 || threshold <= 1_000)) {
+		if (++index >= shortUnits.length) return scientific();
+		label = render(index);
 	}
-	const shortUnits = ['', 'K', 'M', 'B', 'T', 'Qa', 'Qi', 'Sx', 'Sp', 'Oc', 'No', 'Dc'];
-	const longUnits = ['', 'Thousand', 'Million', 'Billion', 'Trillion', 'Quadrillion', 'Quintillion', 'Sextillion', 'Septillion', 'Octillion', 'Nonillion', 'Decillion'];
-	const naturalIndex = Math.floor(amount.abs().exponent / 3);
-	const unitIndex = style === 'expanded-short' ? Math.max(1, naturalIndex - 1) : naturalIndex;
-	if (unitIndex >= shortUnits.length) return amount.toPrecision(Math.max(2, digits + 1)).replace('+', '');
-	const scaled = amount.div(decimal(10).pow(unitIndex * 3)).toNumber().toLocaleString('en-US', { maximumFractionDigits: digits });
-	return style === 'long' ? `${scaled} ${longUnits[unitIndex]}` : `${scaled}${style === 'expanded-short' ? ' ' : ''}${shortUnits[unitIndex]}`;
+	if (!index) return label;
+	return style === 'long' ? `${label} ${longUnits[index]}` : `${label}${style === 'expanded-short' ? ' ' : ''}${shortUnits[index]}`;
 };

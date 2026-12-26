@@ -1,4 +1,4 @@
-import { ActionButton, Card, Chip, EmptyState, SectionTitle, TabStrip, uiStyles } from '@/components/ui/DragonUI';
+import { ActionButton, Card, Chip, SectionTitle, TabStrip, uiStyles } from '@/components/ui/DragonUI';
 import { GoalEditorModal, type EditorTarget } from '@/components/pages/earth/GoalEditorModal';
 import { appFonts, dragonTheme } from '@/constants/dragon-theme';
 import { DEFAULT_GOAL_CATEGORIES } from '@/store/store-productivity/createSurveyPreferencesSlice';
@@ -28,6 +28,8 @@ export function SurveyGoalEditor({ kind, onGoalAdded }: { kind: 'check-in' | 'ch
 	})));
 	const customCategories = useProductivityStore(state => state.surveyPreferences.customGoalCategories);
 	const [filter, setFilter] = useState<GoalFilter>('all');
+	const [showCategories, setShowCategories] = useState(false);
+	const [error, setError] = useState('');
 	const [title, setTitle] = useState('');
 	const [type, setType] = useState<Extract<GoalType, 'habit' | 'task'>>('task');
 	const [category, setCategory] = useState<GoalCategory>('personal');
@@ -36,40 +38,46 @@ export function SurveyGoalEditor({ kind, onGoalAdded }: { kind: 'check-in' | 'ch
 	const visibleGoals = filter === 'all' ? activeGoals : activeGoals.filter(goal => goal.type === filter);
 	const categories = useMemo(() => [...DEFAULT_GOAL_CATEGORIES, ...customCategories], [customCategories]);
 	const add = () => {
-		if (store.addGoal({ title, type, category })) {
+		if (!title.trim()) return;
+		if (store.addGoal({ title: title.trim(), type, category })) {
+			setError('');
+			setFilter('all');
+			setShowCategories(false);
 			setTitle('');
 			onGoalAdded?.();
-		}
+		} else setError(useProductivityStore.getState().goals.lastWarning || 'Check your active goal limit.');
 	};
 
 	return (
-		<Card accent={kind === 'check-in' ? 'gold' : 'blue'}>
-			<SectionTitle title={kind === 'check-in' ? 'Edit today’s goals' : 'Check off today’s goals'} detail="View every active habit and task, add a goal, mark work complete, or remove a goal." />
+		<View style={styles.goalList}>
+			<SectionTitle title={kind === 'check-in' ? 'What’s on your list?' : 'What did you finish?'} detail={activeGoals.length + ' active · Mark a goal done to collect its rewards.'} />
 			<Card style={styles.addCard}>
-				<SectionTitle title="Add a goal" detail="Choose Habit or Task before saving." />
 				<View style={styles.inputRow}>
-					<TextInput value={title} onChangeText={setTitle} onSubmitEditing={add} returnKeyType="done" placeholder={type === 'habit' ? 'A repeatable habit' : 'A specific task'} placeholderTextColor={colors.muted} style={styles.input} />
+					<TextInput accessibilityLabel={"New " + type} value={title} onChangeText={setTitle} onSubmitEditing={add} returnKeyType="done" placeholder={type === 'habit' ? 'A repeatable habit' : 'A specific task'} placeholderTextColor={colors.muted} style={styles.input} />
 					<ActionButton compact label="Add" disabled={!title.trim()} onPress={add} />
 				</View>
 				<View style={uiStyles.wrap}>
 					{(['habit', 'task'] as const).map(goalType => <Chip key={goalType} label={goalType === 'habit' ? 'Habit' : 'Task'} selected={type === goalType} onPress={() => setType(goalType)} />)}
+					<Chip label={category + (showCategories ? " ▴" : " ▾")} onPress={() => setShowCategories(!showCategories)} />
 				</View>
-				<View style={uiStyles.wrap}>
-					{categories.map(goalCategory => <Chip key={goalCategory} label={goalCategory} selected={category === goalCategory} onPress={() => setCategory(goalCategory)} />)}
-				</View>
+				{error && <Text accessibilityRole="alert" style={uiStyles.body}>{error}</Text>}
+				{showCategories && <View style={uiStyles.wrap}>
+					{categories.map(goalCategory => <Chip key={goalCategory} label={goalCategory} selected={category === goalCategory} onPress={() => { setCategory(goalCategory); setShowCategories(false); }} />)}
+				</View>}
 			</Card>
 			<TabStrip tabs={GOAL_FILTERS} value={filter} onChange={setFilter} />
 			{visibleGoals.length ?
 				<View style={styles.goalList}>
 					{visibleGoals.map(goal => <SurveyGoalCard key={goal.id} goal={goal} onComplete={() => store.completeGoal(goal.id)} onEdit={() => setEditorTarget({ kind: 'edit', goal })} onRemove={() => store.removeGoal(goal.id)} />)}
 				</View>
-			:	<EmptyState icon="✓" title="No active goals in this view" description="Add a habit or task above, or switch to Show all." />}
+			:	<Text style={uiStyles.muted}>No open goals here. Add one or continue.</Text>}
 			{editorTarget ? <GoalEditorModal key={editorTarget.kind === 'edit' ? editorTarget.goal.id : `create-${editorTarget.type}`} target={editorTarget} customCategories={customCategories} onClose={() => setEditorTarget(undefined)} /> : null}
-		</Card>
+		</View>
 	);
 }
 
 function SurveyGoalCard({ goal, onComplete, onEdit, onRemove }: { goal: Goal; onComplete: () => void; onEdit: () => void; onRemove: () => void }) {
+	const [confirm, setConfirm] = useState(false);
 	return (
 		<Animated.View entering={FadeInDown.duration(220)}>
 			<Card>
@@ -87,7 +95,7 @@ function SurveyGoalCard({ goal, onComplete, onEdit, onRemove }: { goal: Goal; on
 					<View style={styles.goalActions}>
 						<ActionButton compact label="Done" onPress={onComplete} />
 						<ActionButton compact tone="quiet" label="Edit" onPress={onEdit} />
-						<ActionButton compact tone="quiet" label="Remove" onPress={onRemove} />
+						{confirm ? <><ActionButton compact tone="danger" label="Confirm deletion" onPress={onRemove} /><ActionButton compact tone="quiet" label="Cancel" onPress={() => setConfirm(false)} /></> : <ActionButton compact tone="quiet" label="Remove" onPress={() => setConfirm(true)} />}
 					</View>
 				</View>
 			</Card>
@@ -98,13 +106,13 @@ function SurveyGoalCard({ goal, onComplete, onEdit, onRemove }: { goal: Goal; on
 const styles = StyleSheet.create({
 	addCard: { backgroundColor: colors.canvas, borderColor: colors.line, padding: space.md },
 	inputRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-	input: { flex: 1, minHeight: 46, borderRadius: radius.medium, backgroundColor: colors.surface, borderColor: colors.line, borderWidth: 1, color: colors.ink, fontFamily: appFonts.regular, paddingHorizontal: 14 },
+	input: { flex: 1, fontSize: 16, minHeight: 46, borderRadius: radius.medium, backgroundColor: colors.surface, borderColor: colors.line, borderWidth: 1, color: colors.ink, fontFamily: appFonts.regular, paddingHorizontal: 14 },
 	goalList: { gap: space.sm },
-	goalRow: { flexDirection: 'row', alignItems: 'center', gap: space.md },
-	goalCopy: { flex: 1, gap: 5 },
-	goalActions: { gap: space.xs, alignItems: 'stretch' },
-	goalType: { color: colors.gold, fontFamily: appFonts.bold, fontSize: 10, textTransform: 'uppercase' },
-	goalMeta: { color: colors.muted, fontFamily: appFonts.medium, fontSize: 10, textTransform: 'uppercase' },
-	challenge: { color: colors.violet, fontFamily: appFonts.bold, fontSize: 10, textTransform: 'uppercase' },
-	goalTitle: { color: colors.ink, fontFamily: appFonts.semibold, fontSize: 14 },
+	goalRow: { gap: space.sm },
+	goalCopy: { gap: 5 },
+	goalActions: { gap: space.sm, flexDirection: 'row', flexWrap: 'wrap' },
+	goalType: { color: colors.gold, fontFamily: appFonts.bold, fontSize: 11, textTransform: 'uppercase' },
+	goalMeta: { color: colors.muted, fontFamily: appFonts.medium, fontSize: 11, textTransform: 'uppercase' },
+	challenge: { color: colors.violet, fontFamily: appFonts.bold, fontSize: 11, textTransform: 'uppercase' },
+	goalTitle: { color: colors.ink, fontFamily: appFonts.semibold, fontSize: 16 },
 });

@@ -26,11 +26,30 @@ export const calculateMilestoneGrowth = (amount: number, milestones: readonly Mi
 export const calculateGeometricCost = (growth: ExponentialGrowth, owned: number, quantity: number) => {
 	const safeQuantity = Math.max(1, Math.floor(quantity));
 	if (growth.growthMode === 'linear') {
-		const firstLevel = Math.max(0, Math.floor(owned));
+		const firstLevel = Math.max(0, Math.floor(owned)) + 1;
 		return decimal(growth.base).times(safeQuantity).times(firstLevel + (safeQuantity - 1) / 2);
 	}
+	// Avoid introducing division noise into an exact first price.
+	if (safeQuantity === 1) return calculateExponentialGrowth(growth, owned);
 	const growthFactor = decimal(growth.growthFactor);
 	if (growthFactor.eq(1)) return decimal(growth.base).times(safeQuantity);
 
 	return calculateExponentialGrowth(growth, owned).times(growthFactor.pow(safeQuantity).minus(1)).div(growthFactor.minus(1));
+};
+
+// Store just the level where a discount changed, so selling a repaired item
+// or respeccing an amplifier refunds its purchase price even after a reset.
+export type DiscountBand = { start: number; factor: number };
+
+export const equipmentCost = (cost: ExponentialGrowth, start: number, amount: number, bands: DiscountBand[] = []) => {
+	let end = start + amount;
+	let total = decimal(0);
+	for (let i = bands.length - 1; i >= 0 && end > start; i--) {
+		const from = Math.max(start, bands[i].start);
+		if (from >= end) continue;
+		total = total.plus(calculateGeometricCost(cost, from, end - from).times(bands[i].factor));
+		end = from;
+	}
+	// Saves predating discount tracking have only the catalogue price.
+	return end > start ? total.plus(calculateGeometricCost(cost, start, end - start)) : total;
 };
