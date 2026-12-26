@@ -6,6 +6,7 @@ import { useAppStore } from '@/store/useAppStore';
 import { Slider } from '@expo/ui/community/slider';
 import { Platform, StyleSheet, Switch, Text, View } from 'react-native';
 import { ToggleRow } from './SettingsControls';
+import { TimerAlertSettings } from './TimerAlertSettings';
 
 const { colors, space } = dragonTheme;
 
@@ -82,6 +83,7 @@ export function AudioSettings() {
 					<ActionButton compact tone="secondary" label="Preview" accessibilityLabel="Preview timer chime" cue={false}
 						disabled={app.audioMuted || !app.chimesEnabled || !app.chimeVolume} onPress={() => playCue('bell')} />
 				</View>
+				<TimerAlertSettings />
 			</Card>
 		</>
 	);

@@ -4,6 +4,7 @@ import { appStoreSlices, useAppStore } from '@/store/useAppStore';
 import { listenForCues, playCue } from './cues';
 import { createMixer } from './mixer';
 import { timerCue, trackFor } from './policy';
+import { watchTimerAlerts } from './alerts/watchTimerAlerts';
 
 const { productivity, world, production } = appStoreSlices;
 
@@ -37,11 +38,16 @@ export function AudioManager() {
 			document.addEventListener('click', unlock, true);
 			document.addEventListener('keydown', unlock, true);
 		}
+		// Offline catch-up runs first (AppManagers mounts before us). Keep the
+		// mixer hidden during that replay so a lock-screen bell never rings twice.
 		const lifecycle = AppState.addEventListener('change', state => {
 			visible = state === 'active';
 			update();
 		});
 		const stop = [
+			watchTimerAlerts(() => {
+				if (unlocked) safely(() => mixer.cue('bell', useAppStore.getState()));
+			}),
 			listenForCues(cue => {
 				if (visible && unlocked) safely(() => mixer.cue(cue, useAppStore.getState()));
 			}),

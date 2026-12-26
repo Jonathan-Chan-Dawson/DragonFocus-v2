@@ -44,8 +44,8 @@ export default function RootLayout() {
 	return (
 		<GestureHandlerRootView style={{ flex: 1, backgroundColor: dragonTheme.colors.canvas }}>
 			<StatusBar style="light" />
-			<AudioManager />
 			<AppManagers />
+			<AudioManager />
 			<Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: dragonTheme.colors.canvas }, animation: 'fade' }}>
 				<Stack.Screen name="index" />
 				<Stack.Screen name="landing" />

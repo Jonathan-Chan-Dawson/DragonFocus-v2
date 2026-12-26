@@ -11,6 +11,7 @@
       "icon": "./assets/images/expoImages/icon.png"
     },
     "android": {
+      "permissions": ["android.permission.SCHEDULE_EXACT_ALARM"],
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/images/expoImages/android-icon-foreground.png",
@@ -26,6 +27,12 @@
     },
     "plugins": [
       "expo-router",
+      [
+        "expo-notifications",
+        {
+          "sounds": ["./assets/audio/notifications/dragon_timer.wav"]
+        }
+      ],
       [
         "expo-audio",
         {

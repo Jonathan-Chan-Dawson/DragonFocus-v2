@@ -25,8 +25,10 @@ test('audio preferences keep stored levels through mute, clamp input and reset c
 	for (const [key, value] of Object.entries(defaults)) assert.equal(useAppStore.getState()[key], value);
 });
 
-test('music is opt-in and follows work, pause and break independently of navigation', () => {
-	assert.equal(trackFor(defaults, idle), null);
+test('music starts quietly and follows work, pause and break independently of navigation', () => {
+	assert.equal(defaults.musicVolume, 0.2);
+	assert.equal(trackFor(defaults, idle), 'sanctuary');
+	assert.equal(trackFor({ ...defaults, musicEnabled: false }, idle), null);
 	assert.equal(trackFor(music, idle), 'sanctuary');
 	assert.equal(trackFor(music, resting), 'sanctuary');
 	for (const status of ['count-up', 'countdown-active', 'crimson-heart']) {
@@ -114,4 +116,134 @@ test('mixer reuses voices, stops when hidden and releases every player', () => {
 	assert.equal(voices[2].plays, 1);
 	mixer.release();
 	assert.ok(voices.every(v => v.released));
+});
+
+const { chimeSettingChanged, createAlertQueue, deadlineChanged, timerAlert } = require('@/audio/alerts/schedule');
+
+test('only audible, running countdowns receive a lock-screen deadline', () => {
+	const now = 1_000_000;
+	assert.deepEqual(timerAlert(working, defaults, now), { at: now + 12_000, isBreak: false });
+	assert.deepEqual(timerAlert(resting, { ...defaults, effectsEnabled: false }, now), { at: now + 12_000, isBreak: true });
+	for (const timer of [idle, { ...working, status: 'count-up' }, { ...working, isPaused: true }, { ...working, secondsRemaining: 0 }]) {
+		assert.equal(timerAlert(timer, defaults, now), null);
+	}
+	for (const change of [{ audioMuted: true }, { chimeVolume: 0 }, { chimesEnabled: false }]) {
+		const next = { ...defaults, ...change };
+		assert.ok(chimeSettingChanged(defaults, next));
+		assert.equal(timerAlert(working, next, now), null);
+	}
+	assert.equal(chimeSettingChanged(defaults, { ...defaults, musicVolume: 0 }), false);
+});
+
+test('real session ticks keep one alert, pause, adjustment, resume and discard replace it', () => {
+	const timer = () => require('@/store/useAppStore').appStoreSlices.productivity.getState().pomodoro;
+	const alerts = [];
+	const stop = require('@/store/useAppStore').appStoreSlices.productivity.subscribe((next, prev) => {
+		if (deadlineChanged(prev.pomodoro, next.pomodoro)) alerts.push(timerAlert(next.pomodoro, defaults, 0)?.at ?? null);
+	});
+	try {
+		timer().startCountdown(5);
+		timer().tick(10);
+		timer().setControlsHidden(true);
+		timer().adjustTime(-60);
+		timer().pause();
+		timer().tick(60);
+		timer().resume();
+		timer().endSession(false);
+		timer().startBreak('short');
+		timer().tick(300);
+		assert.deepEqual(alerts, [300000, 230000, null, 230000, null, 300000, null]);
+	} finally { stop(); }
+});
+
+test('muting during authorization invalidates the outstanding schedule request', async () => {
+	let grant;
+	const permission = new Promise(resolve => { grant = resolve; });
+	const events = [];
+	const update = createAlertQueue({
+		async authorize(ask) { events.push(ask); return permission; },
+		async schedule() { events.push('scheduled'); },
+		async cancel() { events.push('cancelled'); },
+		failed: assert.fail,
+	});
+	const start = update({ at: Date.now() + 5000, isBreak: false }, true);
+	await Promise.resolve();
+	const mute = update(null);
+	grant(true);
+	await Promise.all([start, mute]);
+	assert.deepEqual(events, [true, 'cancelled']);
+});
+
+test('expired and denied alerts are cleared, and the last rapid adjustment wins', async () => {
+	let allowed = false;
+	const events = [];
+	const update = createAlertQueue({
+		async authorize() { return allowed; },
+		async schedule(alert) { events.push(alert.at); },
+		async cancel() { events.push('cancelled'); },
+		failed: assert.fail,
+	});
+	const at = Date.now() + 60000;
+	await update({ at, isBreak: false });
+	allowed = true;
+	await update({ at: Date.now() - 1, isBreak: false });
+	await Promise.all([update({ at, isBreak: false }), update({ at: at + 5000, isBreak: false })]);
+	assert.deepEqual(events, ['cancelled', 'cancelled', at + 5000]);
+});
+
+test('native alerts use the bundled bell and replace only the Dragon Focus deadline', async () => {
+	const { registerHooks } = require('node:module');
+	const fs = require('node:fs');
+	const hooks = registerHooks({
+		resolve(id, context, next) {
+			if (id === 'expo-notifications' || id === 'react-native') return { shortCircuit: true, url: 'test:' + id };
+			return next(id, context);
+		},
+		load(url, context, next) {
+			if (url === 'test:expo-notifications' || url === 'test:react-native') {
+				return { shortCircuit: true, format: 'commonjs', source: 'module.exports = {};' };
+			}
+			return next(url, context);
+		},
+	});
+	try {
+		const scheduled = [];
+		let cancelled;
+		let prompted = 0;
+		let channel;
+		const platform = { OS: 'android', Version: 35 };
+		require('react-native').Platform = platform;
+		Object.assign(require('expo-notifications'), {
+			AndroidImportance: { DEFAULT: 5, HIGH: 6 },
+			IosAuthorizationStatus: { PROVISIONAL: 3 },
+			SchedulableTriggerInputTypes: { DATE: 'date' },
+			async setNotificationChannelAsync(id, config) { channel = { id, ...config }; return channel; },
+			async getPermissionsAsync() {
+				return prompted ? { granted: true } : { granted: false, status: 'denied', canAskAgain: true };
+			},
+			async requestPermissionsAsync() { prompted++; return { granted: true }; },
+			async scheduleNotificationAsync(request) { scheduled.push(request); },
+			async cancelScheduledNotificationAsync(id) { cancelled = id; },
+		});
+		const { updateAlert, readAccess } = require('@/audio/alerts/notifications');
+		const at = Date.now() + 30_000;
+		await updateAlert({ at, isBreak: false }, true);
+		assert.equal(prompted, 1);
+		assert.equal(readAccess(), 'ready');
+		assert.equal(scheduled[0].trigger.channelId, channel.id);
+		assert.equal(scheduled[0].trigger.date.getTime(), at);
+		assert.equal(scheduled[0].content.sound, channel.sound);
+		const plugin = require('../app.json').expo.plugins.find(item => item[0] === 'expo-notifications');
+		const wav = plugin[1].sounds[0];
+		assert.ok(wav.endsWith('/' + channel.sound));
+		assert.equal(fs.readFileSync(wav).toString('ascii', 0, 4), 'RIFF');
+		platform.OS = 'ios';
+		await updateAlert({ at: at + 5000, isBreak: true }, true);
+		await updateAlert(null);
+		assert.equal(prompted, 1);
+		assert.equal(scheduled[1].content.title, 'Break complete');
+		assert.equal(scheduled[1].content.sound, channel.sound);
+		assert.equal(scheduled[0].identifier, scheduled[1].identifier);
+		assert.equal(cancelled, scheduled[0].identifier);
+	} finally { hooks.deregister(); }
 });

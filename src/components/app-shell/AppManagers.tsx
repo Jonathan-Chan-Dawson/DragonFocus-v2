@@ -78,7 +78,7 @@ function NewOfflineManager() {
 		const subscription = AppState.addEventListener('change', nextState => {
 			const previous = stateRef.current;
 			stateRef.current = nextState;
-			if (nextState === 'background' || nextState === 'inactive') {
+			if (previous === 'active' && (nextState === 'background' || nextState === 'inactive')) {
 				useOfflineProgressStore.getState().markBackgrounded();
 				useWorldStore.getState().optionsStore.setActivity('off-app');
 			} else if (nextState === 'active' && previous !== 'active') {

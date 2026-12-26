@@ -1,9 +1,12 @@
+import { ShellIcon } from '@/components/app-shell/ShellIcon';
 import { styles } from '@/components/pages/focus/focus-session.styles';
+import { CuePressable } from '@/components/ui/CuePressable';
 import { ActionButton, Card, Chip, ProgressBar } from '@/components/ui/DragonUI';
 import { dragonTheme } from '@/constants/dragon-theme';
 import { useProductionSpecialStore } from '@/store/store-production-special/_useProductionSpecialStore';
 import { useProductivityStore } from '@/store/store-productivity/_useProductivityStore';
 import { useWorldStore } from '@/store/store-world/_useWorldStore';
+import { useAppStore } from '@/store/useAppStore';
 import { decimal, formatDecimal } from '@/utils/decimal';
 import { DragonSprite, Scenery } from '@/components/ui/Scenery';
 import { router } from 'expo-router';
@@ -26,8 +29,11 @@ const modeCopy: Record<FocusMode, { eyebrow: string; title: string; detail: stri
 export default function FocusSessionRoute() {
 	const [confirm, setConfirm] = useState(false);
 	const [more, setMore] = useState(false);
-	const { width, height } = useWindowDimensions();
+	const { width, height, fontScale } = useWindowDimensions();
+	const stackTitle = width < 375 * Math.max(1, fontScale);
 	const diameter = Math.max(220, Math.min(326, width - 52, height * 0.43));
+	const audioMuted = useAppStore(state => state.audioMuted);
+	const setAudioMuted = useAppStore(state => state.setAudioMuted);
 	const pomodoro = useProductivityStore(state => state.pomodoro);
 	const mode: FocusMode = pomodoro.sessionMode === 'break' ? 'pomodoro' : pomodoro.sessionMode;
 	const pinnedGoals = useProductivityStore(useShallow(state => [...state.goals.incompleteHabits, ...state.goals.incompleteTasks].filter(goal => state.pomodoro.pinnedGoalIds.includes(goal.id))));
@@ -45,19 +51,31 @@ export default function FocusSessionRoute() {
 	const progress = countUp ? (seconds % 60) / 60 : pomodoro.elapsedSeconds / Math.max(1, pomodoro.activeDurationSeconds);
 	const copy = pomodoro.status === 'countdown-break' ? { eyebrow: 'RECOVERY INTERVAL', title: 'Pomodoro Break', detail: 'The Heart holds at break strength for five minutes, then returns to normal app charge.' } : modeCopy[mode];
 	const liveGains = sessionGains(pomodoro.sessionStartResources, resources);
+	const sessionTitle = (
+		<View style={!stackTitle && styles.headerCopy}>
+			<Text style={styles.eyebrow}>{copy.eyebrow}</Text>
+			<Text style={styles.title}>{copy.title}</Text>
+		</View>
+	);
 
 	return (
 		<SafeAreaView style={styles.safe}>
 			{mode !== "wall" && <Scenery dim />}
 			<View style={styles.header}>
-				<ActionButton compact tone="quiet" label="End" accessibilityLabel="End focus session" onPress={endContainment} />
-				<View style={styles.headerCopy}>
-					<Text style={styles.eyebrow}>{copy.eyebrow}</Text>
-					<Text style={styles.title}>{copy.title}</Text>
-				</View>
-				<ActionButton compact tone="quiet" label="Hide" accessibilityLabel="Minimize session" onPress={() => router.canGoBack() ? router.back() : router.replace("/(_tabs)/earth?tab=today")} />
+				<ActionButton compact tone="quiet" style={styles.headerButton} label="End" accessibilityLabel="End focus session" onPress={endContainment} />
+				{!stackTitle && sessionTitle}
+				<CuePressable
+					cue={false}
+					accessibilityRole="button"
+					accessibilityLabel={audioMuted ? 'Unmute all audio' : 'Mute all audio'}
+					onPress={() => setAudioMuted(!audioMuted)}
+					style={({ pressed }) => [styles.muteButton, audioMuted && styles.muted, pressed && styles.pressed]}>
+					<ShellIcon name={audioMuted ? 'muted' : 'speaker'} color={audioMuted ? colors.gold : colors.ink} />
+				</CuePressable>
+				<ActionButton compact tone="quiet" style={styles.headerButton} label="Hide" accessibilityLabel="Minimize session" onPress={() => router.canGoBack() ? router.back() : router.replace("/(_tabs)/earth?tab=today")} />
 			</View>
 			<ScrollView contentContainerStyle={styles.session}>
+				{stackTitle && sessionTitle}
 				{confirm ? <Card style={styles.controls}>
 					<Text style={styles.title}>{pomodoro.status === "countdown-break" ? "End this break?" : "End this session?"}</Text>
 					{mode !== "wall" && <Text style={styles.detail}>{formatClock(pomodoro.elapsedSeconds)} elapsed</Text>}

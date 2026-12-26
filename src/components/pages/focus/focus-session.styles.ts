@@ -2,14 +2,18 @@
 import { appFonts, dragonTheme } from '@/constants/dragon-theme';
 import { StyleSheet } from 'react-native';
 
-const { colors, space } = dragonTheme;
+const { colors, radius, space } = dragonTheme;
 
 export const styles = StyleSheet.create({
 	safe: { flex: 1, backgroundColor: colors.canvas },
-	header: { minHeight: 72, flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.lg, borderBottomColor: colors.line, borderBottomWidth: 1 },
+	header: { minHeight: 72, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', alignContent: 'center', gap: space.sm, paddingHorizontal: space.lg, borderBottomColor: colors.line, borderBottomWidth: 1 },
 	headerCopy: { flex: 1, alignItems: 'center' },
+	headerButton: { minHeight: 44 },
+	muteButton: { width: 44, height: 44, marginLeft: 'auto', alignItems: 'center', justifyContent: 'center', borderRadius: radius.small, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surfaceRaised },
+	muted: { backgroundColor: colors.goldSoft, borderColor: colors.gold },
+	pressed: { opacity: 0.72 },
 
-	eyebrow: { color: colors.gold, fontFamily: appFonts.semibold, fontSize: 11, letterSpacing: 1.8 },
+	eyebrow: { color: colors.gold, fontFamily: appFonts.semibold, fontSize: 11, letterSpacing: 1.8, textAlign: 'center' },
 	title: { color: colors.ink, fontFamily: appFonts.bold, fontSize: 16, textAlign: 'center' },
 	session: { flexGrow: 1, width: '100%', maxWidth: 530, alignSelf: 'center', alignItems: 'center', justifyContent: 'center', gap: space.md, padding: space.lg },
 	dial: { borderRadius: 999, alignItems: 'center', justifyContent: 'center', backgroundColor: '#1A1129DF', borderWidth: 1, borderColor: '#795839' },

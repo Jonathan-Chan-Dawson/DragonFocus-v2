@@ -25,4 +25,4 @@ The landing illustration, cavern and transparent stage atlas are separate files 
 
 ## Audio
 
-Open **Settings → General → Audio** to enable music or adjust effects and timer chimes. See the [audio plan and file guide](docs/audio.md) for the playback architecture, cue catalogue and manual checks. Run `npm test` for both game and audio tests.
+Open **Settings → General → Audio** to adjust music, effects and timer chimes. New saves start music at 20%. In an installed mobile build, allow notifications for lock-screen alerts. The speaker button beside Hide mutes or restores all audio. See the [audio plan and file guide](docs/audio.md) for the playback architecture, cue catalogue and manual checks. Run `npm test` for both game and audio tests.

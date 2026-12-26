@@ -12,11 +12,11 @@ export type AudioPreferences = {
 // Keep volume keys flat so previous saves retain their levels, including zero.
 export const DEFAULT_AUDIO_PREFERENCES: AudioPreferences = {
 	audioMuted: false,
-	musicEnabled: false,
+	musicEnabled: true,
 	effectsEnabled: true,
 	focusMusicEnabled: true,
 	chimesEnabled: true,
-	musicVolume: 0.5,
+	musicVolume: 0.2,
 	soundEffectsVolume: 0.8,
 	chimeVolume: 0.8,
 };
