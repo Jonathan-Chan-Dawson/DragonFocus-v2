@@ -1,8 +1,8 @@
 # Give each reset a purpose
 
-Design proposal only. Keep all live rates, thresholds, payouts and existing save entitlements unchanged until the pacing experiment is approved.
+Historical proposal. See [reset pacing](../BALANCE.md#reset-pacing) for the implemented rules.
 
-## Why the resets arrive together
+## Why the resets arrived together
 
 Milestone 5 opens Prestige & Deities at 100M lifetime Energy. Both reset tabs appear together. Armageddon checks 500 lifetime Dark Energy, which stays satisfied after resetting. Transcension checks 25K Dark Energy earned during this era and requires no previous Armageddon. A player can arrive with both requirements met. Raising the shared Energy gate alone could make that more likely.
 

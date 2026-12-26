@@ -40,6 +40,8 @@ export interface PomodoroStoreState {
 	shortBreakSeconds: number;
 	longBreakSeconds: number;
 	pinnedGoalIds: string[];
+	expedition?: { goalId: string; startedAt: number };
+	setExpedition: (goalId?: string) => void;
 	activeFocus?: ActiveFocus;
 	focusHistory: FocusRecord[];
 	priorFocus?: { date: string; seconds: number };
@@ -100,6 +102,7 @@ const initialState = () => ({
 	shortBreakSeconds: 5 * 60,
 	longBreakSeconds: 15 * 60,
 	pinnedGoalIds: [] as string[],
+	expedition: undefined as PomodoroStoreState['expedition'],
 	activeFocus: undefined as ActiveFocus | undefined,
 	focusHistory: [] as FocusRecord[],
 	priorFocus: undefined as PomodoroStoreState['priorFocus'],
@@ -196,6 +199,7 @@ export const createPomodoroSlice: ProductivitySlice<'pomodoro'> = (set, get) => 
 					: state.focusHistory.reduce((total, item) => item.date === focusDate ? total + item.seconds : total, state.priorFocus?.date === focusDate ? state.priorFocus.seconds : 0);
 				setSlice(current => ({
 					...initialState(),
+					expedition: current.expedition,
 					priorFocus: current.priorFocus,
 					focusHistory: record ? [record, ...current.focusHistory.slice(0, FOCUS_HISTORY_LIMIT - 1)] : current.focusHistory,
 					pinnedGoalIds: current.pinnedGoalIds,
@@ -239,6 +243,7 @@ export const createPomodoroSlice: ProductivitySlice<'pomodoro'> = (set, get) => 
 				setSlice({ shortBreakSeconds: Math.round(shortMinutes * 60), longBreakSeconds: Math.round(longMinutes * 60) });
 				return true;
 			},
+			setExpedition: goalId => setSlice({ expedition: goalId ? { goalId, startedAt: Date.now() } : undefined }),
 			pinGoal: goalId => setSlice(state => (state.pinnedGoalIds.includes(goalId) ? state : { pinnedGoalIds: [...state.pinnedGoalIds, goalId] })),
 			unpinGoal: goalId => setSlice(state => ({ pinnedGoalIds: state.pinnedGoalIds.filter(id => id !== goalId) })),
 			setActiveBoosts: boostIds => {

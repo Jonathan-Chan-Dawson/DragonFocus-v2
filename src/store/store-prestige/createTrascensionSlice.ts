@@ -1,4 +1,4 @@
-import { WORLD_CONSTANTS } from '@/constants/world.constants';
+import { transcensionGate } from './progression';
 import { decimal } from '@/utils/decimal';
 import { useProductionSpecialStore } from '../store-production-special/_useProductionSpecialStore';
 import { useProductionStore } from '../store-production/_useProductionStore';
@@ -22,7 +22,7 @@ export const createTrascensionSlice: PrestigeSlice<'commitTranscension' | 'recor
 	commitTranscension: () => {
 		const world = useWorldStore.getState();
 		const resources = world.resourceStore;
-		if (resources.totalThisTranscension.darkEnergy.lt(WORLD_CONSTANTS.transcensionDarkEnergyBase)) return false;
+		if (!transcensionGate(resources, get()).ready) return false;
 
 		const rewards = calculateTranscensionRewards(resources.totalAllTime.plasma, resources.totalAllTime.quarks, resources.totalThisTranscension.darkEnergy, get().anomaliesFromPlasma);
 		const anomalyGain = rewards.anomalies;

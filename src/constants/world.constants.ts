@@ -5,7 +5,11 @@ export const WORLD_CONSTANTS = {
 	resourceTickSeconds: 1,
 	crimsonHeartRatePerSecond: 0.5,
 	crimsonHeartDischargeRatePerSecond: 0.25,
-	armageddonDarkEnergyBase: 500,
+	armageddonDarkEnergyBase: 1_000,
+	armageddonEnergyPerRun: '1e8',
+	transcensionMilestone: 8,
+	transcensionArmageddons: 2,
+	transcensionRebuildEnergy: '1e12',
 	transcensionDarkEnergyBase: 25_000,
 	titanomachyProductionAdditivePerAge: 0.02,
 	population: {

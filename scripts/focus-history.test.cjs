@@ -157,8 +157,11 @@ test('history is bounded while lifetime work survives both prestige resets', () 
 	stats.setState({ pomodoroSessions: FOCUS_HISTORY_LIMIT, pomodoroSeconds: FOCUS_HISTORY_LIMIT });
 	timer().startCountdown(1);
 	timer().tick(60);
-	stores.world.getState().resourceStore.addResource('darkEnergy', 100_000);
-	assert.ok(stores.prestige.getState().commitArmageddon());
+	for (let run = 0; run < 2; run++) {
+		stores.world.getState().resourceStore.addResources({ energy: '1e15', darkEnergy: 12_500 });
+		assert.ok(stores.prestige.getState().commitArmageddon());
+	}
+	stores.world.getState().resourceStore.addResource('energy', '1e12');
 	assert.ok(stores.prestige.getState().commitTranscension());
 	assert.equal(timer().focusHistory.length, FOCUS_HISTORY_LIMIT);
 	assert.equal(timer().focusHistory[0].seconds, 60);

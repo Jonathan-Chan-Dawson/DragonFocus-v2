@@ -1,4 +1,4 @@
-import { WORLD_CONSTANTS } from '@/constants/world.constants';
+import { armageddonGate } from './progression';
 import { calculateGreatSacrificeMultiplier, calculateSpellMultiplier } from '@/data/calculations/formula-resources';
 import type { GoalMultiplierArchetype } from '@/types/goal-multiplier.types';
 import { decimal, decimalMax, decimalMin } from '@/utils/decimal';
@@ -6,7 +6,7 @@ import { useProductionSpecialStore } from '../store-production-special/_useProdu
 import { getDeityLevels, useProductionStore } from '../store-production/_useProductionStore';
 import { useStatsStore } from '../useStatsStore';
 import { useWorldStore } from '../store-world/_useWorldStore';
-import { initialPrestigeState, type ApocalypseType, type PrestigeSlice } from './prestige.types';
+import { initialPrestigeState, type ApocalypseType, type PrestigeSlice, type PrestigeStoreState } from './prestige.types';
 import { activeStreakCount } from '../store-online-progress/online-progress.formulas';
 
 export const APOCALYPSE_GOAL_REQUIREMENTS: Partial<Record<ApocalypseType, readonly GoalMultiplierArchetype[]>> = {
@@ -19,6 +19,42 @@ export const APOCALYPSE_GOAL_REQUIREMENTS: Partial<Record<ApocalypseType, readon
 
 export const apocalypseUnlockCost = (completedApocalypses: readonly ApocalypseType[]) =>
 	decimal(100).times(decimal(100).pow(completedApocalypses.filter(type => !['sacrifice', 'shadow'].includes(type)).length));
+
+export function previewArmageddon(prestige: Pick<PrestigeStoreState, 'selectedApocalypse' | 'completedApocalypses' | 'apocalypseLevels'>) {
+	const resources = useWorldStore.getState().resourceStore;
+	const production = useProductionStore.getState();
+	const deityLevels = getDeityLevels(production.levels, activeStreakCount() > 0);
+	const apocalypse = prestige.selectedApocalypse;
+	const enabled = prestige.completedApocalypses;
+	const baseLevel = Math.max(1, prestige.apocalypseLevels.sacrifice ?? 0);
+	const spellMultiplier = calculateSpellMultiplier(useProductionSpecialStore.getState().spells.activeSpells, 'armageddon');
+	const level = baseLevel * calculateGreatSacrificeMultiplier(deityLevels.iapetus ?? 0, resources.resources.chaosEnergy);
+	const populationAvailable = decimalMax(resources.resources.population, 0);
+	const basePlasma = resources.totalThisArmageddon.energy
+		.pow(1 / 3)
+		.times(decimal(2).pow(level))
+		.times(decimal(2).pow(deityLevels.hades ?? 0))
+		.times(decimal(1).plus(resources.resources.chaosEnergy.sqrt().times(0.001 * (deityLevels.hyperion ?? 0))))
+		.times(spellMultiplier);
+	const goalStore = production.goalMultiplierStore;
+	const combinedMultiplier = enabled.reduce((product, type) => {
+		if (type === 'sacrifice') return product;
+		const goalProduct = (APOCALYPSE_GOAL_REQUIREMENTS[type] ?? []).reduce((value, archetype) => value * goalStore.getDarkEnergyMultiplier(archetype), 1);
+		const effect = decimal(Math.max(1, goalProduct))
+			.pow(1 / 3)
+			.times(decimal(2).pow(prestige.apocalypseLevels[type] ?? 0));
+		return product.times(effect);
+	}, decimal(1));
+	const actual = decimalMin(populationAvailable, basePlasma.times(combinedMultiplier)).max(0);
+
+	const lossFraction =
+		apocalypse === 'shadow' || apocalypse === 'wrath' ? 1 - Math.pow(0.25, level)
+		: apocalypse === 'freeze' ? 1 - Math.pow(0.5, level * level)
+		: apocalypse === 'sacrifice' ? 1 - Math.pow(0.5, level)
+		: 1;
+	const casualties = decimalMin(populationAvailable, apocalypse === 'reincarnation' || apocalypse === 'invasion' ? actual : populationAvailable.times(lossFraction));
+	return { actual, casualties, level, apocalypse, enabled };
+}
 
 export const createArmageddonSlice: PrestigeSlice<'setSelectedApocalypse' | 'unlockApocalypse' | 'upgradeApocalypse' | 'respecApocalypseUpgrades' | 'commitArmageddon' | 'recordArmageddon' | 'recordApocalypse'> = (set, get) => ({
 	setSelectedApocalypse: selectedApocalypse => {
@@ -74,47 +110,10 @@ export const createArmageddonSlice: PrestigeSlice<'setSelectedApocalypse' | 'unl
 	commitArmageddon: () => {
 		const world = useWorldStore.getState();
 		const resources = world.resourceStore;
-		if (resources.totalAllTime.darkEnergy.lt(WORLD_CONSTANTS.armageddonDarkEnergyBase)) return false;
-
+		const { actual, casualties, level, apocalypse, enabled } = previewArmageddon(get());
+		if (!armageddonGate(resources, actual).ready) return false;
 		const production = useProductionStore.getState();
-		const deityLevels = getDeityLevels(production.levels, activeStreakCount() > 0);
-		const apocalypse = get().selectedApocalypse;
-		const enabled = get().completedApocalypses;
-		const baseLevel = Math.max(1, get().apocalypseLevels.sacrifice ?? 0);
-		const spellMultiplier = calculateSpellMultiplier(useProductionSpecialStore.getState().spells.activeSpells, 'armageddon');
-		const level = baseLevel * calculateGreatSacrificeMultiplier(deityLevels.iapetus ?? 0, resources.resources.chaosEnergy);
-		const populationAvailable = decimalMax(resources.resources.population, 0);
-		const basePlasma = resources.totalThisArmageddon.energy
-			.pow(1 / 3)
-			.times(decimal(2).pow(level))
-			.times(decimal(2).pow(deityLevels.hades ?? 0))
-			.times(decimal(1).plus(resources.resources.chaosEnergy.sqrt().times(0.001 * (deityLevels.hyperion ?? 0))))
-			.times(spellMultiplier);
-		const goalStore = production.goalMultiplierStore;
-		const pairs: Partial<Record<ApocalypseType, readonly GoalMultiplierArchetype[]>> = {
-			freeze: ['personal', 'scholar'],
-			wrath: ['personal', 'athlete'],
-			reincarnation: ['fellowship', 'scholar'],
-			invasion: ['fellowship', 'entrepreneur'],
-			roulette: ['entrepreneur', 'balanced'],
-		};
-		const combinedMultiplier = enabled.reduce((product, type) => {
-			if (type === 'sacrifice') return product;
-			const goalProduct = (pairs[type] ?? []).reduce((value, archetype) => value * goalStore.getDarkEnergyMultiplier(archetype), 1);
-			const effect = decimal(Math.max(1, goalProduct))
-				.pow(1 / 3)
-				.times(decimal(2).pow(get().apocalypseLevels[type] ?? 0));
-			return product.times(effect);
-		}, decimal(1));
-		const actual = decimalMin(populationAvailable, basePlasma.times(combinedMultiplier)).max(0);
 		resources.addResource('plasma', actual);
-
-		const lossFraction =
-			apocalypse === 'shadow' || apocalypse === 'wrath' ? 1 - Math.pow(0.25, level)
-			: apocalypse === 'freeze' ? 1 - Math.pow(0.5, level * level)
-			: apocalypse === 'sacrifice' ? 1 - Math.pow(0.5, level)
-			: 1;
-		const casualties = decimalMin(populationAvailable, apocalypse === 'reincarnation' || apocalypse === 'invasion' ? actual : populationAvailable.times(lossFraction));
 		resources.addPopulation(casualties.neg(), casualties);
 		if (enabled.includes('reincarnation')) world.populationStore.addZombies(casualties);
 		if (enabled.includes('invasion')) world.populationStore.addCyborgs(casualties);

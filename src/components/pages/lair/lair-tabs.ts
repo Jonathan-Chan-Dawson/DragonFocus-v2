@@ -29,12 +29,12 @@ export const UPGRADE_TABS = [
 ] as const;
 
 export const PRESTIGE_TABS = [
-	{ id: 'armageddon', label: 'Armageddon', noticeId: 'armageddon' },
-	{ id: 'transcension', label: 'Transcension', noticeId: 'transcension' },
-	{ id: 'olympians', label: 'Olympians', noticeId: 'olympians' },
-	{ id: 'titans', label: 'Titans', noticeId: 'titans' },
-	{ id: 'respec', label: 'Respec', noticeId: 'respec' },
-	{ id: 'tartarus', label: 'Titanomachy', noticeId: 'titanomachy' },
+	{ id: 'armageddon', unlockMilestone: 5, label: 'Armageddon', noticeId: 'armageddon' },
+	{ id: 'transcension', unlockMilestone: 8, label: 'Transcension', noticeId: 'transcension' },
+	{ id: 'olympians', unlockMilestone: 8, label: 'Olympians', noticeId: 'olympians' },
+	{ id: 'titans', unlockMilestone: 9, label: 'Titans', noticeId: 'titans' },
+	{ id: 'respec', unlockMilestone: 5, label: 'Respec', noticeId: 'respec' },
+	{ id: 'tartarus', unlockMilestone: 10, label: 'Titanomachy', noticeId: 'titanomachy' },
 ] as const;
 
 export type LairTab = (typeof LAIR_TABS)[number]['id'];

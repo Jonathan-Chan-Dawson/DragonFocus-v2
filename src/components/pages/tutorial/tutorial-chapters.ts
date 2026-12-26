@@ -78,8 +78,8 @@ export const TUTORIAL_CHAPTERS = [
 		label: 'Prestige',
 		title: 'Trade a run for permanent depth',
 		body: [
-			'Armageddon unlocks at Milestone 5 after enough all-time Dark Energy. It converts the current Energy run into Plasma and applies the selected Apocalypse rules.',
-			'Transcension requires 25,000 Dark Energy earned in the current Transcension. It awards Dark Plasma from that run and new Anomalies from all-time Plasma and Quarks.',
+			'Armageddon unlocks at Milestone 5 and requires 100M Energy and 1K Dark Energy earned each run, plus a living population. It converts the current Energy run into Plasma and applies the selected Apocalypse rules.',
+			'At Milestone 8, earn 25K Dark Energy this era, complete two Armageddons and rebuild to 1T Energy after the last reset. It awards Dark Plasma from that run and new Anomalies from all-time Plasma and Quarks.',
 			'Always read the reset preview. Transcension clears temporary production, Armageddon progress, active spells, monument fuel, and Heart charge while preserving explicitly permanent currencies and unlock records.',
 		],
 	},

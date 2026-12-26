@@ -1,3 +1,4 @@
+import { Expedition } from '../expeditions/Expedition';
 import { useState } from 'react';
 import { Modal, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -67,6 +68,7 @@ function Review({ onClose }: { onClose: () => void }) {
 					<Text style={styles.name}>{lights.filter(light => count >= light.at).length} of {lights.length} landmarks lit</Text>
 					<Text style={uiStyles.muted}>{next ? remaining + ' more ' + (remaining === 1 ? 'session lights ' : 'sessions light ') + next.name + '.' : 'All landmarks lit.'} Each focus day adds a star to this week’s sky.</Text>
 				</View>}
+				{!offset && <Expedition onStart={onClose} />}
 				<View style={styles.nav}>
 					<CuePressable accessibilityRole="button" accessibilityLabel="Previous week" disabled={!previous} onPress={() => turn(1)} style={styles.touch}>
 						<ShellIcon name="left" color={previous ? colors.gold : colors.line} />

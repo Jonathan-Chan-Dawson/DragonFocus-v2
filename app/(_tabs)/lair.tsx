@@ -1,3 +1,5 @@
+import { armageddonGate, transcensionGate } from '@/store/store-prestige/progression';
+import { ResetProgress } from '@/components/pages/lair/ResetProgress';
 import { localDay } from '@/store/store-productivity/focus-history';
 import { producerDiscovery } from '@/components/pages/lair/producer-discovery';
 import { ShellIcon } from '@/components/app-shell/ShellIcon';
@@ -6,6 +8,9 @@ import { playCue } from '@/audio/cues';
 import { CuePressable } from '@/components/ui/CuePressable';
 import { DragonAppScreen } from '@/components/app-shell/DragonAppScreen';
 import { ClickerList } from '@/components/pages/lair/ClickerList';
+import { DragonInsight } from '@/components/pages/lair/companion/DragonInsight';
+import { useCompanionName, useNexusLine } from '@/components/pages/lair/companion/useCompanion';
+import { heartLine } from '@/components/pages/lair/companion/voice';
 import { LairPurchaseButton, formatPurchaseCosts, missingPurchaseCosts } from '@/components/pages/lair/LairPurchaseButton';
 import { LAIR_TABS, PRESTIGE_TABS, PRODUCTION_TABS, SPECIAL_PRODUCTION_TABS, UPGRADE_TABS, type LairTab, type PrestigeTab, type ProductionTab, type SpecialProductionTab, type UpgradeTab } from '@/components/pages/lair/lair-tabs';
 import { styles } from '@/components/pages/lair/lair.styles';
@@ -15,11 +20,10 @@ import { WORLD_CONSTANTS } from '@/constants/world.constants';
 import { calculateProgressionPreview } from '@/data/calculations/progression-preview';
 import { goalMultiplierValue, goalMultiplierXpRequirement } from '@/data/calculations/formula-goal-multipliers';
 import { AMPLIFIERS, AMPLIFIER_EFFICIENCY_UPGRADES, AMPLIFIER_UNLOCK_LEVEL, APOCALYPSE_BOOST_UPGRADES, ARMAGEDDON_MONUMENTS, CRIMSON_HEART_UPGRADES, DEITIES, DRAGON_CLICKERS, FORGES, PRODUCERS, PRODUCER_GLOBAL_UPGRADES, PRODUCER_UPGRADES, RESPEC_POWERS, SPECIAL_GENERATORS, TITANS, TRANSCENSION_MONUMENTS } from '@/data/production-data';
-import { DRAGON_QUOTES } from '@/data/statistics-data/dragon-quotes';
 import { MILESTONES, milestoneForEnergy, milestoneLabel } from '@/data/world-data/milestones';
 import { useOnlineProgressStore } from '@/store/store-online-progress/_useOnlineProgressStore';
 import { usePrestigeStore } from '@/store/store-prestige/_usePrestigeStore';
-import { APOCALYPSE_GOAL_REQUIREMENTS, apocalypseUnlockCost } from '@/store/store-prestige/createArmageddonSlice';
+import { APOCALYPSE_GOAL_REQUIREMENTS, apocalypseUnlockCost, previewArmageddon } from '@/store/store-prestige/createArmageddonSlice';
 import { calculateTranscensionRewards } from '@/store/store-prestige/createTrascensionSlice';
 import { useProductionSpecialStore } from '@/store/store-production-special/_useProductionSpecialStore';
 import type { SpellConversionMode } from '@/store/store-production-special/createConvertorSlice';
@@ -40,7 +44,7 @@ import { useState } from 'react';
 import { DragonSprite, Scenery } from '@/components/ui/Scenery';
 import { confirmAction } from '@/components/ui/confirmAction';
 import { Text, TextInput, View } from 'react-native';
-import Animated, { FadeInDown, FadeOutUp, useAnimatedStyle, useSharedValue, withSequence, withSpring } from 'react-native-reanimated';
+import Animated, { FadeInDown, FadeOutUp, useAnimatedStyle, useReducedMotion, useSharedValue, withSequence, withSpring } from 'react-native-reanimated';
 import { useShallow } from 'zustand/react/shallow';
 
 const { colors } = dragonTheme;
@@ -108,6 +112,8 @@ function Nexus() {
 	const minutesLeft = nextStage ? Math.ceil((nextStage.minimumAgeDays - dragon.ageDays) * 1440) : 0;
 	const timeLeft = minutesLeft < 60 ? minutesLeft + ' min' : minutesLeft < 1440 ? Math.ceil(minutesLeft / 60) + ' hr' : Math.ceil(minutesLeft / 1440) + ' days';
 	const tap = useSharedValue(1);
+	const reduced = useReducedMotion();
+	const line = useNexusLine(dragon.stage, focused);
 	const [stageWidth, setStageWidth] = useState(0);
 	const [clickFeedback, setClickFeedback] = useState<{ id: number; x: number; y: number; energy: string; fury: string }>();
 	const animated = useAnimatedStyle(() => ({ transform: [{ scale: tap.value }] }));
@@ -116,18 +122,16 @@ function Nexus() {
 			<CuePressable
 				cue="gather"
 				accessibilityRole="button"
-				accessibilityLabel="Gather Energy from the dragon"
-				style={styles.dragonStage}
+				accessibilityLabel={`Gather Energy from ${dragon.name}, ${stage.label}. ${line ?? ''}`}
+				style={[styles.dragonStage, { paddingVertical: 12 }]}
 				onLayout={event => setStageWidth(event.nativeEvent.layout.width)}
 				onPress={event => {
-					// Reanimated shared values are intentionally mutable animation handles.
-					// eslint-disable-next-line react-hooks/immutability
-					tap.value = withSequence(withSpring(0.92), withSpring(1.04), withSpring(1));
 					const reward = worldDragon.clickDragon();
 					if (reward) {
+						if (!reduced) tap.set(withSequence(withSpring(0.94), withSpring(1.03), withSpring(1)));
 						const id = Date.now();
 						setClickFeedback({ id, x: event.nativeEvent.locationX, y: event.nativeEvent.locationY, energy: reward.energy, fury: reward.fury });
-						setTimeout(() => setClickFeedback(current => (current?.id === id ? undefined : current)), 16);
+						setTimeout(() => setClickFeedback(current => (current?.id === id ? undefined : current)), reduced ? 900 : 16);
 					}
 					return Boolean(reward);
 				}}>
@@ -136,13 +140,13 @@ function Nexus() {
 					<Text numberOfLines={1} adjustsFontSizeToFit style={styles.badgeText}>{formatDecimal(resources.energy, 2, heroFormat)} Energy</Text>
 				</View>
 				<View style={[styles.dragonHalo, { backgroundColor: COSMETIC_GLOWS[cosmetic] }]} />
-				<Animated.View style={[styles.dragonWrap, animated]}>
+				<Animated.View style={[styles.dragonWrap, { alignItems: 'center', justifyContent: 'center' }, animated]}>
 					{noSpritesMode ?
 						<ShellIcon name="lair" size={94} color={colors.gold} />
 					:	<DragonSprite stage={dragon.stage} size={218} />}
 				</Animated.View>
 				{clickFeedback ?
-					<Animated.Text key={clickFeedback.id} exiting={FadeOutUp.duration(900)} style={[styles.clickFeedback, { left: feedbackLeft(clickFeedback.x, 220, stageWidth), top: feedbackTop(clickFeedback.y) }]}>
+					<Animated.Text key={clickFeedback.id} exiting={reduced ? undefined : FadeOutUp.duration(900)} style={[styles.clickFeedback, { left: feedbackLeft(clickFeedback.x, 220, stageWidth), top: feedbackTop(clickFeedback.y) }]}>
 						+{formatDecimal(clickFeedback.energy)} Energy{currentMilestone >= 0.25 ? ` · +${formatDecimal(clickFeedback.fury, 3)} Fury` : ''}
 					</Animated.Text>
 				:	null}
@@ -150,7 +154,9 @@ function Nexus() {
 				<Text style={styles.dragonMeta}>
 					{stage.label}  ·  Tap to gather Energy
 				</Text>
+				{line && <Text style={[styles.dragonMeta, { color: colors.gold, textTransform: 'none', textAlign: 'center', fontSize: 14, paddingVertical: 5, maxWidth: '94%' }]}>“{line}”</Text>}
 			</CuePressable>
+			<DragonInsight />
 			<Card style={styles.energyHero}>
 				<SectionTitle title={nextMilestone ? "Next unlock" : "Energy production"} detail={nextMilestone ? [formatDecimal(totalAllTimeEnergy), formatDecimal(nextMilestone.energy)].join(" / ") + " lifetime Energy" : "All known milestones reached"} />
 				{nextMilestone && <ProgressBar value={totalAllTimeEnergy.div(nextMilestone.energy).times(100).toNumber()} label={"Milestone " + milestoneLabel(nextMilestone.id)} color={colors.gold} />}
@@ -532,6 +538,9 @@ const maximumAffordable = (store: Pick<ProductionStoreState, 'getCosts'>, itemId
 
 function CrimsonHeart() {
 	const minimal = useAppStore(state => state.noSpritesMode);
+	const reduced = useReducedMotion();
+	const name = useCompanionName();
+	const stage = useWorldStore(state => state.resourceStore.dragon.stage);
 	const heart = useProductionSpecialStore(useShallow(state => ({
 		charge: state.crimsonHeart.charge,
 		getMaximumCharge: state.crimsonHeart.getMaximumCharge,
@@ -539,8 +548,7 @@ function CrimsonHeart() {
 	})));
 	const upgrades = CRIMSON_HEART_UPGRADES;
 	const pulse = useSharedValue(1);
-	const [stageWidth, setStageWidth] = useState(0);
-	const [quote, setQuote] = useState<{ id: number; x: number; y: number; text: string }>();
+	const [reply, setReply] = useState<{ taps: number; text: string }>();
 	const heartStyle = useAnimatedStyle(() => ({ transform: [{ scale: pulse.value }] }));
 	const onApp = heart.getTargetCharge('idle');
 	const onPhone = heart.getTargetCharge('allowed-app');
@@ -571,21 +579,19 @@ function CrimsonHeart() {
 				<CuePressable
 					accessibilityRole="button"
 					accessibilityLabel="Listen to the Crimson Heart"
-					onLayout={event => setStageWidth(event.nativeEvent.layout.width)}
-					onPress={event => {
-						// eslint-disable-next-line react-hooks/immutability
-						pulse.value = withSequence(withSpring(0.9), withSpring(1.08), withSpring(1));
-						const text = DRAGON_QUOTES[Math.floor(Math.random() * DRAGON_QUOTES.length)] ?? 'The Heart remembers every focused second.';
-						const id = Date.now();
-						setQuote({ id, x: event.nativeEvent.locationX, y: event.nativeEvent.locationY, text });
-						setTimeout(() => setQuote(current => (current?.id === id ? undefined : current)), 1_800);
+					onPress={() => {
+						if (!reduced) pulse.set(withSequence(withSpring(0.94), withSpring(1.05), withSpring(1)));
+						if (name) setReply(previous => {
+							const taps = (previous?.taps ?? 0) + 1;
+							return { taps, text: heartLine(stage, heartPercent, maximumCharge, taps) };
+						});
 					}}
 					style={styles.heartStage}>
 					<Animated.View style={heartStyle}>{minimal ? <ShellIcon name="heart" size={106} color={colors.crimsonBright} /> : <DragonSprite stage="heart-of-chaos" size={164} />}</Animated.View>
-					{quote ?
-						<Animated.Text key={quote.id} exiting={FadeOutUp.duration(1_200)} style={[styles.heartQuote, { left: feedbackLeft(quote.x, 280, stageWidth), top: feedbackTop(quote.y) }]}>{quote.text}</Animated.Text>
-					:	null}
 				</CuePressable>
+				{name && <Text accessibilityLiveRegion="polite" style={[styles.heartQuote, { position: 'relative', width: '100%', minHeight: 36 }]}>
+					{reply ? `“${reply.text}”` : `Tap the Heart to hear ${name}.`}
+				</Text>}
 				<Text style={styles.heartNumber}>{heartPercent.toFixed(1)}%</Text>
 				<Text style={styles.heartChargeDetail}>{heart.charge.toFixed(1)} / {maximumCharge.toFixed(0)} charge</Text>
 				<ProgressBar value={heart.charge} max={maximumCharge} label={`Crimson Heart · ${heartPercent.toFixed(1)}%`} />
@@ -781,7 +787,11 @@ function Evolution() {
 }
 
 function Prestige() {
-	const [tab, setTab] = useState<PrestigeTab>('armageddon');
+	const [selected, setTab] = useState<PrestigeTab>('armageddon');
+	const milestone = milestoneForEnergy(useWorldStore(state => state.resourceStore.totalAllTime.energy));
+	const veteran = usePrestigeStore(state => state.transcensionCount > 0);
+	const available = PRESTIGE_TABS.filter(item => veteran || item.unlockMilestone <= milestone);
+	const tab = available.find(item => item.id === selected)?.id ?? 'armageddon';
 	const prestige = usePrestigeStore(
 		useShallow(state => ({
 			titanomachyActive: state.titanomachyActive,
@@ -828,8 +838,8 @@ function Prestige() {
 	const canOpenTartarus = production.isEffectActive('tartarus-unlocked') && (production.levels.kronos ?? 0) > 0;
 	return (
 		<>
-			<PageIntro eyebrow="Beyond the world" title="Prestige & Pantheons" description="Review what you will keep before resetting a run. Armageddon grants Plasma. Transcension grants Dark Plasma and Anomalies." />
-			<TabStrip tabs={PRESTIGE_TABS} value={tab} onChange={setTab} />
+			<PageIntro eyebrow="Beyond the world" title="Prestige & Pantheons" description={veteran || milestone >= 8 ? "Armageddon ends a run. Transcension ends an era." : "Transcension opens at Milestone 8. Complete two Armageddons along the way."} />
+			<TabStrip tabs={available} value={tab} onChange={setTab} />
 			{tab === 'armageddon' ?
 				<Armageddon />
 			: tab === 'transcension' ?
@@ -874,12 +884,12 @@ function Armageddon() {
 			setSelectedApocalypse: state.setSelectedApocalypse,
 		})),
 	);
-	const accumulatedEnergy = useWorldStore(state => state.resourceStore.totalThisArmageddon.energy);
-	const darkEnergyEarned = useWorldStore(state => state.resourceStore.totalAllTime.darkEnergy);
-	const plasma = useWorldStore(state => state.resourceStore.resources.plasma);
+	const resources = useWorldStore(state => state.resourceStore);
+	const plasma = resources.resources.plasma;
 	const goalLevels = useProductionStore(state => state.goalMultiplierStore.levels);
-	const darkEnergyRequired = WORLD_CONSTANTS.armageddonDarkEnergyBase;
-	const canCommit = darkEnergyEarned.gte(darkEnergyRequired);
+	const { actual, casualties } = previewArmageddon(prestige);
+	const { targets, ready: canCommit } = armageddonGate(resources, actual);
+	const loss = 'Lose about ' + formatDecimal(casualties) + ' population. Energy, fury and temporary production reset. Your focus history stays.';
 	const apocalypseNames: Record<keyof typeof prestige.apocalypseLevels, string> = {
 		sacrifice: 'Great Sacrifice',
 		shadow: 'Shadow Apocalypse',
@@ -896,10 +906,17 @@ function Armageddon() {
 	return (
 		<>
 			<Card accent="crimson">
-				<SectionTitle title="Commit Armageddon" detail={`Run ${prestige.armageddonCount + 1} · Great Sacrifice starts at Level 1 and converts Energy accumulated during this Armageddon into Plasma.`} />
-				<Text style={styles.prestigeNumber}>{formatDecimal(accumulatedEnergy)} accumulated Energy</Text>
-				<ProgressBar value={darkEnergyEarned.min(darkEnergyRequired).toNumber()} max={darkEnergyRequired} color={colors.crimsonBright} label={`${formatDecimal(darkEnergyEarned)} / ${formatDecimal(darkEnergyRequired)} Dark Energy earned all-time`} />
-				<ActionButton tone="danger" disabled={!canCommit} label={canCommit ? 'Commit Armageddon' : `Earn ${formatDecimal(decimal(darkEnergyRequired).minus(darkEnergyEarned))} more Dark Energy`} onPress={() => confirmAction("Commit Armageddon?", "End the current run and apply the selected Apocalypse. This reset cannot be undone.", [{ text: "Cancel", style: "cancel" }, { text: "Commit", style: "destructive", onPress: () => prestige.commitArmageddon() }])} />
+				<SectionTitle title={apocalypseNames[prestige.selectedApocalypse]} detail={'Run ' + (prestige.armageddonCount + 1) + ' · Collect goal rewards to earn Dark Energy.'} />
+				<ResetProgress targets={targets} />
+				<View style={styles.heartStatsRow}>
+					<Stat label="Plasma gained" value={'+' + formatDecimal(actual)} tone="gold" />
+					<Stat label="Population lost" value={formatDecimal(casualties)} tone="crimson" />
+				</View>
+				<Text style={uiStyles.muted}>{resources.resources.population.lte(0) ? 'Restore population to earn Plasma.' : 'Energy, fury and temporary production reset. You keep your focus history.'}</Text>
+				{prestige.armageddonCount >= WORLD_CONSTANTS.transcensionArmageddons && <Text style={uiStyles.body}>Another Armageddon restarts the 1T Energy rebuild for Transcension.</Text>}
+				<ActionButton tone="danger" disabled={!canCommit} label={canCommit ? 'Review Armageddon' : 'Armageddon locked'} onPress={() => confirmAction('Commit Armageddon?', 'Gain about ' + formatDecimal(actual) + ' Plasma. ' + loss + ' This cannot be undone.', [
+					{ text: 'Cancel', style: 'cancel' }, { text: 'Commit', style: 'destructive', onPress: () => prestige.commitArmageddon() },
+				])} />
 			</Card>
 			<Card>
 				<SectionTitle title="Apocalypse types" detail="A special Apocalypse remains classified until both of its required archetypes reach Goal Level 1." />
@@ -942,11 +959,10 @@ function MonumentBars() {
 	);
 }
 function Transcension() {
-	const prestige = usePrestigeStore(useShallow(state => ({ transcensionCount: state.transcensionCount, anomaliesFromPlasma: state.anomaliesFromPlasma, commitTranscension: state.commitTranscension })));
-	const resourceState = useWorldStore(useShallow(state => ({ resources: state.resourceStore.resources, totalThisTranscension: state.resourceStore.totalThisTranscension, totalAllTime: state.resourceStore.totalAllTime })));
-	const darkEnergyRequired = WORLD_CONSTANTS.transcensionDarkEnergyBase;
+	const prestige = usePrestigeStore(useShallow(state => ({ armageddonCount: state.armageddonCount, transcensionCount: state.transcensionCount, anomaliesFromPlasma: state.anomaliesFromPlasma, commitTranscension: state.commitTranscension })));
+	const resourceState = useWorldStore(state => state.resourceStore);
 	const darkEnergyEarned = resourceState.totalThisTranscension.darkEnergy;
-	const canTranscend = darkEnergyEarned.gte(darkEnergyRequired);
+	const { targets, ready: canTranscend } = transcensionGate(resourceState, prestige);
 	const rewards = calculateTranscensionRewards(resourceState.totalAllTime.plasma, resourceState.totalAllTime.quarks, darkEnergyEarned, prestige.anomaliesFromPlasma);
 	return (
 		<>
@@ -958,8 +974,11 @@ function Transcension() {
 					<Stat label="Potential Dark Plasma" value={formatDecimal(darkEnergyEarned)} tone="crimson" />
 					<Stat label="Potential Anomalies" value={formatDecimal(rewards.anomalies)} tone="gold" />
 				</View>
-				<ProgressBar value={darkEnergyEarned.min(darkEnergyRequired).toNumber()} max={darkEnergyRequired} color={colors.violet} label={`${formatDecimal(darkEnergyEarned)} / ${formatDecimal(darkEnergyRequired)} Dark Energy earned this Transcension`} />
-				<ActionButton tone="danger" disabled={!canTranscend} label={canTranscend ? 'Transcend' : `Earn ${formatDecimal(decimal(darkEnergyRequired).minus(darkEnergyEarned))} more Dark Energy`} onPress={() => confirmAction("Transcend?", "Reset this era of production and prestige for permanent currencies. This reset cannot be undone.", [{ text: "Cancel", style: "cancel" }, { text: "Transcend", style: "destructive", onPress: () => prestige.commitTranscension() }])} />
+				<ResetProgress targets={targets} />
+				<Text style={uiStyles.muted}>{prestige.armageddonCount < WORLD_CONSTANTS.transcensionArmageddons ? 'After the second Armageddon, rebuild to 1T Energy in one run.' : 'Another Armageddon restarts the Energy rebuild.'}</Text>
+				<ActionButton tone="danger" disabled={!canTranscend} label={canTranscend ? 'Review Transcension' : 'Transcension locked'} onPress={() => confirmAction('Transcend?', 'Gain ' + formatDecimal(darkEnergyEarned) + ' Dark Plasma and ' + formatDecimal(rewards.anomalies) + ' Anomalies. Temporary production, Armageddon progress, spells, fuel and Heart charge reset. This cannot be undone.', [
+					{ text: 'Cancel', style: 'cancel' }, { text: 'Transcend', style: 'destructive', onPress: () => prestige.commitTranscension() },
+				])} />
 			</Card>
 			<ItemList items={TRANSCENSION_MONUMENTS} />
 			<MonumentBars />

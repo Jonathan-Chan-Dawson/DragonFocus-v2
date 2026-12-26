@@ -1,5 +1,7 @@
 # Dragon Focus · What should come next?
 
+The weekly observatory now includes the optional Riverside expedition. Three saved focus sessions on one task or habit reveal the story. Chapters follow the latest 1,024 retained focus records. The examples below are design ideas.
+
 **My pick is a living Earth that remembers the work you did.** Start with one complete journey. Choose an actual task, focus, record what changed and see a permanent trace of that effort in the world. Keep this optional and quiet during focus. Test it with existing players before adding another currency or destination.
 
 ## A playable example

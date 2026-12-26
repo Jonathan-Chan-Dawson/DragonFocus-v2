@@ -53,3 +53,11 @@ The last milestone is at 1e146 lifetime Energy. The Singularity costs five times
 Hermes discounts compound up to 95% off new equipment. Four repair upgrades restore destroyed levels for free. The game records the discount whenever it changes between purchases. Selling returns half the discounted equipment cost, and an amplifier respec returns the full discounted amount. Refunds do not count as newly earned resources. Levels from older saves lack a discount history and use the current catalogue price for refunds.
 
 Run `node --test scripts/game.test.cjs` to check store transactions, discounts, the full amplifier unlock chain and old-save loading. The ladder test supplies the required balance for each purchase. Real-world time to reach the Void still needs playtesting.
+
+## Reset pacing
+
+Armageddon appears at Milestone 5. Each run needs 100M Energy, 1K Dark Energy and a positive Plasma payout. Spending earnings does not set the player back. Run totals clear on Armageddon.
+
+Transcension appears at Milestone 8 (1 quadrillion lifetime Energy). Players who already transcended retain access. Each era needs two Armageddons and 25K Dark Energy. After the last Armageddon, earn 1T Energy in a single run. Another Armageddon restarts that rebuild. There is no waiting period.
+
+The UI and store share the gates in [progression.ts](src/store/store-prestige/progression.ts). The preview uses the live payout calculation. Population and earnings can change while the confirmation is open. Run `node --test scripts/prestige.test.cjs` to check the boundaries.
