@@ -394,3 +394,26 @@ test('every production item has an assigned icon and upgrades retain the buildin
 		}
 	}
 });
+
+test('producer discovery shows one mystery past Bio Reactor even with earlier locks', () => {
+	const { PRODUCERS } = require('@/data/production-data');
+	const { producerDiscovery } = require('@/components/pages/lair/producer-discovery');
+	const open = ['solar-panel', 'wind-turbine', 'bio-reactor'];
+	const result = producerDiscovery(PRODUCERS, id => open.includes(id), () => false);
+	assert.deepEqual(result.active.map(p => p.id), open);
+	assert.deepEqual(result.earlier.map(p => p.id), ['lunar-panel', 'crimson-thermal-plant', 'hydro-dam']);
+	assert.equal(result.next.id, 'energy-donation-center');
+	assert.deepEqual(result.next.unlocks, [{ metric: 'dragon-age', amount: 1 }]);
+});
+
+test('temporary relocks preserve known buildings and the catalogue has a real end', () => {
+	const { PRODUCERS } = require('@/data/production-data');
+	const { producerDiscovery } = require('@/components/pages/lair/producer-discovery');
+	const result = producerDiscovery(PRODUCERS, id => id === 'solar-panel', id => id === 'lunar-panel');
+	assert.equal(result.earlier[0].id, 'lunar-panel');
+	assert.equal(result.next.id, 'wind-turbine');
+	const complete = producerDiscovery(PRODUCERS, () => true, () => false);
+	assert.equal(complete.next, undefined);
+	assert.deepEqual(complete.earlier, []);
+	assert.deepEqual(complete.active, PRODUCERS);
+});

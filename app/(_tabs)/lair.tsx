@@ -1,3 +1,4 @@
+import { producerDiscovery } from '@/components/pages/lair/producer-discovery';
 import { ShellIcon } from '@/components/app-shell/ShellIcon';
 import { ItemIcon } from '@/components/pages/lair/icons/ItemIcon';
 import { playCue } from '@/audio/cues';
@@ -339,15 +340,47 @@ function ItemList({ items, quantity = 1, revealSequentially = false, purchaseIte
 	);
 	const resources = useWorldStore(state => state.resourceStore.resources);
 	const totalAllTime = useWorldStore(state => state.resourceStore.totalAllTime);
-	const firstLockedIndex = items.findIndex(item => !store.isItemUnlocked(item.id));
-	const visibleItems = revealSequentially
+	const [showEarlier, setShowEarlier] = useState(false);
+	const known = (id: string) => (store.levels[id] ?? 0) > 0 || store.unlockedItemIds.includes(id);
+	const discovery = items[0]?.kind === 'producer' ? producerDiscovery(items, store.isItemUnlocked, known) : undefined;
+	const firstLockedIndex = discovery ? -1 : items.findIndex(item => !store.isItemUnlocked(item.id));
+	const visibleItems = discovery ? discovery.active : revealSequentially
 		? items.filter((_, index) => index === 0 || (store.levels[items[index - 1]!.id] ?? 0) > 0)
 		: items.filter((item, index) => store.isItemUnlocked(item.id) || index === firstLockedIndex);
+	const blueprint = (item: ProductionItem, next = false) => {
+		const index = items.indexOf(item);
+		const previous = items[index - 1];
+		const requirements: UnlockRequirement[] = [
+			...(item.kind === 'amplifier' && previous ? [{ metric: 'owned-item' as const, itemId: previous.id, amount: AMPLIFIER_UNLOCK_LEVEL }] : []),
+			...(item.unlocks ?? []),
+		];
+		const level = store.levels[item.id] ?? 0;
+		return <Card key={item.id} style={styles.blueprintCard}>
+			<View style={styles.blueprintHeader}>
+				<ItemIcon id={item.id} locked />
+				<View style={styles.blueprintCopy}>
+					<Text style={styles.lockedLabel}>{next ? 'NEXT DISCOVERY · LOCKED' : level ? 'LOCKED · LEVEL ' + formatDecimal(level, 0) : 'LOCKED'}</Text>
+					<Text style={styles.lockedName}>{next ? 'Unknown building' : item.name}</Text>
+				</View>
+			</View>
+			{requirements.length ? requirements.map((requirement, i) => {
+				const { label, value, progress } = blueprintRequirementProgress(requirement, store, resources, totalAllTime);
+				const binary = requirement.metric === 'check-out' || requirement.metric === 'check-in';
+				return <View key={i} style={styles.blueprintRequirement}>
+					<View style={styles.blueprintRequirementRow}>
+						<Text style={styles.blueprintRequirementLabel}>{label}</Text>
+						{!binary && <Text style={styles.blueprintRequirementProgress}>{value}</Text>}
+					</View>
+					{!binary && <ProgressBar value={progress} color={progress >= 100 ? colors.green : colors.violet} />}
+				</View>;
+			}) : <Text style={styles.blueprintRequirementLabel}>Unlock the preceding discovery.</Text>}
+		</Card>;
+	};
 	return (
 		<View style={styles.itemList}>
 			{visibleItems.map((item, index) => {
 				const level = store.levels[item.id] ?? 0;
-				const unlocked = store.isItemUnlocked(item.id);
+				if (!discovery && !store.isItemUnlocked(item.id)) return blueprint(item);
 				const requestedCount = quantity === 999 ? maximumAffordable(store, item.id, resources) : quantity;
 				const remainingLevels = item.maxLevel === undefined ? Number.POSITIVE_INFINITY : Math.max(0, item.maxLevel - level);
 				const count = Math.min(requestedCount, remainingLevels);
@@ -362,88 +395,70 @@ function ItemList({ items, quantity = 1, revealSequentially = false, purchaseIte
 				const forgeSlotsFull = !forged && forgedIds.length >= Math.min(3, forgeLevel);
 				const itemRate = item.kind === 'producer' && 'baseProduction' in item ? decimal(item.baseProduction).times(level) : decimal(0);
 				const itemAmplification = item.kind === 'amplifier' && 'amplification' in item ? decimal(item.amplification).times(level) : decimal(0);
-				const blueprintRequirements: UnlockRequirement[] = [
-					...(item.kind === 'amplifier' && index > 0 ? [{ metric: 'owned-item' as const, itemId: items[index - 1]!.id, amount: AMPLIFIER_UNLOCK_LEVEL }] : []),
-					...(item.unlocks ?? []),
-				];
 				return (
 					<Animated.View key={item.id} entering={FadeInDown.delay(Math.min(index * 25, 250))}>
-						{!unlocked ?
-							<Card accent="violet" style={styles.blueprintCard}>
-								<View style={styles.blueprintHeader}>
-									<ItemIcon id={item.id} locked />
-									<View style={styles.blueprintCopy}>
-										<Text style={styles.itemLevel}>LOCKED BLUEPRINT</Text>
-										<Text style={styles.itemName}>{item.name}</Text>
-									</View>
-								</View>
-								{blueprintRequirements.length ? blueprintRequirements.map((requirement, requirementIndex) => {
-									const requirementProgress = blueprintRequirementProgress(requirement, store, resources, totalAllTime);
-									return (
-										<View key={`${item.id}-requirement-${requirementIndex}`} style={styles.blueprintRequirement}>
-											<View style={styles.blueprintRequirementRow}>
-												<Text style={styles.blueprintRequirementLabel}>{requirementProgress.label}</Text>
-												<Text style={styles.blueprintRequirementProgress}>{requirementProgress.value}</Text>
-											</View>
-											<ProgressBar value={requirementProgress.progress} max={100} color={requirementProgress.progress >= 100 ? colors.green : colors.violet} />
-										</View>
-									);
-								}) : <Text style={styles.blueprintRequirementLabel}>Unlock the preceding discovery.</Text>}
-							</Card>
-						:	<Card style={styles.itemCard}>
-								<View style={[styles.itemRow, reverseItemLayout && styles.itemRowReversed]}>
-									<ItemIcon id={item.id} />
-									<View style={styles.itemCopy}>
-										<Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={styles.itemLevel}>
-											LEVEL {formatDecimal(level, 0)}{item.maxLevel === undefined ? '' : ` / ${formatDecimal(item.maxLevel, 0)}`}
+						<Card style={styles.itemCard}>
+							<View style={[styles.itemRow, reverseItemLayout && styles.itemRowReversed]}>
+								<ItemIcon id={item.id} />
+								<View style={styles.itemCopy}>
+									<Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={styles.itemLevel}>
+										LEVEL {formatDecimal(level, 0)}{item.maxLevel === undefined ? '' : ` / ${formatDecimal(item.maxLevel, 0)}`}
+									</Text>
+									<Text style={styles.itemName}>
+										{progress && item.kind === 'producer' ? getProducerDisplayName(item as (typeof PRODUCERS)[number], progress) : item.name}
+									</Text>
+									<Text style={uiStyles.muted}>
+										{item.description}
+									</Text>
+									{item.kind === 'producer' ?
+										<Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.62} style={styles.metric}>
+											Base · {formatDecimal(itemRate)} Energy / 100 ticks
 										</Text>
-										<Text style={styles.itemName}>
-											{progress && item.kind === 'producer' ? getProducerDisplayName(item as (typeof PRODUCERS)[number], progress) : item.name}
-										</Text>
-										<Text style={uiStyles.muted}>
-											{item.description}
-										</Text>
-										{item.kind === 'producer' ?
-											<Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.62} style={styles.metric}>
-												Base · {formatDecimal(itemRate)} Energy / 100 ticks
-											</Text>
-										:	null}
-										{item.kind === 'amplifier' ?
-											<Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.62} style={styles.metric}>
-												Base boost · +{formatDecimal(itemAmplification)}
-											</Text>
-										:	null}
-									</View>
-								</View>
-								<View style={[styles.purchaseRow, reverseItemLayout && styles.itemRowReversed]}>
-									<Text style={styles.cost}>{maxed ? 'Maximum level reached' : formatPurchaseCosts(costs) || 'Free'}</Text>
-									<View style={styles.itemActions}>
-										{maxed ? null : <LairPurchaseButton
-											compact
-											label={item.kind === 'deity' || item.kind === 'titan' ? (level > 0 ? 'Upgrade' : 'Summon') : item.maxLevel === 1 ? 'Unlock' : quantity === 999 ? `Buy MAX (${formatDecimal(count, 0)})` : `Buy ${formatDecimal(count, 0)}`}
-											disabled={!count || !store.canPurchase(item.id) || missing.length > 0}
-											missing={missing}
-											onPress={() => (purchaseItem ?? store.purchase)(item.id, count)}
-										/>}
-									{level > 0 && (item.kind === 'producer' || item.kind === 'amplifier') ?
-											<ActionButton cue="purchase" compact tone="quiet" label="Sell 1" onPress={() => store.sell(item.id, 1)} />
-										:	null}
-									{forgeTarget && level > 0 && forgeLevel > 0 ?
-										<ActionButton
-											compact
-											tone={forged ? 'secondary' : 'quiet'}
-											disabled={forgeSlotsFull}
-											label={forged ? 'Forged' : forgeSlotsFull ? 'Forge slots full' : 'Forge'}
-											onPress={() => store.setForgedTargets(forgeTarget, forged ? forgedIds.filter(id => id !== item.id) : [...forgedIds, item.id])}
-										/>
 									:	null}
-									</View>
+									{item.kind === 'amplifier' ?
+										<Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.62} style={styles.metric}>
+											Base boost · +{formatDecimal(itemAmplification)}
+										</Text>
+									:	null}
 								</View>
-							</Card>
-						}
+							</View>
+							<View style={[styles.purchaseRow, reverseItemLayout && styles.itemRowReversed]}>
+								<Text style={styles.cost}>{maxed ? 'Maximum level reached' : formatPurchaseCosts(costs) || 'Free'}</Text>
+								<View style={styles.itemActions}>
+									{maxed ? null : <LairPurchaseButton
+										compact
+										label={item.kind === 'deity' || item.kind === 'titan' ? (level > 0 ? 'Upgrade' : 'Summon') : item.maxLevel === 1 ? 'Unlock' : quantity === 999 ? `Buy MAX (${formatDecimal(count, 0)})` : `Buy ${formatDecimal(count, 0)}`}
+										disabled={!count || !store.canPurchase(item.id) || missing.length > 0}
+										missing={missing}
+										onPress={() => (purchaseItem ?? store.purchase)(item.id, count)}
+									/>}
+								{level > 0 && (item.kind === 'producer' || item.kind === 'amplifier') ?
+										<ActionButton cue="purchase" compact tone="quiet" label="Sell 1" onPress={() => store.sell(item.id, 1)} />
+									:	null}
+								{forgeTarget && level > 0 && forgeLevel > 0 ?
+									<ActionButton
+										compact
+										tone={forged ? 'secondary' : 'quiet'}
+										disabled={forgeSlotsFull}
+										label={forged ? 'Forged' : forgeSlotsFull ? 'Forge slots full' : 'Forge'}
+										onPress={() => store.setForgedTargets(forgeTarget, forged ? forgedIds.filter(id => id !== item.id) : [...forgedIds, item.id])}
+									/>
+								:	null}
+								</View>
+							</View>
+						</Card>
 					</Animated.View>
 				);
 			})}
+			{discovery?.next && blueprint(discovery.next, true)}
+			{!!discovery?.earlier.length && <>
+				<CuePressable accessibilityRole="button" accessibilityState={{ expanded: showEarlier }} onPress={() => setShowEarlier(!showEarlier)} style={styles.earlier}>
+					<ShellIcon name="lock" size={16} color={colors.muted} />
+					<Text style={styles.blueprintRequirementLabel}>Earlier blueprints ({discovery.earlier.length})</Text>
+					<ShellIcon name={showEarlier ? 'up' : 'down'} size={16} color={colors.muted} />
+				</CuePressable>
+				{showEarlier && discovery.earlier.map(item => blueprint(item))}
+			</>}
 		</View>
 	);
 }
@@ -460,8 +475,8 @@ const blueprintRequirementProgress = (requirement: UnlockRequirement, store: Blu
 	switch (requirement.metric) {
 		case 'milestone':
 			return { label: `Reach Milestone ${milestoneLabel(requirement.amount ?? 0)}`, value: `${milestoneLabel(store.unlockState.milestone)} / ${milestoneLabel(requirement.amount ?? 0)}`, progress: progress(store.unlockState.milestone, requirement.amount ?? 0) };
-		case 'check-in': return complete("Complete today's Check-In survey", store.unlockState.checkInCompleted);
-		case 'check-out': return complete("Complete today's Check-Out survey", store.unlockState.checkOutCompleted);
+		case 'check-in': return complete("Complete today’s check-in", store.unlockState.checkInCompleted);
+		case 'check-out': return complete("Complete today’s check-out", store.unlockState.checkOutCompleted);
 		case 'pomodoro-minutes': return count('Total Pomodoro focus minutes', store.unlockState.pomodoroMinutes);
 		case 'pomodoro-sessions': return count('Completed Pomodoro sessions', store.unlockState.pomodoroSessions);
 		case 'completed-goals': return count('Completed goals', store.unlockState.completedGoals);
