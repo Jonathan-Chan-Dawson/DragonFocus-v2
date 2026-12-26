@@ -20,8 +20,6 @@ export interface StatsStoreState {
 	goalsByCategory: Record<string, number>;
 	pomodoroSessions: number;
 	pomodoroSeconds: number;
-	runStartedAtFocusSeconds: number;
-	eraStartedAtFocusSeconds: number;
 	longestPomodoroSeconds: number;
 	longestHabitStreak: number;
 	checkIns: number;
@@ -48,8 +46,6 @@ const initialState = () => ({
 	goalsByCategory: {},
 	pomodoroSessions: 0,
 	pomodoroSeconds: 0,
-	runStartedAtFocusSeconds: 0,
-	eraStartedAtFocusSeconds: 0,
 	longestPomodoroSeconds: 0,
 	longestHabitStreak: 0,
 	checkIns: 0,
@@ -112,11 +108,7 @@ export const useStatsStore = create<StatsStoreState>()(
 				get().refreshAchievements();
 			},
 			recordPrestige: kind => {
-				set(state => ({
-					runStartedAtFocusSeconds: state.pomodoroSeconds,
-					...(kind === 'armageddon' ? { armageddons: state.armageddons + 1 }
-						: { transcensions: state.transcensions + 1, eraStartedAtFocusSeconds: state.pomodoroSeconds }),
-				}));
+				set(state => (kind === 'armageddon' ? { armageddons: state.armageddons + 1 } : { transcensions: state.transcensions + 1 }));
 				get().refreshAchievements();
 			},
 			recordDragonDeath: entry => set(state => ({ dragonGraveyard: [entry, ...state.dragonGraveyard] })),

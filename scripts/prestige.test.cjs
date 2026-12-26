@@ -3,14 +3,14 @@ const assert = require('node:assert/strict');
 require('./test-runtime.cjs');
 
 const { appStoreSlices: stores } = require('@/store/useAppStore');
-const { armageddonGate, transcensionGate, runMinutes, eraMinutes } = require('@/store/store-prestige/progression');
+const { armageddonGate, transcensionGate } = require('@/store/store-prestige/progression');
 const { previewArmageddon } = require('@/store/store-prestige/createArmageddonSlice');
 const { calculateTranscensionRewards } = require('@/store/store-prestige/createTrascensionSlice');
 const wallet = () => stores.world.getState().resourceStore;
 const prestige = stores.prestige.getState;
 const shop = stores.production.getState;
-const armageddon = () => armageddonGate(wallet(), previewArmageddon(prestige()).actual, runMinutes(stores.stats.getState()));
-const transcension = () => transcensionGate(wallet(), prestige(), eraMinutes(stores.stats.getState()));
+const armageddon = () => armageddonGate(wallet(), previewArmageddon(prestige()).actual);
+const transcension = () => transcensionGate(wallet(), prestige());
 
 beforeEach(() => {
 	for (const store of Object.values(stores)) store.setState(store.getInitialState(), true);
@@ -23,17 +23,15 @@ function blocked(action) {
 }
 
 function run(energy, darkEnergy) {
-	stores.stats.getState().recordPomodoro(500 * 60);
 	wallet().addResources({ energy, darkEnergy });
 	assert.equal(armageddon().ready, true);
 	assert.equal(prestige().commitArmageddon(), true);
 }
 
 test('Armageddon needs earned M5 Energy, 1,000 Dark Energy this run and a positive payout', () => {
-	stores.stats.getState().recordPomodoro(100 * 60);
 	wallet().addResources({ energy: 99_999_999, darkEnergy: 1_000 });
 	wallet().addConvertedResource('energy', 1);
-	assert.deepEqual(armageddon().targets.map(target => target.met), [false, true, true]);
+	assert.deepEqual(armageddon().targets.map(target => target.met), [false, true]);
 	blocked(prestige().commitArmageddon);
 	wallet().addResource('energy', 1);
 	wallet().setResource('population', 0);
@@ -47,11 +45,10 @@ test('Armageddon needs earned M5 Energy, 1,000 Dark Energy this run and a positi
 });
 
 test('spending does not delay Armageddon, and preview matches Plasma, casualties and reset losses', () => {
-	stores.stats.getState().recordPomodoro(100 * 60);
 	wallet().addResources({ energy: '1e8', darkEnergy: 999, fury: 20 });
 	assert.equal(shop().purchase('solar-panel'), true);
 	shop().setLevel('bigger-clicks', 3);
-	assert.deepEqual(armageddon().targets.map(target => target.met), [true, false, true]);
+	assert.deepEqual(armageddon().targets.map(target => target.met), [true, false]);
 	blocked(prestige().commitArmageddon);
 	wallet().addResource('darkEnergy', 1);
 	assert.equal(wallet().spendResource('darkEnergy', 100), true);
@@ -67,7 +64,7 @@ test('spending does not delay Armageddon, and preview matches Plasma, casualties
 	assert.ok(wallet().totalThisTranscension.darkEnergy.eq(1_000));
 	assert.equal(stores.world.getState().destructionStore.lastDestroyed, 1);
 	assert.equal(shop().levels['bigger-clicks'], 3);
-	assert.deepEqual(armageddon().targets.map(target => target.percent), [0, 0, 0]);
+	assert.deepEqual(armageddon().targets.map(target => target.percent), [0, 0]);
 	blocked(prestige().commitArmageddon);
 	wallet().addResource('energy', '1e15');
 	blocked(prestige().commitArmageddon);
@@ -80,7 +77,7 @@ test('M8 discovery requires lifetime Energy even after two runs and a full rebui
 	wallet().addResource('energy', 999_999_799_999_999);
 	assert.ok(wallet().totalAllTime.energy.lt(1e15));
 	assert.equal(transcension().discovered, false);
-	assert.deepEqual(transcension().targets.map(target => target.met), [false, true, true, true, true]);
+	assert.deepEqual(transcension().targets.map(target => target.met), [false, true, true, true]);
 	blocked(prestige().commitTranscension);
 	wallet().addResource('energy', 1);
 	assert.ok(wallet().totalAllTime.energy.eq(1e15));
@@ -90,12 +87,11 @@ test('M8 discovery requires lifetime Energy even after two runs and a full rebui
 
 test('surplus Energy before the second Armageddon never counts as the final rebuild', () => {
 	run('1e15', 25_000);
-	stores.stats.getState().recordPomodoro(500 * 60);
 	wallet().addResources({ energy: '1e12', darkEnergy: 1_000 });
-	assert.deepEqual(transcension().targets.map(target => target.percent), [50, 100, 100]);
+	assert.deepEqual(transcension().targets.map(target => target.percent), [50, 100]);
 	blocked(prestige().commitTranscension);
 	assert.equal(prestige().commitArmageddon(), true);
-	assert.deepEqual(transcension().targets.map(target => target.percent), [100, 100, 100, 0]);
+	assert.deepEqual(transcension().targets.map(target => target.percent), [100, 100, 0]);
 	wallet().addResource('energy', 999_999_999_999);
 	blocked(prestige().commitTranscension);
 	wallet().addResource('energy', 1);
@@ -112,7 +108,7 @@ test('two eras pay only new Anomalies and each era’s earned Dark Energy once',
 		run('1e15', 12_500);
 		run('1e8', 12_499);
 		wallet().addResource('energy', '1e12');
-		assert.deepEqual(transcension().targets.map(target => target.met), [true, false, true, true]);
+		assert.deepEqual(transcension().targets.map(target => target.met), [true, false, true]);
 		blocked(prestige().commitTranscension);
 		wallet().addResource('darkEnergy', 1);
 		assert.equal(wallet().spendResource('darkEnergy', 5_000), true);
@@ -153,24 +149,4 @@ test('an older save with prior Transcensions keeps discovery but must still earn
 	assert.ok(wallet().totalAllTime.energy.lt(1e15));
 	assert.equal(prestige().commitTranscension(), true);
 	assert.equal(prestige().transcensionCount, 2);
-});
-
-test('shopping cannot bypass saved minutes, and each reset starts the right clock', () => {
-	const focus = seconds => stores.stats.getState().recordPomodoro(seconds);
-	for (let i = 0; i < 2; i++) {
-		wallet().addResources({ energy: '1e15', darkEnergy: 12500 });
-		focus(5999);
-		blocked(prestige().commitArmageddon);
-		focus(1);
-		assert.ok(prestige().commitArmageddon());
-		assert.equal(runMinutes(stores.stats.getState()), 0);
-	}
-	wallet().addResource('energy', '1e12');
-	assert.equal(eraMinutes(stores.stats.getState()), 200);
-	focus(800 * 60 - 1);
-	blocked(prestige().commitTranscension);
-	focus(1);
-	assert.ok(prestige().commitTranscension());
-	assert.equal(eraMinutes(stores.stats.getState()), 0);
-	assert.equal(runMinutes(stores.stats.getState()), 0);
 });

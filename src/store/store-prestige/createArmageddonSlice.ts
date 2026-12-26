@@ -1,4 +1,4 @@
-import { armageddonGate, runMinutes } from './progression';
+import { armageddonGate } from './progression';
 import { calculateGreatSacrificeMultiplier, calculateSpellMultiplier } from '@/data/calculations/formula-resources';
 import type { GoalMultiplierArchetype } from '@/types/goal-multiplier.types';
 import { decimal, decimalMax, decimalMin } from '@/utils/decimal';
@@ -111,7 +111,7 @@ export const createArmageddonSlice: PrestigeSlice<'setSelectedApocalypse' | 'unl
 		const world = useWorldStore.getState();
 		const resources = world.resourceStore;
 		const { actual, casualties, level, apocalypse, enabled } = previewArmageddon(get());
-		if (!armageddonGate(resources, actual, runMinutes(useStatsStore.getState())).ready) return false;
+		if (!armageddonGate(resources, actual).ready) return false;
 		const production = useProductionStore.getState();
 		resources.addResource('plasma', actual);
 		resources.addPopulation(casualties.neg(), casualties);

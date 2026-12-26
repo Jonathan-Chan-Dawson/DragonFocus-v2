@@ -241,10 +241,7 @@ test('all twelve growth stages have artwork and the first hatch takes 25 active 
 	assert.equal(dragonStageForAge(25 / 1440), 'hatchling');
 });
 
-test('only saved minutes earn the opening bridge and later focus rewards', t => {
-	const before = appStoreSlices.stats.getState();
-	t.after(() => appStoreSlices.stats.setState(before, true));
-	before.reset();
+test('focus grants opening Energy only once and only for saved full minutes', () => {
 	const world = appStoreSlices.world.getState;
 	world().reset();
 	state().resetProductivity();
@@ -259,13 +256,13 @@ test('only saved minutes earn the opening bridge and later focus rewards', t => 
 	timer().endSession(true);
 	assert.equal(energy(), 10);
 	timer().startCountdown(5);
-	assert.equal(timer().tick(300).gains.energy, '1040');
-	assert.equal(energy(), 1050);
+	assert.equal(timer().tick(300).gains.energy, '40');
+	assert.equal(energy(), 50);
 	assert.ok(world().resourceStore.spendResource('energy', 25));
 	timer().startCountdown(1);
 	timer().tick(60);
-	assert.equal(energy(), 2050);
-	assert.equal(world().resourceStore.resources.energy.toNumber(), 2025);
+	assert.equal(energy(), 50);
+	assert.equal(world().resourceStore.resources.energy.toNumber(), 25);
 });
 
 // Exercise each economy scenario against fresh stores and restore other tests' data.

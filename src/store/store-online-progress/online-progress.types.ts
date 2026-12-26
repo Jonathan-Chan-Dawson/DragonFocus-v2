@@ -10,7 +10,7 @@ export interface OnlineProgressStoreState {
 	calculateAmplification: () => ReturnType<typeof decimal>;
 	calculateOtherEnergyMultipliers: () => ReturnType<typeof decimal>;
 	calculatePopulationProgress: (options: PopulationProgressionOptions) => ReturnType<typeof decimal>;
-	tickWorld: (seconds?: number, source?: 'clock' | 'dragon-click') => void;
+	tickWorld: (seconds?: number) => void;
 	giveOfflineProgress: () => number;
 	reset: () => void;
 }

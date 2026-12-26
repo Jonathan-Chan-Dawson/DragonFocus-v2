@@ -6,8 +6,6 @@ export const WORLD_CONSTANTS = {
 	crimsonHeartRatePerSecond: 0.5,
 	crimsonHeartDischargeRatePerSecond: 5,
 	crimsonHeartSessionDischargeRatePerSecond: 0.25,
-	armageddonFocusMinutes: 100,
-	transcensionFocusMinutes: 1_000,
 	armageddonDarkEnergyBase: 1_000,
 	armageddonEnergyPerRun: '1e8',
 	transcensionMilestone: 8,

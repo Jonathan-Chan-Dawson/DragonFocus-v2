@@ -1,4 +1,3 @@
-import { fleetOutput } from '@/data/calculations/focus-economy';
 import { WORLD_CONSTANTS } from '@/constants/world.constants';
 import { armageddonPower, naturalPopulationScale } from '@/data/calculations/formula-game';
 import { calculateAverageCrimsonHeartCharge, calculateFuryChange, calculateShieldAbsorption, calculateTimedSpellMultiplier, calculateTitanomachyMultiplier } from '@/data/calculations/formula-resources';
@@ -63,7 +62,7 @@ const triggerDragonDeath = (reason: 'fury' | 'population') => {
 
 /** Coordinates one closed-form online or offline progression interval. */
 export const createOnlineTickSlice: OnlineProgressSlice<'tickWorld' | 'giveOfflineProgress' | 'reset'> = (set, get) => ({
-	tickWorld: (seconds = 1, source = 'clock') => {
+	tickWorld: (seconds = 1) => {
 		if (!Number.isFinite(seconds) || seconds <= 0) return;
 		const world = useWorldStore.getState();
 		const options = world.optionsStore;
@@ -81,11 +80,11 @@ export const createOnlineTickSlice: OnlineProgressSlice<'tickWorld' | 'giveOffli
 			!pomodoro.isPaused && (pomodoro.status === 'countdown-active' || pomodoro.status === 'countdown-break') ? pomodoro.secondsRemaining : 0;
 		const heartDelayBoundary = !pomodoro.isPaused && pomodoro.status !== 'idle' && pomodoro.elapsedSeconds < 5 ? 5 - pomodoro.elapsedSeconds : 0;
 		const breakHeartBoundary = !pomodoro.isPaused && pomodoro.status === 'countdown-break' && pomodoro.elapsedSeconds < 5 * 60 ? 5 * 60 - pomodoro.elapsedSeconds : 0;
-		const timedBoundaries = [...Object.values(monuments.fuelSeconds), special.incinerator.fuelSeconds, ...(source === 'clock' ? [pomodoroBoundary, heartDelayBoundary, breakHeartBoundary] : [])].filter(boundary => boundary > 0 && boundary < seconds);
+		const timedBoundaries = [...Object.values(monuments.fuelSeconds), special.incinerator.fuelSeconds, pomodoroBoundary, heartDelayBoundary, breakHeartBoundary].filter(boundary => boundary > 0 && boundary < seconds);
 		if (timedBoundaries.length) {
 			const boundary = Math.min(...timedBoundaries);
-			get().tickWorld(boundary, source);
-			get().tickWorld(seconds - boundary, source);
+			get().tickWorld(boundary);
+			get().tickWorld(seconds - boundary);
 			return;
 		}
 
@@ -116,7 +115,7 @@ export const createOnlineTickSlice: OnlineProgressSlice<'tickWorld' | 'giveOffli
 			special.spells.tickSpells(seconds);
 			special.incinerator.tick(seconds);
 			monuments.tickMonuments(seconds);
-			if (source === 'clock') productivity.pomodoro.tick(seconds);
+			productivity.pomodoro.tick(seconds);
 			return;
 		}
 		if (resources.resources.population.lte(0)) {
@@ -125,7 +124,7 @@ export const createOnlineTickSlice: OnlineProgressSlice<'tickWorld' | 'giveOffli
 			special.spells.tickSpells(seconds);
 			special.incinerator.tick(seconds);
 			monuments.tickMonuments(seconds);
-			if (source === 'clock') productivity.pomodoro.tick(seconds);
+			productivity.pomodoro.tick(seconds);
 			set({ lastTickAt: new Date().toISOString() });
 			return;
 		}
@@ -141,9 +140,7 @@ export const createOnlineTickSlice: OnlineProgressSlice<'tickWorld' | 'giveOffli
 		const heartAtStart = special.crimsonHeart.charge;
 		const heartTarget = special.crimsonHeart.getTargetCharge(activity);
 		const heartRate = heartTarget < heartAtStart ? special.crimsonHeart.getDischargeRate(activity) : special.crimsonHeart.getChargeRate();
-		// During the five-second handoff, keep the existing charge without starting the break boost early.
-		const startingBreak = pomodoro.status === 'countdown-break' && !pomodoro.isPaused && pomodoro.elapsedSeconds < 5;
-		const nextHeart = startingBreak && heartTarget < heartAtStart ? heartAtStart : special.crimsonHeart.tick(activity, seconds);
+		const nextHeart = special.crimsonHeart.tick(activity, seconds);
 		const averageHeart = calculateAverageCrimsonHeartCharge(heartAtStart, nextHeart, seconds, heartRate);
 		const extraGoals = Math.max(0, goals.incompleteHabits.length - 20) + Math.max(0, goals.incompleteTasks.length - 20);
 		const lateGoals = [...goals.incompleteHabits, ...goals.incompleteTasks].filter(goal => goal.dueAt && Date.parse(goal.dueAt) < Date.now()).length;
@@ -166,7 +163,7 @@ export const createOnlineTickSlice: OnlineProgressSlice<'tickWorld' | 'giveOffli
 		const furyBand = furyBandFor(nextFury, furyThreshold, maxFury);
 		const productionBlocked = furyBand === 'angry' || furyBand === 'critical' || furyBand === 'supernova' || mode === 'lock-in' || activity === 'blocked-app';
 		const heartMultiplier = productionBlocked ? 0 : averageHeart * titanomachyMultiplier;
-		const producerOutput = get().calculateProducerEnergy(1, 1, activity);
+		const producerOutput = get().calculateProducerEnergy(seconds, heartMultiplier, activity);
 		const amplification = get().calculateAmplification();
 		const goalMultiplier = decimal(production.goalMultiplierStore.getProductionMultiplier());
 		const otherMultipliers = get()
@@ -174,8 +171,7 @@ export const createOnlineTickSlice: OnlineProgressSlice<'tickWorld' | 'giveOffli
 			.times(pomodoroMultiplier(production.levels, activity, 'energy-boost', 'dual-boost', 'trio-boost'))
 			.times(monuments.isMonumentActive('aether') ? 2 * Math.pow(1.5, monuments.upgradeLevels.aether) : 1)
 			.times(calculateTimedSpellMultiplier(activeSpells, 'energy', seconds));
-		const energy = fleetOutput(producerOutput.times(amplification), stats.pomodoroSeconds)
-			.times(seconds).times(heartMultiplier).times(goalMultiplier).times(otherMultipliers);
+		const energy = producerOutput.times(amplification).times(goalMultiplier).times(otherMultipliers);
 
 		const darkGenerator = SPECIAL_GENERATORS.find(generator => generator.id === 'dark-generator')!;
 		const plasmaGenerator = SPECIAL_GENERATORS.find(generator => generator.id === 'plasma-generator')!;
@@ -264,7 +260,7 @@ export const createOnlineTickSlice: OnlineProgressSlice<'tickWorld' | 'giveOffli
 			triggerDragonDeath(furyBand === 'supernova' ? 'fury' : 'population');
 			resources.setResource('chaosEnergy', resources.resources.chaosEnergy.div(10));
 		}
-		if (source === 'clock') productivity.pomodoro.tick(seconds);
+		productivity.pomodoro.tick(seconds);
 
 		special.spells.tickSpells(seconds);
 		special.incinerator.tick(seconds);
