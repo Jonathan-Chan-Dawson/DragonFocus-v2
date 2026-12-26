@@ -50,6 +50,15 @@ test('chimes can remain enabled alone, master mute silences all channels', () =>
 	assert.equal(trackFor(muted, idle), null);
 });
 
+test('pause and resume are quieter than the unchanged completion bell', () => {
+	const full = { ...defaults, chimeVolume: 1 };
+	const paused = { ...working, isPaused: true };
+	for (const cue of [timerCue(working, paused), timerCue(paused, working)]) {
+		assert.ok(cueVolume(full, cue) > 0 && cueVolume(full, cue) <= 0.25);
+	}
+	assert.equal(cueVolume(full, 'bell'), 0.9);
+});
+
 test('a timer rings on expiry or save, never on a tick or discard', () => {
 	assert.equal(timerCue(idle, working), 'start');
 	assert.equal(timerCue(working, { ...working, secondsRemaining: 11 }), null);

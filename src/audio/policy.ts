@@ -25,7 +25,7 @@ export function timerCue(before: Timer, after: Timer): Cue | null {
 
 const levels: Record<Cue, number> = {
 	tap: 0.32, select: 0.45, gather: 0.4, purchase: 0.55, reward: 0.65,
-	awaken: 0.85, start: 0.52, pause: 0.45, bell: 0.9,
+	awaken: 0.85, start: 0.22, pause: 0.18, bell: 0.9,
 };
 
 export function cueVolume(settings: AudioPreferences, cue: Cue) {

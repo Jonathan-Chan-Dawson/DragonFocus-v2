@@ -27,7 +27,7 @@ const modeCopy: Record<FocusMode, { eyebrow: string; title: string; detail: stri
 
 export default function FocusSessionRoute() {
 	const [confirm, setConfirm] = useState(false);
-	const [more, setMore] = useState(false);
+	const [showStats, setShowStats] = useState(false);
 	const { width, height, fontScale } = useWindowDimensions();
 	const stackTitle = width < 375 * Math.max(1, fontScale);
 	const diameter = Math.max(220, Math.min(326, width - 52, height * 0.43));
@@ -87,22 +87,22 @@ export default function FocusSessionRoute() {
 					: <Text accessibilityRole="timer" numberOfLines={1} adjustsFontSizeToFit style={[styles.timer, { fontSize: diameter * 0.182 }]}>{formatClock(countUp ? seconds : Math.ceil(seconds))}</Text>}
 					<Text accessibilityLiveRegion="polite" style={styles.eyebrow}>{pomodoro.isPaused ? 'PAUSED' : pomodoro.timerHidden ? 'FOCUSING' : countUp ? 'ELAPSED' : 'REMAINING'}</Text>
 				</Animated.View>
-				{more && mode !== 'wall' && !pomodoro.controlsHidden && <Text style={styles.detail}>{copy.detail}</Text>}
+				{mode !== 'wall' && !pomodoro.controlsHidden && <Text style={styles.detail}>{copy.detail}</Text>}
 				{!pomodoro.controlsHidden ?
 					<View style={styles.controls}>
-						<TimerActions expanded={more} onToggle={() => setMore(!more)} />
-						{more && mode !== 'wall' && !countUp &&
+						<TimerActions showStats={showStats} onToggleStats={() => setShowStats(value => !value)} />
+						{mode !== 'wall' && !countUp &&
 							<View style={styles.adjustments}>
 								{[-600, -60, -10, 10, 60, 600].map(amount => <Chip key={amount} label={`${amount > 0 ? '+' : ''}${Math.abs(amount) >= 60 ? `${amount / 60}m` : `${amount}s`}`} onPress={() => pomodoro.adjustTime(amount)} />)}
 							</View>
 						}
-						{more && mode === 'pomodoro' && pomodoro.status !== 'countdown-break' ?
+						{mode === 'pomodoro' && pomodoro.status !== 'countdown-break' ?
 							<View style={styles.actions}>
 								<ActionButton cue={false} tone="secondary" label={`Break · ${pomodoro.shortBreakSeconds / 60} min`} onPress={() => { pomodoro.endSession(true); pomodoro.startBreak('short'); }} />
 								<ActionButton cue={false} tone="secondary" label={`Break · ${pomodoro.longBreakSeconds / 60} min`} onPress={() => { pomodoro.endSession(true); pomodoro.startBreak('long'); }} />
 							</View>
 						: null}
-						{more && mode !== 'wall' && <SessionStats />}
+						{showStats && mode !== 'wall' && <SessionStats />}
 					</View>
 				: <ActionButton tone="quiet" label="Show controls" onPress={() => pomodoro.setControlsHidden(false)} />}
 				{!pomodoro.controlsHidden && pinnedGoals.length > 0 && <Card style={styles.goals}>

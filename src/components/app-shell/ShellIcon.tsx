@@ -3,6 +3,7 @@ import { memo } from 'react';
 import { Text } from 'react-native';
 
 const icons = {
+	heart: ['♡', 'M12 21 3.5 12.5C-1 7.5 5 0 10 5l2 2 2-2c5-5 11 2.5 6.5 7.5Z'],
 	pause: ['Ⅱ', 'M6 4h4v16H6zM14 4h4v16h-4z'],
 	play: ['▶', 'M6 3l14 9-14 9z'],
 	timer: ['◷', 'M12 5a8 8 0 1 0 0 16 8 8 0 0 0 0-16ZM12 9v4l3 2M10 2h4'],
