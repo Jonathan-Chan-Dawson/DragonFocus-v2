@@ -1,3 +1,4 @@
+import { ShellIcon } from '@/components/app-shell/ShellIcon';
 import { DragonAppScreen } from '@/components/app-shell/DragonAppScreen';
 import { ARCHIVE_TABS, type ArchiveTab } from '@/components/pages/archives/archive-tabs';
 import { styles } from '@/components/pages/archives/archives.styles';
@@ -21,8 +22,8 @@ import { ScrollView, Text, View } from 'react-native';
 import { useShallow } from 'zustand/react/shallow';
 
 const { colors } = dragonTheme;
-const ARCHIVE_MOOD_EMOJIS: Record<string, string> = { excited: '🤩', surprised: '😲', shocked: '😳', enraged: '😡', disgusted: '🤢', fulfilled: '😊', calm: '😌', content: '🙂', uneasy: '😟', confused: '😕', anxious: '😰', serene: '😌', sleepy: '😴', bored: '😐', drained: '🥱', despair: '😞', great: '🤩', good: '🙂', okay: '😐', meh: '😕', down: '🙁', sad: '😢', angry: '😠' };
-const archiveMood = (mood?: string) => mood ? `${ARCHIVE_MOOD_EMOJIS[mood] ?? '💭'} ${mood.replace(/\b\w/g, character => character.toUpperCase())}` : '—';
+const archiveMood = (mood?: string) => mood ? mood.replace(/\b\w/g, character => character.toUpperCase()) : '—';
+
 export default function ArchivesRoute() {
 	const params = useLocalSearchParams<{ tab?: ArchiveTab }>();
 	const tab = ARCHIVE_TABS.find(item => item.id === params.tab)?.id ?? 'records';
@@ -36,7 +37,7 @@ export default function ArchivesRoute() {
 		<DragonAppScreen title="The Scrolls" simple panel={milestone >= 3 ? 'spells' : 'world'}>
 			<TabStrip tabs={ARCHIVE_TABS} value={tab} onChange={setTab} milestone={milestone} />
 			{milestone < requiredMilestone ?
-				<EmptyState icon="🔒" title="Archive sealed" description={`Unlocks at Milestone ${requiredMilestone}.`} />
+				<EmptyState icon="lock" title="Archive sealed" description={`Unlocks at Milestone ${requiredMilestone}.`} />
 			: tab === 'pact' ?
 				<DragonPact />
 			: tab === 'market' ?
@@ -73,7 +74,7 @@ function DragonPact() {
 				<SectionTitle title="Benefits" />
 				{['Unlimited Habit and To-Do goals', `Up to ${DRAGON_PACT_BENEFITS.challengeGoalLimit} active Harvest or Quantum challenge goals`, 'Double Crimson Heart charge and maximum', 'Double Dark Energy from every Harvest', 'Double base XP and Fury reduction from every Harvest', 'Five-times goal shard cap', '10% bonus value throughout the Black Market, including shard packs'].map(benefit => (
 					<View key={benefit} style={styles.benefit}>
-						<Text style={styles.check}>✦</Text>
+						<ShellIcon name="check" color={colors.gold} size={16} />
 						<Text style={uiStyles.body}>{benefit}</Text>
 					</View>
 				))}
@@ -130,7 +131,7 @@ function BlackMarket() {
 										.map(([size, weight]) => `S${size} ${weight}%`)
 										.join(' · ')}
 								</Text>
-								<ActionButton cue="purchase" label={`Open Snackbox for ${box.shardCost} ◆`} onPress={() => openSnackbox(box.id).length > 0} />
+								<ActionButton cue="purchase" label={`Open Snackbox for ${box.shardCost} shards`} onPress={() => openSnackbox(box.id).length > 0} />
 							</Card>
 						))}
 					</View>
@@ -139,14 +140,14 @@ function BlackMarket() {
 			:	<>
 					<Card accent="gold">
 						<SectionTitle title="Watch an ad" detail={`${remainingAds}/${REWARDED_SHARD_AD.maxStacks} charges available · refills online or offline`} />
-						<Text style={styles.planPrice}>+{REWARDED_SHARD_AD.shards} ◆</Text>
+						<Text style={styles.planPrice}>+{REWARDED_SHARD_AD.shards} shards</Text>
 						<ActionButton disabled label={remainingAds > 0 ? 'Ad provider required' : 'Next charge in under 3 hours'} />
 					</Card>
 					<View style={styles.marketGrid}>
 						{FIXED_MARKET_BUNDLES.map(bundle => (
 							<Card key={bundle.id}>
 								<SectionTitle title={bundle.id.replaceAll('-', ' ')} detail={`${bundle.spellCount} Large ${bundle.spellType.replaceAll('-', ' ')} spells`} />
-								<Text style={styles.planPrice}>{bundle.shardCost} ◆</Text>
+								<Text style={styles.planPrice}>{bundle.shardCost} shards</Text>
 								<ActionButton cue="purchase" label="Trade shards" onPress={() => buyBundle(bundle.id)} />
 							</Card>
 						))}
@@ -213,7 +214,7 @@ function Chronicles() {
 						</View>
 					</ScrollView>
 				</Card>
-			:	<EmptyState icon="☷" title="The first page is blank" description="Complete a check-in and check-out to begin the chronicle." />}
+			:	<EmptyState icon="scrolls" title="The first page is blank" description="Complete a check-in and check-out to begin the chronicle." />}
 		</>
 	);
 }
@@ -287,19 +288,19 @@ function Records() {
 						const progressPercent = progress.div(achievement.target).times(100).toNumber();
 						return (
 							<View key={achievement.id} style={[styles.achievement, unlocked && styles.achievementUnlocked]}>
-								<Text style={styles.achievementIcon}>{unlocked ? '✦' : hidden ? '⌾' : '◇'}</Text>
+								<ShellIcon name={unlocked ? 'trophy' : hidden ? 'lock' : 'star'} color={unlocked ? colors.gold : colors.muted} size={22} />
 								<Text numberOfLines={2} style={styles.achievementTitle}>
 									{hidden ? 'Secret achievement' : achievement.title}
 								</Text>
 								<Text numberOfLines={3} style={uiStyles.muted}>
 									{hidden ? 'Requirement and progress remain encrypted.' : achievement.description}
 								</Text>
-								{!hidden ? <><ProgressBar value={progressPercent} color={unlocked ? colors.gold : colors.violet} /><Text style={uiStyles.muted}>{formatDecimal(progress)} / {formatDecimal(achievement.target)} · +{achievement.shards} ◆</Text></> : <Text style={uiStyles.muted}>Reward encrypted</Text>}
+								{!hidden ? <><ProgressBar value={progressPercent} color={unlocked ? colors.gold : colors.violet} /><Text style={uiStyles.muted}>{formatDecimal(progress)} / {formatDecimal(achievement.target)} · +{achievement.shards} shards</Text></> : <Text style={uiStyles.muted}>Reward encrypted</Text>}
 							</View>
 						);
 					})}
 					</View>
-					{!shownAchievements.length ? <EmptyState icon="◇" title="No achievements in this view" description="Choose another filter to review the full archive." /> : null}
+					{!shownAchievements.length ? <EmptyState icon="trophy" title="No achievements in this view" description="Choose another filter to review the full archive." /> : null}
 				</>
 			: subtab === 'statistics' ?
 				<>
@@ -321,7 +322,7 @@ function Records() {
 						</Text>
 					</Card>
 				))
-			:	<EmptyState icon="♢" title="No names carved in stone" description="May the graveyard remain quiet." />}
+			:	<EmptyState icon="skull" title="No names carved in stone" description="May the graveyard remain quiet." />}
 		</>
 	);
 }
@@ -377,12 +378,12 @@ function SecretLogs() {
 			</Card>
 			{logs.map(log => (
 				<Card key={log.id} accent="violet">
-					<SectionTitle title={`⌾ ${log.title}`} detail={`Declassified at Milestone ${milestoneLabel(log.milestone)}`} />
+					<SectionTitle title={log.title} detail={`Declassified at Milestone ${milestoneLabel(log.milestone)}`} />
 					<Text style={uiStyles.body}>{log.body}</Text>
 				</Card>
 			))}
 			{!logs.length ?
-				<EmptyState icon="⌾" title="Encrypted" description="Reach milestones and secret achievements to decrypt the archive." />
+				<EmptyState icon="lock" title="Encrypted" description="Reach milestones and secret achievements to decrypt the archive." />
 			:	null}
 		</>
 	);

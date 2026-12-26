@@ -1,3 +1,4 @@
+import { EarthGlobe } from '@/components/pages/earth/EarthGlobe';
 import { CuePressable } from '@/components/ui/CuePressable';
 import { ActionButton, Card, Chip, EmptyState, PageIntro, ProgressBar, SectionTitle, TabStrip, uiStyles } from '@/components/ui/DragonUI';
 import { displayFuryStage } from '@/components/ui/fury-display';
@@ -22,7 +23,7 @@ import { Today } from '@/components/pages/earth/Today';
 import { Scenery } from '@/components/ui/Scenery';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Image, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import Animated, { FadeOutUp, useAnimatedStyle, useSharedValue, withSequence, withSpring } from 'react-native-reanimated';
 import { useShallow } from 'zustand/react/shallow';
 
@@ -42,14 +43,14 @@ export default function EarthRoute() {
 	return (
 		<DragonAppScreen key={tab} title="Earth" scrollProps={{ automaticallyAdjustKeyboardInsets: true }} simple={tab !== 'command' && tab !== 'hoard'} panel={tab === 'active' || tab === 'finished' || tab === 'surveys' ? 'goals' : 'population'}>
 			<TabStrip tabs={EARTH_TABS.map(item => item.id === 'finished' ? { ...item, actionWarning: hasHarvestableGoals } : item)} value={tab} onChange={setTab} milestone={dragonSpawned ? milestone : 0} />
-			{tab === 'today' ? <Today open={setTab} /> : (dragonSpawned ? milestone : 0) < requiredMilestone ?
-				<EmptyState icon="🔒" title="Earth chamber sealed" description={`Unlocks at Milestone ${milestoneLabel(requiredMilestone)}.`} />
+			{tab === 'today' ? <Today open={setTab} worldAvailable={dragonSpawned && milestone >= EARTH_TABS.find(item => item.id === 'command')!.unlockMilestone} /> : (dragonSpawned ? milestone : 0) < requiredMilestone ?
+				<EmptyState icon="lock" title="Earth chamber sealed" description={`Unlocks at Milestone ${milestoneLabel(requiredMilestone)}.`} />
 			: tab === 'command' ?
 				<CommandCenter />
 			: tab === 'surveys' ?
 				<SurveyCenter />
 			: tab === 'active' ?
-				<GoalBoard completed={false} />
+				<GoalBoard completed={false} onReview={() => setTab('finished')} />
 			: tab === 'finished' ?
 				<GoalBoard completed />
 			: tab === 'focus' ?
@@ -61,7 +62,6 @@ export default function EarthRoute() {
 
 function CommandCenter() {
 	const numberFormat = useAppStore(state => state.numberFormat);
-	const noSpritesMode = useAppStore(state => state.noSpritesMode);
 	const heroFormat = numberFormat === 'scientific' ? 'scientific' : 'long';
 	const resources = useWorldStore(state => state.resourceStore.resources);
 	const dragon = useWorldStore(state => state.resourceStore.dragon);
@@ -93,7 +93,27 @@ function CommandCenter() {
 	};
 	return (
 		<>
-			<PageIntro eyebrow="Living world" title="Command Center" description="Tap Earth to grow your population." />
+			<CuePressable
+				cue="gather"
+				accessibilityRole="button"
+				accessibilityLabel="Grow the world"
+				onLayout={event => setStageWidth(event.nativeEvent.layout.width)}
+				onPress={event => tapEarth(event.nativeEvent.locationX, event.nativeEvent.locationY)}
+				style={[styles.earthStage, { overflow: "hidden", borderRadius: 24 }]}>
+				<Scenery />
+				<View style={styles.orbitOuter}>
+					<View style={styles.orbitInner} />
+				</View>
+				<Animated.View style={[styles.earthGlow, earthStyle]}>
+					<EarthGlobe size={230} />
+				</Animated.View>
+				{clickFeedback ?
+					<Animated.Text key={clickFeedback.id} exiting={FadeOutUp.duration(700)} style={[styles.clickFeedback, { left: feedbackLeft(clickFeedback.x, 220, stageWidth), top: feedbackTop(clickFeedback.y) }]}>
+						+{formatDecimal(clickFeedback.population)} Population
+					</Animated.Text>
+				:	null}
+				<Text style={styles.tapHint}>Command Center · Tap Earth to grow</Text>
+			</CuePressable>
 			<Card style={styles.populationCard}>
 				<View style={styles.populationRow}>
 					<View>
@@ -126,27 +146,6 @@ function CommandCenter() {
 						</View>
 					</View>}
 			</Card>
-			<CuePressable
-				cue="gather"
-				accessibilityRole="button"
-				accessibilityLabel="Grow the world"
-				onLayout={event => setStageWidth(event.nativeEvent.layout.width)}
-				onPress={event => tapEarth(event.nativeEvent.locationX, event.nativeEvent.locationY)}
-				style={[styles.earthStage, { overflow: "hidden", borderRadius: 24 }]}>
-				<Scenery />
-				<View style={styles.orbitOuter}>
-					<View style={styles.orbitInner} />
-				</View>
-				<Animated.View style={[styles.earthGlow, earthStyle]}>
-					{noSpritesMode ? <Text style={styles.earthGlyph}>◎</Text> : <Image source={require('@/assets/images/other/planet-earth-test.png')} resizeMode="contain" style={styles.earthImage} />}
-				</Animated.View>
-				{clickFeedback ?
-					<Animated.Text key={clickFeedback.id} exiting={FadeOutUp.duration(700)} style={[styles.clickFeedback, { left: feedbackLeft(clickFeedback.x, 220, stageWidth), top: feedbackTop(clickFeedback.y) }]}>
-						+{formatDecimal(clickFeedback.population)} Population
-					</Animated.Text>
-				:	null}
-				<Text style={styles.tapHint}>Tap the Earth for growth</Text>
-			</CuePressable>
 			<Card accent="crimson">
 				<SectionTitle title="Dragon’s Fury" detail={`Milestone 1 · ${furyStage} · ${angerShields.toFixed(0)} / ${formatDecimal(furyThreshold, 0)} shields`} />
 				<ProgressBar value={resources.fury.toNumber()} max={furyThreshold} color={colors.crimsonBright} label={`${furyStage} · ${formatDecimal(resources.fury)} / ${formatDecimal(furyThreshold, 0)} Fury`} />
@@ -158,8 +157,8 @@ function CommandCenter() {
 				{furyBand === 'supernova' ? <Text style={styles.furyDanger}>Supernova: the dragon has succumbed to mass destruction.</Text> : null}
 			</Card>
 			<Card accent="blue">
-				<SectionTitle title="Earth Clickers" detail="Permanent population upgrades." />
-				<Text style={uiStyles.muted}>Raise your base gain from 1 million to 1 billion people per tap. Upgrades survive Armageddon and Transcension.</Text>
+				<SectionTitle title="Earth Clickers" detail="Keep these upgrades through both resets." />
+				<Text style={uiStyles.muted}>Raise your base gain from 1 million to 1 billion people per tap.</Text>
 				<Text style={uiStyles.muted}>Buy a level of the newest clicker to reveal the next one.</Text>
 			</Card>
 			<ClickerList items={EARTH_CLICKERS} />

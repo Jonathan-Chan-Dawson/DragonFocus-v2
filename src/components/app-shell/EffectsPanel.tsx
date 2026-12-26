@@ -1,3 +1,4 @@
+import { ShellIcon } from './ShellIcon';
 import { SpellBackpack } from '@/components/app-shell/SpellBackpack';
 import { spellTypeIcon } from '@/components/app-shell/spell-icons';
 import { appFonts, dragonTheme } from '@/constants/dragon-theme';
@@ -15,12 +16,12 @@ export function EffectsPanel() {
 					{active.length ?
 						active.map(spell => (
 							<View key={spell.id} style={styles.effect}>
-								<Text style={styles.effectIcon}>{spellTypeIcon(spell.spellType)}</Text>
+								<ShellIcon name={spellTypeIcon(spell.spellType)} color={colors.gold} size={15} />
 								<Text style={styles.effectName}>{spell.name}</Text>
 								<Text style={styles.time}>{formatTime(spell.remainingSeconds)}</Text>
 							</View>
 						))
-					: <Text style={styles.muted}>✧ No active spell effects</Text>}
+					: <Text style={styles.muted}>No active spell effects</Text>}
 				</ScrollView>
 				<SpellBackpack />
 			</View>
@@ -38,8 +39,7 @@ const styles = StyleSheet.create({
 	panelContent: { minHeight: 48, flexDirection: 'row', alignItems: 'center' },
 	effectsScroll: { flex: 1 },
 	effects: { paddingHorizontal: space.md, gap: space.sm, alignItems: 'center' },
-	effect: { backgroundColor: colors.crimsonSoft, borderColor: colors.lineStrong, borderWidth: 1, borderRadius: radius.pill, paddingHorizontal: 12, paddingVertical: 6, flexDirection: 'row', gap: 8 },
-	effectIcon: { color: colors.gold, fontSize: 13 },
+	effect: { backgroundColor: colors.crimsonSoft, borderColor: colors.lineStrong, borderWidth: 1, borderRadius: radius.pill, paddingHorizontal: 12, paddingVertical: 6, flexDirection: 'row', alignItems: 'center', gap: 8 },
 	effectName: { color: colors.ink, fontFamily: appFonts.semibold, fontSize: 12 },
 	time: { color: colors.gold, fontFamily: appFonts.mono, fontSize: 11 },
 	muted: { color: colors.muted, fontFamily: appFonts.regular, fontSize: 11 },

@@ -1,4 +1,5 @@
-import { ShellIcon } from '@/components/app-shell/ShellIcon';
+import { SectionTabs } from './SectionTabs';
+import { ShellIcon, type ShellIconName } from '@/components/app-shell/ShellIcon';
 import { CuePressable, type CuePressableProps } from './CuePressable';
 import { appFonts, dragonTheme } from '@/constants/dragon-theme';
 import { milestoneLabel } from '@/data/world-data/milestones';
@@ -11,15 +12,15 @@ import Animated, { FadeIn, FadeInDown, LinearTransition, useReducedMotion, useAn
 
 const { colors, radius, space } = dragonTheme;
 
-export function PageIntro({ eyebrow, title, description }: { eyebrow?: string; title: string; description?: string }) {
+export function PageIntro({ eyebrow, title, description, centered }: { eyebrow?: string; title: string; description?: string; centered?: boolean }) {
 	return (
 		<Animated.View entering={FadeInDown.duration(360)} style={styles.intro}>
 			{eyebrow ?
-				<Text style={styles.eyebrow}>{eyebrow}</Text>
+				<Text style={[styles.eyebrow, centered && styles.centered]}>{eyebrow}</Text>
 			:	null}
-			<Text style={styles.title}>{title}</Text>
+			<Text style={[styles.title, centered && styles.centered]}>{title}</Text>
 			{description ?
-				<Text style={styles.description}>{description}</Text>
+				<Text style={[styles.description, centered && styles.centered]}>{description}</Text>
 			:	null}
 		</Animated.View>
 	);
@@ -33,13 +34,13 @@ export function Card({ children, style, accent }: PropsWithChildren<{ style?: St
 	);
 }
 
-export function SectionTitle({ title, detail, action }: { title: string; detail?: string; action?: ReactNode }) {
+export function SectionTitle({ title, detail, action, centered }: { title: string; detail?: string; action?: ReactNode; centered?: boolean }) {
 	return (
 		<View style={styles.sectionHeader}>
 			<View style={styles.sectionCopy}>
-				<Text style={styles.sectionTitle}>{title}</Text>
+				<Text style={[styles.sectionTitle, centered && styles.centered]}>{title}</Text>
 				{detail ?
-					<Text style={styles.sectionDetail}>{detail}</Text>
+					<Text style={[styles.sectionDetail, centered && styles.centered]}>{detail}</Text>
 				:	null}
 			</View>
 			{action}
@@ -77,16 +78,17 @@ export function ActionButton({ label, tone = 'primary', compact = false, disable
 	);
 }
 
-export function Chip({ label, selected = false, onPress, disabled = false }: { label: string; selected?: boolean; onPress?: () => void; disabled?: boolean }) {
+export function Chip({ label, selected = false, onPress, disabled = false, locked = false }: { label: string; selected?: boolean; onPress?: () => void; disabled?: boolean; locked?: boolean }) {
 	return (
-		<CuePressable cue="select" accessibilityRole="button" accessibilityState={{ disabled, selected }} disabled={disabled} onPress={onPress} style={({ pressed }) => [styles.chip, selected && styles.chipSelected, disabled && styles.disabled, pressed && styles.pressed]}>
+		<CuePressable cue="select" accessibilityRole="button" accessibilityState={{ disabled: disabled || locked, selected }} disabled={disabled || locked} onPress={onPress} style={({ pressed }) => [styles.chip, selected && styles.chipSelected, (disabled || locked) && styles.disabled, pressed && styles.pressed]}>
+			{locked && <ShellIcon name="lock" color={colors.muted} size={13} />}
 			<Text style={[styles.chipText, selected && styles.chipTextSelected]}>{label}</Text>
 		</CuePressable>
 	);
 }
 
 
-export function TabStrip<T extends string>({ tabs, value, onChange, milestone = Number.POSITIVE_INFINITY }: { tabs: readonly { id: T; label: string; unlockMilestone?: number; noticeId?: string; childNoticeIds?: readonly string[]; actionWarning?: boolean }[]; value: T; onChange: (tab: T) => void; milestone?: number }) {
+export function TabStrip<T extends string>({ tabs, value, onChange, milestone = Number.POSITIVE_INFINITY }: { tabs: readonly { id: T; label: string; icon?: ShellIconName; short?: string; unlockMilestone?: number; noticeId?: string; childNoticeIds?: readonly string[]; actionWarning?: boolean }[]; value: T; onChange: (tab: T) => void; milestone?: number }) {
 	const noticesInitialized = useAppStore(state => state.pageUnlockNoticesInitialized);
 	const seenNoticeIds = useAppStore(state => state.seenPageUnlockNoticeIds);
 	const dismissNotice = useAppStore(state => state.dismissPageUnlockNotice);
@@ -99,33 +101,59 @@ export function TabStrip<T extends string>({ tabs, value, onChange, milestone = 
 	const scroll = useRef<ScrollView>(null);
 	const [offset, setOffset] = useState(0);
 	const reduced = useReducedMotion();
-	const [width, setWidth] = useState(0);
+	const [frameWidth, setFrameWidth] = useState(0);
 	const [contentWidth, setContentWidth] = useState(0);
 	const [positions, setPositions] = useState<Record<string, LayoutRectangle>>({});
 	const anchor = positions[value];
+	// Compare with the entire row so the arrows can disappear on resize.
+	const overflow = frameWidth > 0 && contentWidth > frameWidth + 1;
+	const width = overflow ? frameWidth - 2 * styles.pager.width : frameWidth;
 	const end = Math.max(0, contentWidth - width);
 	const canGoBack = offset > 1;
 	const canGoForward = width > 0 && offset < end - 1;
-	const move = (distance: number) => {
-		scroll.current?.scrollTo({ x: Math.max(0, Math.min(end, offset + distance)), animated: !reduced });
+	// Page to the first obscured label, keeping complete labels at both ends.
+	const frames = tabs.map(tab => positions[tab.id]).filter(Boolean);
+	const hasFullTab = frames.some(rect => rect.x >= offset - 2 && rect.x + rect.width <= offset + width + 2);
+	const move = (forward: boolean) => {
+		const next = frames.find(rect => rect.x + rect.width > offset + width + 1);
+		const previous = [...frames].reverse().find(rect => rect.x < offset - 1);
+		const x = forward ? Math.max(offset + 1, next?.x ?? end) : previous ? Math.min(offset - 1, previous.x + previous.width - width) : 0;
+		scroll.current?.scrollTo({ x: Math.max(0, Math.min(end, x)), animated: !reduced });
 	};
 	useEffect(() => {
 		if (!anchor || !width) return;
 		const x = Math.max(0, Math.min(end, anchor.x - (width - anchor.width) / 2));
 		scroll.current?.scrollTo({ x, animated: !reduced });
 	}, [anchor, end, reduced, width]);
+	const hasNotice = (tab: (typeof tabs)[number]) => {
+		const locked = milestone < (tab.unlockMilestone ?? 0);
+		const noticeIds = [tab.noticeId, ...(tab.childNoticeIds ?? [])].filter((id): id is string => Boolean(id));
+		return !locked && (Boolean(tab.actionWarning) || noticesInitialized && noticeIds.some(id => milestone >= (PAGE_UNLOCK_NOTICE_BY_ID[id]?.milestone ?? Number.POSITIVE_INFINITY) && !seenNoticeIds.includes(id)));
+	};
+	if (tabs[0]?.icon) return <SectionTabs value={value} onChange={onChange} tabs={tabs.map(tab => ({
+		id: tab.id, label: tab.label, short: tab.short ?? tab.label, icon: tab.icon ?? 'grid', warning: hasNotice(tab),
+		lock: milestone < (tab.unlockMilestone ?? 0) ? milestoneLabel(tab.unlockMilestone ?? 0) : undefined,
+	}))} />;
 	return (
-		<View style={styles.tabFrame}>
+		<View style={styles.tabFrame} onLayout={event => setFrameWidth(event.nativeEvent.layout.width)}>
+			{overflow && (
+				<CuePressable accessibilityRole="button" accessibilityLabel="Show previous tabs" disabled={!canGoBack}
+					style={styles.pager} onPress={() => move(false)}>
+					<ShellIcon name="left" size={18} color={canGoBack ? colors.gold : colors.lineStrong} />
+				</CuePressable>
+			)}
 			<ScrollView ref={scroll} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabStrip}
-				onLayout={event => setWidth(event.nativeEvent.layout.width)}
+				style={styles.tabViewport}
 				onContentSizeChange={setContentWidth}
 				scrollEventThrottle={32}
 				onScroll={event => setOffset(event.nativeEvent.contentOffset.x)}>
 				{tabs.map(tab => {
 					const locked = milestone < (tab.unlockMilestone ?? 0);
 					const selected = tab.id === value;
-					const noticeIds = [tab.noticeId, ...(tab.childNoticeIds ?? [])].filter((id): id is string => Boolean(id));
-					const warning = !locked && (Boolean(tab.actionWarning) || noticesInitialized && noticeIds.some(id => milestone >= (PAGE_UNLOCK_NOTICE_BY_ID[id]?.milestone ?? Number.POSITIVE_INFINITY) && !seenNoticeIds.includes(id)));
+					const rect = positions[tab.id];
+					const clipped = overflow && hasFullTab && rect && rect.width <= width &&
+						(rect.x < offset - 2 || rect.x + rect.width > offset + width + 2);
+					const warning = hasNotice(tab);
 					const unlock = milestoneLabel(tab.unlockMilestone ?? 0);
 					return (
 						<CuePressable cue="select" key={tab.id} disabled={locked}
@@ -140,7 +168,8 @@ export function TabStrip<T extends string>({ tabs, value, onChange, milestone = 
 								if (tab.noticeId) dismissNotice(tab.noticeId);
 								onChange(tab.id);
 							}}
-							style={({ pressed }) => [styles.tab, selected && styles.tabActive, pressed && styles.pressed]}>
+							pointerEvents={clipped ? 'none' : 'auto'}
+							style={({ pressed }) => [styles.tab, clipped && styles.offscreen, pressed && styles.pressed]}>
 							{locked && <ShellIcon name="lock" color={colors.muted} size={13} />}
 							<Text numberOfLines={1} style={[styles.tabLabel, selected && styles.tabLabelActive]}>{tab.label}</Text>
 							{locked && <Text style={styles.unlock}>M{unlock}</Text>}
@@ -150,14 +179,10 @@ export function TabStrip<T extends string>({ tabs, value, onChange, milestone = 
 					);
 				})}
 			</ScrollView>
-			{canGoBack && (
-				<CuePressable accessibilityRole="button" accessibilityLabel="Show previous tabs" style={[styles.pager, { left: 0 }]} onPress={() => move(-width * 0.7)}>
-					<ShellIcon name="left" size={17} color={colors.gold} />
-				</CuePressable>
-			)}
-			{canGoForward && (
-				<CuePressable accessibilityRole="button" accessibilityLabel="Show more tabs" style={[styles.pager, { right: 0 }]} onPress={() => move(width * 0.7)}>
-					<ShellIcon name="right" size={17} color={colors.gold} />
+			{overflow && (
+				<CuePressable accessibilityRole="button" accessibilityLabel="Show more tabs" disabled={!canGoForward}
+					style={styles.pager} onPress={() => move(true)}>
+					<ShellIcon name="right" size={18} color={canGoForward ? colors.gold : colors.lineStrong} />
 				</CuePressable>
 			)}
 		</View>
@@ -191,10 +216,10 @@ export function ProgressBar({ value, max = 100, color = colors.crimsonBright, la
 	);
 }
 
-export function EmptyState({ icon = '◇', title, description }: { icon?: string; title: string; description: string }) {
+export function EmptyState({ icon = 'spark', title, description }: { icon?: ShellIconName; title: string; description: string }) {
 	return (
 		<View style={styles.empty}>
-			<Text style={styles.emptyIcon}>{icon}</Text>
+			<ShellIcon name={icon} size={30} color={colors.gold} />
 			<Text style={styles.emptyTitle}>{title}</Text>
 			<Text style={styles.emptyDescription}>{description}</Text>
 		</View>
@@ -209,6 +234,7 @@ export const uiStyles = StyleSheet.create({
 });
 
 const styles = StyleSheet.create({
+	centered: { alignSelf: 'center', textAlign: 'center' },
 	intro: { gap: 5, paddingTop: 4 },
 	eyebrow: { color: colors.gold, fontFamily: appFonts.semibold, fontSize: 11, letterSpacing: 1.8, textTransform: 'uppercase' },
 	title: { color: colors.ink, fontFamily: appFonts.bold, fontSize: 28, lineHeight: 35, letterSpacing: -0.7 },
@@ -228,20 +254,21 @@ const styles = StyleSheet.create({
 	buttonGoldText: { color: colors.gold },
 	pressed: { opacity: 0.72 },
 	disabled: { opacity: 0.65 },
-	chip: { minHeight: 40, justifyContent: 'center', paddingHorizontal: 14, borderRadius: radius.pill, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line },
+	chip: { minHeight: 40, maxWidth: '100%', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, paddingHorizontal: 12, borderRadius: radius.pill, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line },
 	chipSelected: { backgroundColor: '#432C32', borderColor: '#DAA463' },
-	chipText: { color: colors.muted, fontFamily: appFonts.medium, fontSize: 12 },
+	chipText: { flexShrink: 1, textAlign: 'center', color: colors.muted, fontFamily: appFonts.medium, fontSize: 12 },
 	chipTextSelected: { color: colors.gold, fontFamily: appFonts.semibold },
 	tabFrame: { flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1, borderBottomColor: colors.line },
-	tabStrip: { gap: 3 },
-	tab: { minHeight: 45, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, paddingHorizontal: 12, paddingVertical: 10, borderTopLeftRadius: 12, borderTopRightRadius: 12 },
-	tabActive: { backgroundColor: '#F8AD5313' },
+	offscreen: { opacity: 0 },
+	tabViewport: { flex: 1, minWidth: 0 },
+	tabStrip: { flexGrow: 1, justifyContent: 'center', gap: 4 },
+	tab: { minHeight: 46, flexShrink: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, paddingHorizontal: 10, paddingVertical: 10 },
 	tabLabel: { fontFamily: appFonts.medium, fontSize: 13, color: colors.muted },
 	tabLabelActive: { fontFamily: appFonts.semibold, color: colors.gold },
-	unlock: { color: colors.muted, fontFamily: appFonts.medium, fontSize: 10, backgroundColor: colors.surfaceRaised, paddingHorizontal: 5, borderRadius: 5 },
+	unlock: { color: colors.muted, fontFamily: appFonts.medium, fontSize: 10 },
 	notice: { width: 7, height: 7, backgroundColor: colors.gold, borderRadius: 4 },
-	underline: { position: 'absolute', bottom: 0, left: 4, right: 4, height: 3, borderRadius: 2, backgroundColor: colors.gold },
-	pager: { position: 'absolute', width: 32, top: 0, bottom: 0, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.canvasRaised, borderRadius: 10, borderWidth: 1, borderColor: colors.line },
+	underline: { position: 'absolute', bottom: 0, left: 8, right: 8, height: 3, borderRadius: 2, backgroundColor: colors.gold },
+	pager: { width: 36, minHeight: 46, alignItems: 'center', justifyContent: 'center' },
 	stat: { minWidth: 92, flex: 1, gap: 2 },
 	statLabel: { color: colors.muted, fontFamily: appFonts.medium, fontSize: 10, letterSpacing: 0.7, textTransform: 'uppercase' },
 	statValue: { color: colors.ink, fontFamily: appFonts.bold, fontSize: 15 },
@@ -250,7 +277,6 @@ const styles = StyleSheet.create({
 	progressTrack: { backgroundColor: '#0C0910', borderRadius: radius.pill, height: 9, overflow: 'hidden', borderWidth: 1, borderColor: colors.line },
 	progressFill: { height: '100%', borderRadius: radius.pill },
 	empty: { alignItems: 'center', gap: 7, paddingHorizontal: 22, paddingVertical: 30 },
-	emptyIcon: { color: colors.gold, fontSize: 30 },
 	emptyTitle: { color: colors.ink, fontFamily: appFonts.bold, fontSize: 16 },
 	emptyDescription: { color: colors.muted, fontFamily: appFonts.regular, fontSize: 12, lineHeight: 18, textAlign: 'center' },
 });

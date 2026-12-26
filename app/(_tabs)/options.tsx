@@ -1,10 +1,12 @@
 import { DragonAppScreen } from '@/components/app-shell/DragonAppScreen';
 import { GeneralSettings } from '@/components/pages/options/GeneralSettings';
 import { OPTIONS_TABS, type OptionsTab } from '@/components/pages/options/options-tabs';
+import { styles } from '@/components/pages/options/options.styles';
 import { SettingsTutorial } from '@/components/pages/options/SettingsTutorial';
 import { SurveySettings } from '@/components/pages/options/SurveySettings';
 import { TabStrip } from '@/components/ui/DragonUI';
 import { router, useLocalSearchParams } from 'expo-router';
+import { View } from 'react-native';
 
 export default function OptionsRoute() {
 	const params = useLocalSearchParams<{ tab?: OptionsTab }>();
@@ -13,7 +15,9 @@ export default function OptionsRoute() {
 	return (
 		<DragonAppScreen title="Settings" simple panel="world">
 			<TabStrip tabs={OPTIONS_TABS} value={tab} onChange={setTab} />
-			{tab === 'general' ? <GeneralSettings /> : tab === 'surveys' ? <SurveySettings /> : <SettingsTutorial />}
+			<View style={styles.page}>
+				{tab === 'general' ? <GeneralSettings /> : tab === 'surveys' ? <SurveySettings /> : <SettingsTutorial />}
+			</View>
 		</DragonAppScreen>
 	);
 }

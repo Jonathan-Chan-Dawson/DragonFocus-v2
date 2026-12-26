@@ -1,11 +1,11 @@
 /** Navigation metadata for the Lair route. */
 export const LAIR_TABS = [
-	{ id: 'nexus', label: "Dragon's Nexus", unlockMilestone: 0 },
-	{ id: 'heart', label: 'Crimson Heart', unlockMilestone: 0.25, noticeId: 'crimson-heart' },
-	{ id: 'production', label: 'Energy Production', unlockMilestone: 0.25, noticeId: 'energy-production', childNoticeIds: ['producers', 'amplifiers', 'goal-multipliers'] },
-	{ id: 'upgrades', label: 'Energy Upgrades', unlockMilestone: 1, noticeId: 'energy-upgrades', childNoticeIds: ['amplifier-efficiency', 'producer-upgrades-one', 'producer-upgrades-two', 'quantum-evolution', 'boost-upgrades'] },
-	{ id: 'prestige', label: 'Prestige & Deities', unlockMilestone: 5, noticeId: 'prestige-deities', childNoticeIds: ['armageddon', 'transcension', 'olympians', 'titans', 'respec', 'titanomachy'] },
-	{ id: 'special', label: 'Special Production', unlockMilestone: 5, noticeId: 'special-production', childNoticeIds: ['special-generation', 'incinerator', 'convertor'] },
+	{ id: 'nexus', icon: 'lair', short: 'Nexus', label: "Dragon's Nexus", unlockMilestone: 0 },
+	{ id: 'heart', icon: 'heart', short: 'Heart', label: 'Crimson Heart', unlockMilestone: 0.25, noticeId: 'crimson-heart' },
+	{ id: 'production', icon: 'forge', short: 'Build', label: 'Energy Production', unlockMilestone: 0.25, noticeId: 'energy-production', childNoticeIds: ['producers', 'amplifiers', 'goal-multipliers'] },
+	{ id: 'upgrades', icon: 'growth', short: 'Upgrades', label: 'Energy Upgrades', unlockMilestone: 1, noticeId: 'energy-upgrades', childNoticeIds: ['amplifier-efficiency', 'producer-upgrades-one', 'producer-upgrades-two', 'quantum-evolution', 'boost-upgrades'] },
+	{ id: 'prestige', icon: 'crown', short: 'Prestige', label: 'Prestige & Deities', unlockMilestone: 5, noticeId: 'prestige-deities', childNoticeIds: ['armageddon', 'transcension', 'olympians', 'titans', 'respec', 'titanomachy'] },
+	{ id: 'special', icon: 'quarks', short: 'Special', label: 'Special Production', unlockMilestone: 5, noticeId: 'special-production', childNoticeIds: ['special-generation', 'incinerator', 'convertor'] },
 ] as const;
 
 export const PRODUCTION_TABS = [

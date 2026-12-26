@@ -90,7 +90,7 @@ export function AudioSettings() {
 }
 
 const styles = StyleSheet.create({
-	volume: { flexGrow: 1, flexBasis: 160, flexDirection: 'row', alignItems: 'center', gap: space.sm },
+	volume: { flexGrow: 1, minWidth: 160, flexDirection: 'row', alignItems: 'center', gap: space.sm },
 	slider: { flex: 1, minHeight: 44, justifyContent: 'center' },
 	value: { color: colors.gold, fontFamily: appFonts.mono, fontSize: 13, minWidth: 38, textAlign: 'right' },
 });

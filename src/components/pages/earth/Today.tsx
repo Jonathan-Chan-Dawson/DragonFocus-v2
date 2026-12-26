@@ -1,3 +1,6 @@
+import { ShellIcon, type ShellIconName } from '@/components/app-shell/ShellIcon';
+import { EarthGlobe } from './EarthGlobe';
+import { GoalChecklist } from './GoalChecklist';
 import { CuePressable } from '@/components/ui/CuePressable';
 import { router } from 'expo-router';
 import { useState } from 'react';
@@ -6,20 +9,28 @@ import Animated, { FadeIn } from 'react-native-reanimated';
 import { useProductivityStore } from '@/store/store-productivity/_useProductivityStore';
 import { useWorldStore } from '@/store/store-world/_useWorldStore';
 import { useAppStore } from '@/store/useAppStore';
-import { ActionButton, Card, Chip, SectionTitle, uiStyles } from '@/components/ui/DragonUI';
-import { DragonSprite, Scenery } from '@/components/ui/Scenery';
+import { ActionButton, Card, SectionTitle } from '@/components/ui/DragonUI';
+import { Scenery } from '@/components/ui/Scenery';
 import { appFonts, dragonTheme } from '@/constants/dragon-theme';
 import { QuickTask } from './QuickTask';
 import type { EarthTab } from './earth-tabs';
 
 const { colors, radius, space } = dragonTheme;
 
-export function Today({ open }: { open: (tab: EarthTab) => void }) {
+function Shortcut({ name, label, onPress }: { name: ShellIconName; label: string; onPress: () => void }) {
+	return <CuePressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress}
+		style={({ pressed }) => [styles.shortcut, pressed && styles.pressed]}>
+		<ShellIcon name={name} size={19} color={colors.gold} />
+		<Text style={[styles.highlight, styles.copy]}>{label}</Text>
+		<ShellIcon name="right" size={17} color={colors.muted} />
+	</CuePressable>;
+}
+
+export function Today({ open, worldAvailable }: { worldAvailable: boolean; open: (tab: EarthTab) => void }) {
 	const [minutes, setMinutes] = useState(25);
 	const goals = useProductivityStore(state => state.goals);
 	const survey = useProductivityStore(state => state.surveys);
 	const timer = useProductivityStore(state => state.pomodoro);
-	const stage = useWorldStore(state => state.resourceStore.dragon.stage);
 	const openingBonus = useWorldStore(state => state.resourceStore.totalAllTime.energy.lt(50) && state.optionsStore.gameMode !== 'lock-in');
 	const requireCheckIn = useAppStore(state => state.requireDailyCheckIn);
 	const active = [...goals.incompleteTasks, ...goals.incompleteHabits];
@@ -40,11 +51,20 @@ export function Today({ open }: { open: (tab: EarthTab) => void }) {
 					<Text style={styles.time}>{seconds > 0 && seconds < 60 ? Math.floor(seconds) + ' sec' : Math.floor(seconds / 60) + ' min'}</Text>
 					<Text style={styles.caption}>focused today</Text>
 				</View>
-				<DragonSprite stage={stage} size={142} />
+				{worldAvailable ? <CuePressable accessibilityRole="button" accessibilityLabel="Open Command Center" onPress={() => open('command')}>
+					<EarthGlobe size={148} />
+					<View style={styles.worldLink}>
+						<Text style={styles.worldLabel}>Command Center</Text>
+						<ShellIcon name="right" size={13} color={colors.gold} />
+					</View>
+				</CuePressable> : <EarthGlobe size={148} />}
 			</View>
 			<View style={styles.launcher}>
-				<SectionTitle title={running ? (timer.isPaused ? 'Session paused' : 'Session in progress') : pinned[0]?.title || 'Start a focus session'}
-					detail={pinned.length > 1 ? `+${pinned.length - 1} more pinned` : undefined} />
+				<SectionTitle title={running ? (timer.isPaused ? 'Session paused' : 'Session in progress') : pinned[0]?.title || 'Focus session'}
+					detail={pinned.length > 1 ? `+${pinned.length - 1} more pinned` : undefined}
+					action={<CuePressable accessibilityRole="button" accessibilityLabel="Timer modes and boosts" onPress={() => open('focus')} style={styles.touch}>
+						<ShellIcon name="sliders" color={colors.gold} />
+					</CuePressable>} />
 				{!running && <View style={styles.presets}>
 					{[5, 15, 25, 45].map(value => (
 						<CuePressable cue="select" key={value} accessibilityRole="button" accessibilityState={{ selected: minutes === value }}
@@ -54,36 +74,59 @@ export function Today({ open }: { open: (tab: EarthTab) => void }) {
 						</CuePressable>
 					))}
 				</View>}
+				{running && <ActionButton label="Return to session" onPress={() => router.push('/focus-session')} />}
 				{!running && <ActionButton cue={false} label={`Focus for ${minutes} minutes`} onPress={() => {
 					if (timer.startCountdown(minutes)) router.push('/focus-session');
 				}} />}
 				{openingBonus && <Text style={styles.bonus}>Earn 10 Energy per full minute until you reach 50 lifetime Energy.</Text>}
-				<CuePressable accessibilityRole="button" onPress={() => open('focus')} style={styles.link}>
-					<Text style={styles.highlight}>Timer modes and boosts  ›</Text>
-				</CuePressable>
 			</View>
 		</Animated.View>
-		{pending > 0 && <ActionButton tone="secondary" label={`Review rewards (${pending})`} onPress={() => open('finished')} />}
 		<Card>
-			<SectionTitle title="Focus list" detail={`${pinned.length} pinned · ${active.length} active`} action={<ActionButton compact tone="quiet" label="Manage" onPress={() => open('active')} />} />
+			<SectionTitle title="Tasks & habits" detail={`${pinned.length} pinned · ${active.length} active`} action={<CuePressable accessibilityRole="button" accessibilityLabel="Open planner" style={styles.planner} onPress={() => open('active')}>
+				<Text style={styles.highlight}>Planner</Text><ShellIcon name="right" color={colors.gold} size={15} />
+			</CuePressable>} />
 			<QuickTask minutes={minutes} />
-			{active.length > 0 && <>
-				<Text style={uiStyles.muted}>Tap a goal to pin or unpin it in your timer.</Text>
-				<View style={uiStyles.wrap}>{ordered.slice(0, 4).map(goal => <Chip key={goal.id} label={goal.title} selected={pinned.includes(goal)} onPress={() => pinned.includes(goal) ? timer.unpinGoal(goal.id) : timer.pinGoal(goal.id)} />)}
-					{active.length > 4 && <Chip label={`+${active.length - 4} more`} onPress={() => open('focus')} />}
-				</View>
-			</>}
+			{ordered.slice(0, 4).map(goal => {
+				const selected = pinned.includes(goal);
+				const blocked = goal.subgoals.some(step => !step.completedAt);
+				return <View key={goal.id} style={styles.entry}>
+					<View style={styles.row}>
+						<CuePressable accessibilityRole="checkbox" accessibilityLabel={'Complete ' + goal.title} disabled={blocked}
+							accessibilityState={{ checked: false, disabled: blocked }} style={styles.touch} onPress={() => goals.completeGoal(goal.id)}>
+							<View style={[styles.box, blocked && styles.blocked]} />
+						</CuePressable>
+						<View style={styles.copy}>
+							<Text style={styles.kind}>{goal.type === 'task' ? 'Task' : 'Habit · ' + goal.streak + ' streak'}</Text>
+							<Text style={styles.title}>{goal.title}</Text>
+						</View>
+						<CuePressable accessibilityRole="button" accessibilityState={{ selected }} style={styles.touch}
+							accessibilityLabel={(selected ? 'Unpin ' : 'Pin to focus session, ') + goal.title}
+							onPress={() => selected ? timer.unpinGoal(goal.id) : timer.pinGoal(goal.id)}>
+							<ShellIcon name="pin" color={selected ? colors.gold : colors.muted} />
+						</CuePressable>
+					</View>
+					<GoalChecklist goal={goal} />
+				</View>;
+			})}
+			{pending > 0 && <Shortcut name="gem" label={`Review rewards (${pending})`} onPress={() => open('finished')} />}
 		</Card>
 		<Card>
 			<SectionTitle title="Daily rituals" detail={survey.checkOutCompleted ? 'Day complete. A new check-in starts another cycle.' : checkOut ? 'Check in complete. Reflect when you finish.' : 'Set an intention and choose your goals.'} />
-			<ActionButton tone={checkOut ? 'quiet' : 'secondary'} label={survey.checkOutCompleted ? 'Start a new cycle' : checkOut ? 'Edit check-in' : 'Check in'} onPress={() => router.push('/check-in-survey')} />
-			<ActionButton tone={checkOut ? 'secondary' : 'quiet'} disabled={survey.checkOutCompleted || (requireCheckIn && !survey.checkOutAvailable)} label={survey.checkOutCompleted ? 'Checked out' : 'Check out'} onPress={() => router.push('/check-out-survey')} />
+			<Shortcut name="sun" label={survey.checkOutCompleted ? 'Start a new cycle' : checkOut ? 'Edit check-in' : 'Check in'} onPress={() => router.push('/check-in-survey')} />
+			{!survey.checkOutCompleted && (!requireCheckIn || survey.checkOutAvailable) && <Shortcut name="moon" label="Check out" onPress={() => router.push('/check-out-survey')} />}
 		</Card>
-		<ActionButton tone="secondary" label="Visit the Lair" onPress={() => router.navigate('/(_tabs)/lair?tab=nexus')} />
 	</>;
 }
 
 const styles = StyleSheet.create({
+	entry: { borderTopWidth: 1, borderColor: colors.line, paddingTop: space.sm },
+	row: { flexDirection: 'row', alignItems: 'center' },
+	touch: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+	box: { width: 20, height: 20, borderRadius: 6, borderWidth: 1.5, borderColor: colors.gold },
+	blocked: { borderColor: colors.lineStrong },
+	copy: { flex: 1, gap: 2 },
+	kind: { fontFamily: appFonts.medium, color: colors.muted, fontSize: 12 },
+	title: { fontFamily: appFonts.semibold, color: colors.ink, fontSize: 15 },
 	hero: { borderRadius: radius.large, overflow: 'hidden', backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.lineStrong },
 	landscape: { minHeight: 160, flexDirection: 'row', alignItems: 'center', paddingLeft: space.lg, paddingRight: space.xs, backgroundColor: colors.canvasRaised },
 	tint: { ...StyleSheet.absoluteFill, backgroundColor: '#180C264F' },
@@ -91,13 +134,16 @@ const styles = StyleSheet.create({
 	date: { color: colors.gold, fontFamily: appFonts.bold, fontSize: 11, textTransform: 'uppercase', letterSpacing: 1.3, textShadowColor: '#10091F', textShadowRadius: 5 },
 	time: { color: colors.ink, fontFamily: appFonts.bold, fontSize: 31, letterSpacing: -1, textShadowColor: '#10091F', textShadowRadius: 8 },
 	caption: { color: colors.ink, fontFamily: appFonts.medium, fontSize: 13, textShadowColor: '#10091F', textShadowRadius: 4 },
-	launcher: { paddingHorizontal: space.lg, paddingTop: space.lg, paddingBottom: space.xs, gap: space.md },
-	presets: { flexDirection: 'row', gap: 6 },
-	preset: { flex: 1, minHeight: 44, paddingVertical: 6, justifyContent: 'center', alignItems: 'center', backgroundColor: colors.canvasRaised, borderRadius: radius.small, borderWidth: 1, borderColor: colors.line },
-	selected: { borderColor: colors.gold, backgroundColor: colors.goldSoft },
+	launcher: { paddingHorizontal: space.lg, paddingTop: space.lg, paddingBottom: space.lg, gap: space.sm },
+	presets: { flexDirection: 'row', backgroundColor: colors.canvas, padding: 3, borderRadius: radius.medium },
+	preset: { flex: 1, minHeight: 44, paddingVertical: 6, justifyContent: 'center', alignItems: 'center', borderRadius: radius.small },
+	selected: { backgroundColor: colors.goldSoft },
 	pressed: { opacity: 0.75 },
 	duration: { color: colors.muted, fontFamily: appFonts.medium, fontSize: 13 },
 	bonus: { color: colors.muted, fontFamily: appFonts.regular, fontSize: 12, textAlign: 'center', lineHeight: 18 },
-	link: { alignItems: 'center', justifyContent: 'center', minHeight: 44 },
+	shortcut: { minHeight: 48, flexDirection: 'row', gap: 12, alignItems: 'center', borderTopWidth: 1, borderColor: colors.line },
+	planner: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 4 },
+	worldLink: { position: 'absolute', bottom: 4, alignSelf: 'center', flexDirection: 'row', alignItems: 'center', borderRadius: 20, backgroundColor: '#10091FED', paddingVertical: 6, paddingHorizontal: 10, gap: 3 },
+	worldLabel: { color: colors.gold, fontFamily: appFonts.semibold, fontSize: 11 },
 	highlight: { color: colors.gold, fontFamily: appFonts.semibold, fontSize: 13 },
 });

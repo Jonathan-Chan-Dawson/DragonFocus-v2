@@ -2,33 +2,41 @@ import { ActionButton, uiStyles } from '@/components/ui/DragonUI';
 import { appFonts, dragonTheme } from '@/constants/dragon-theme';
 import { useProductivityStore } from '@/store/store-productivity/_useProductivityStore';
 import { useState } from 'react';
-import { Text, TextInput, View } from 'react-native';
+import { StyleSheet, Text, TextInput, View } from 'react-native';
 
-const { colors } = dragonTheme;
+const { colors, space, radius } = dragonTheme;
 
 export function QuickTask({ onSaved, minutes = 25 }: { minutes?: number; onSaved?: () => void }) {
 	const [title, setTitle] = useState('');
 	const [message, setMessage] = useState('');
 	const save = () => {
-		if (!title.trim()) return;
+		if (!title.trim()) return false;
 		const { goals, pomodoro } = useProductivityStore.getState();
 		const task = goals.addGoal({ title: title.trim(), type: 'task', estimatedMinutes: minutes });
 		if (!task) {
 			setMessage(useProductivityStore.getState().goals.lastWarning || 'Check your active task limit.');
-			return;
+			return false;
 		}
 		pomodoro.pinGoal(task.id);
 		setTitle('');
-		setMessage('Task added and pinned.');
+		setMessage('Pinned to your focus session.');
 		onSaved?.();
 	};
-	return <View style={{ gap: 10 }}>
-		<View style={{ flexDirection: onSaved ? "column" : "row", gap: 8, alignItems: "stretch" }}>
-		<TextInput accessibilityLabel="Task title" value={title} onChangeText={value => { setTitle(value); setMessage(''); }}
-			maxLength={100} placeholder="Read one chapter" placeholderTextColor={colors.muted} returnKeyType="done" onSubmitEditing={save}
-			style={{ flex: onSaved ? undefined : 1, minWidth: 0, fontFamily: appFonts.regular, fontSize: 16, padding: 14, borderRadius: 14, backgroundColor: colors.canvas, borderColor: colors.lineStrong, borderWidth: 1, color: colors.ink }} />
-		<ActionButton disabled={!title.trim()} label={onSaved ? 'Pin task and continue' : 'Add + pin'} onPress={save} />
+	return <View style={styles.group}>
+		<View style={[styles.group, !onSaved && styles.row]}>
+			<TextInput accessibilityLabel="Task title" accessibilityHint="Submit to add a task and pin it to your focus session."
+				value={title} onChangeText={value => { setTitle(value); setMessage(''); }}
+				maxLength={100} placeholder={onSaved ? 'Read one chapter' : 'Quick task'} placeholderTextColor={colors.muted}
+				returnKeyType="done" onSubmitEditing={save} style={[styles.input, !onSaved && styles.inline]} />
+			<ActionButton disabled={!title.trim()} label={onSaved ? 'Pin task and continue' : 'Add & pin'} onPress={save} />
 		</View>
 		{message ? <Text accessibilityLiveRegion="polite" style={uiStyles.body}>{message}</Text> : null}
 	</View>;
 }
+
+const styles = StyleSheet.create({
+	group: { gap: space.sm },
+	row: { flexDirection: 'row', alignItems: 'center' },
+	inline: { flex: 1, minWidth: 0 },
+	input: { minHeight: 48, fontFamily: appFonts.regular, fontSize: 16, paddingHorizontal: space.md, borderRadius: radius.medium, backgroundColor: colors.canvas, borderColor: colors.lineStrong, borderWidth: 1, color: colors.ink },
+});

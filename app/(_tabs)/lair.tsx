@@ -1,3 +1,5 @@
+import { ShellIcon } from '@/components/app-shell/ShellIcon';
+import { ItemIcon } from '@/components/pages/lair/icons/ItemIcon';
 import { playCue } from '@/audio/cues';
 import { CuePressable } from '@/components/ui/CuePressable';
 import { DragonAppScreen } from '@/components/app-shell/DragonAppScreen';
@@ -62,7 +64,7 @@ export default function LairRoute() {
 		<DragonAppScreen title="Dragon's Lair" simple={tab === "nexus" && milestone < 0.25} panel={panel}>
 			<TabStrip tabs={LAIR_TABS} value={tab} onChange={setTab} milestone={milestone} />
 			{milestone < requiredMilestone ?
-				<EmptyState icon="🔒" title="Lair chamber sealed" description={`Unlocks at Milestone ${milestoneLabel(requiredMilestone)}.`} />
+				<EmptyState icon="lock" title="Lair chamber sealed" description={`Unlocks at Milestone ${milestoneLabel(requiredMilestone)}.`} />
 			: gated ?
 				<Card accent="gold">
 					<SectionTitle title="The Lair is sleeping" detail={needsCheckIn ? "Check in to open production and prestige." : "Check out to open production and prestige."} />
@@ -129,12 +131,12 @@ function Nexus() {
 				}}>
 				<Scenery />
 				<View pointerEvents="none" style={styles.energyBadge}>
-					<Text numberOfLines={1} adjustsFontSizeToFit style={styles.badgeText}>✦  {formatDecimal(resources.energy, 2, heroFormat)} Energy</Text>
+					<Text numberOfLines={1} adjustsFontSizeToFit style={styles.badgeText}>{formatDecimal(resources.energy, 2, heroFormat)} Energy</Text>
 				</View>
 				<View style={[styles.dragonHalo, { backgroundColor: COSMETIC_GLOWS[cosmetic] }]} />
 				<Animated.View style={[styles.dragonWrap, animated]}>
 					{noSpritesMode ?
-						<Text style={styles.dragonGlyph}>♜</Text>
+						<ShellIcon name="lair" size={94} color={colors.gold} />
 					:	<DragonSprite stage={dragon.stage} size={218} />}
 				</Animated.View>
 				{clickFeedback ?
@@ -176,9 +178,9 @@ function Nexus() {
 			{currentMilestone >= 0.25 ?
 				<>
 					<Card accent="gold">
-						<SectionTitle title="Dragon Clickers" detail="Small permanent upgrades for the very start of the game." />
-						<Text style={uiStyles.muted}>Dragon clickers start at level 0. A base click gives 1 Energy and +0.1 Fury; nine Less Angry Clicks upgrades reduce Fury to the 0.01 minimum. Clicker upgrades persist through Armageddons and Transcensions.</Text>
-						<Text style={uiStyles.muted}>Buy one level of the last visible clicker to reveal the next at no unlock cost. Finished upgrades remain visible as MAXXED.</Text>
+						<SectionTitle title="Dragon Clickers" detail="These upgrades survive Armageddon and Transcension." />
+						<Text style={uiStyles.muted}>Each tap starts at 1 Energy and +0.1 Fury. Less Angry Clicks can lower Fury to 0.01.</Text>
+						<Text style={uiStyles.muted}>Buy the last visible clicker to reveal the next one.</Text>
 					</Card>
 					<ClickerList items={DRAGON_CLICKERS} />
 				</>
@@ -209,17 +211,17 @@ function Production() {
 			<PageIntro eyebrow="Energy systems" title="Production" description="Start with a Solar Panel. Amplifiers multiply output across your whole fleet." />
 			<TabStrip tabs={PRODUCTION_TABS} value={tab} onChange={setTab} milestone={milestone} />
 			{milestone < requiredMilestone ?
-				<EmptyState icon="🔒" title="Production system sealed" description={`Unlocks at Milestone ${requiredMilestone}.`} />
+				<EmptyState icon="lock" title="Production system sealed" description={`Unlocks at Milestone ${requiredMilestone}.`} />
 			:	<>
 			<Card accent="gold">
 				<SectionTitle
 					title={
 						tab === 'amplifiers' ? `⌁ ×${formatDecimal(amplification)} amplification`
 						: tab === 'goals' ?
-							`✦ ×${formatDecimal(goalMultiplier)} goal multiplier`
-						:	`⚡ ${formatDecimal(energyPerSecond)} Energy/s`
+							`×${formatDecimal(goalMultiplier)} goal multiplier`
+						:	`${formatDecimal(energyPerSecond)} Energy/s`
 					}
-					detail={tab === 'producers' ? `⚙ ${formatDecimal(productionPerSecond)} raw production/s · ${Object.values(levels).reduce((sum, level) => sum + level, 0)} total owned` : 'Section totals update live and include every currently active effect.'}
+					detail={tab === 'producers' ? `${formatDecimal(productionPerSecond)} raw production/s · ${Object.values(levels).reduce((sum, level) => sum + level, 0)} total owned` : 'Section totals update live and include every currently active effect.'}
 				/>
 			</Card>
 			{tab === 'amplifiers' ? <DarkEnergyBalance detail="Used by Amplifier Efficiency upgrades in the Energy Upgrades chamber." /> : null}
@@ -291,14 +293,11 @@ function GoalMultiplierList() {
 				return (
 					<Card key={archetype} accent={gilded ? 'violet' : unlocked ? 'gold' : undefined}>
 						<View style={styles.goalMultiplierHeader}>
-							<View style={styles.goalMultiplierLevel}>
-								<Text style={styles.itemLevel}>ARCHETYPE LEVEL</Text>
-								<Text style={styles.goalMultiplierLevelNumber}>{level}</Text>
-							</View>
+							<ItemIcon id={archetype + '-goal-multiplier'} />
 							<View style={styles.itemCopy}>
-								<Text style={styles.itemName}>{copy.name} Goal Multiplier</Text>
+								<Text style={styles.itemName}>{copy.name} · Level {level}</Text>
 								<Text style={uiStyles.muted}>{copy.categories}</Text>
-								<Text style={styles.metric}>✦ {formatDecimal(goalPower, 2)} Goal Power · ×{formatDecimal(multiplier, 3)}</Text>
+								<Text style={styles.metric}>{formatDecimal(goalPower, 2)} Goal Power · ×{formatDecimal(multiplier, 3)}</Text>
 							</View>
 						</View>
 						<ProgressBar value={xpIntoLevel} max={levelRequirement} color={colors.gold} label={`${formatDecimal(xp, 0)} total XP · ${formatDecimal(xpIntoLevel, 0)} / ${levelRequirement} to Level ${level + 1}`} />
@@ -372,10 +371,10 @@ function ItemList({ items, quantity = 1, revealSequentially = false, purchaseIte
 						{!unlocked ?
 							<Card accent="violet" style={styles.blueprintCard}>
 								<View style={styles.blueprintHeader}>
-									<Text style={styles.blueprintIcon}>🔒</Text>
+									<ItemIcon id={item.id} locked />
 									<View style={styles.blueprintCopy}>
-										<Text style={styles.itemLevel}>ITEM LEVEL 0 · CLASSIFIED BLUEPRINT</Text>
-										<Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.72} style={styles.itemName}>{item.name}</Text>
+										<Text style={styles.itemLevel}>LOCKED BLUEPRINT</Text>
+										<Text style={styles.itemName}>{item.name}</Text>
 									</View>
 								</View>
 								{blueprintRequirements.length ? blueprintRequirements.map((requirement, requirementIndex) => {
@@ -393,25 +392,15 @@ function ItemList({ items, quantity = 1, revealSequentially = false, purchaseIte
 							</Card>
 						:	<Card style={styles.itemCard}>
 								<View style={[styles.itemRow, reverseItemLayout && styles.itemRowReversed]}>
-									<View style={styles.itemIcon}>
-										<Text style={styles.itemIconText}>
-											{item.kind === 'producer' ?
-												'⚙'
-											: item.kind === 'amplifier' ?
-												'⌁'
-											: item.kind === 'deity' || item.kind === 'titan' ?
-												'♜'
-											:	'✦'}
-										</Text>
-									</View>
+									<ItemIcon id={item.id} />
 									<View style={styles.itemCopy}>
 										<Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={styles.itemLevel}>
-											LEVEL {formatDecimal(level, 0)}{item.maxLevel === undefined ? '' : ` / ${formatDecimal(item.maxLevel, 0)} LEVELS`}
+											LEVEL {formatDecimal(level, 0)}{item.maxLevel === undefined ? '' : ` / ${formatDecimal(item.maxLevel, 0)}`}
 										</Text>
-										<Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.72} style={styles.itemName}>
+										<Text style={styles.itemName}>
 											{progress && item.kind === 'producer' ? getProducerDisplayName(item as (typeof PRODUCERS)[number], progress) : item.name}
 										</Text>
-										<Text numberOfLines={2} style={uiStyles.muted}>
+										<Text style={uiStyles.muted}>
 											{item.description}
 										</Text>
 										{item.kind === 'producer' ?
@@ -424,20 +413,20 @@ function ItemList({ items, quantity = 1, revealSequentially = false, purchaseIte
 												Base boost · +{formatDecimal(itemAmplification)}
 											</Text>
 										:	null}
-										<Text numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.58} style={styles.cost}>
-											{maxed ? 'Maximum level reached' : formatPurchaseCosts(costs) || 'Free'}
-										</Text>
 									</View>
+								</View>
+								<View style={[styles.purchaseRow, reverseItemLayout && styles.itemRowReversed]}>
+									<Text style={styles.cost}>{maxed ? 'Maximum level reached' : formatPurchaseCosts(costs) || 'Free'}</Text>
 									<View style={styles.itemActions}>
-										{maxed ? <Text style={styles.maxedText}>MAX</Text> : <LairPurchaseButton
+										{maxed ? null : <LairPurchaseButton
 											compact
 											label={item.kind === 'deity' || item.kind === 'titan' ? (level > 0 ? 'Upgrade' : 'Summon') : item.maxLevel === 1 ? 'Unlock' : quantity === 999 ? `Buy MAX (${formatDecimal(count, 0)})` : `Buy ${formatDecimal(count, 0)}`}
 											disabled={!count || !store.canPurchase(item.id) || missing.length > 0}
 											missing={missing}
 											onPress={() => (purchaseItem ?? store.purchase)(item.id, count)}
 										/>}
-									{item.kind === 'producer' || item.kind === 'amplifier' ?
-											<ActionButton cue="purchase" compact tone="quiet" label="Sell 1" disabled={!level} onPress={() => store.sell(item.id, 1)} />
+									{level > 0 && (item.kind === 'producer' || item.kind === 'amplifier') ?
+											<ActionButton cue="purchase" compact tone="quiet" label="Sell 1" onPress={() => store.sell(item.id, 1)} />
 										:	null}
 									{forgeTarget && level > 0 && forgeLevel > 0 ?
 										<ActionButton
@@ -526,6 +515,7 @@ const maximumAffordable = (store: Pick<ProductionStoreState, 'getCosts'>, itemId
 };
 
 function CrimsonHeart() {
+	const minimal = useAppStore(state => state.noSpritesMode);
 	const heart = useProductionSpecialStore(useShallow(state => ({
 		charge: state.crimsonHeart.charge,
 		getMaximumCharge: state.crimsonHeart.getMaximumCharge,
@@ -575,7 +565,7 @@ function CrimsonHeart() {
 						setTimeout(() => setQuote(current => (current?.id === id ? undefined : current)), 1_800);
 					}}
 					style={styles.heartStage}>
-					<Animated.Text style={[styles.heartGlyph, heartStyle]}>♥</Animated.Text>
+					<Animated.View style={heartStyle}>{minimal ? <ShellIcon name="heart" size={106} color={colors.crimsonBright} /> : <DragonSprite stage="heart-of-chaos" size={164} />}</Animated.View>
 					{quote ?
 						<Animated.Text key={quote.id} exiting={FadeOutUp.duration(1_200)} style={[styles.heartQuote, { left: feedbackLeft(quote.x, 280, stageWidth), top: feedbackTop(quote.y) }]}>{quote.text}</Animated.Text>
 					:	null}
@@ -602,7 +592,7 @@ function SpecialProduction() {
 			<PageIntro eyebrow="Independent systems" title="Special Production" description="Generate resources, burn fuel for a temporary boost or convert your reserves." />
 			<TabStrip tabs={SPECIAL_PRODUCTION_TABS} value={tab} onChange={setTab} milestone={milestone} />
 			{milestone < requiredMilestone ?
-				<EmptyState icon="🔒" title="Special system sealed" description={`Unlocks at Milestone ${requiredMilestone}.`} />
+				<EmptyState icon="lock" title="Special system sealed" description={`Unlocks at Milestone ${requiredMilestone}.`} />
 			: tab === 'generation' ?
 				<ItemList items={SPECIAL_GENERATORS} />
 			: tab === 'incinerator' ?
@@ -700,7 +690,7 @@ function Convertor() {
 				<View style={uiStyles.wrap}>{(Object.keys(spellModeCopy) as SpellConversionMode[]).map(mode => <Chip key={mode} label={modeCopyLabel(mode)} selected={spellMode === mode} onPress={() => { setSpellMode(mode); setSelectedSpellIds([]); }} />)}</View>
 				{spellInventory.length ?
 					<View style={uiStyles.wrap}>{spellInventory.map(spell => <Chip key={spell.id} label={`${spell.name} · ${SPELL_SIZES[spell.size - 1]?.name ?? spell.size}`} selected={selectedSpellIds.includes(spell.id)} onPress={() => toggleSpell(spell.id)} />)}</View>
-				:	<EmptyState icon="✧" title="No spells in the backpack" description="Create or earn spells before using spell conversion." />}
+				:	<EmptyState icon="backpack" title="No spells in the backpack" description="Create or earn spells before using spell conversion." />}
 				<ActionButton label={`Convert selected (${selectedSpellIds.length})`} disabled={!selectedSpellIds.length} onPress={convertSelectedSpells} />
 			</Card>
 			<Card accent="gold">
@@ -741,7 +731,7 @@ function Upgrades() {
 			<PageIntro eyebrow="Dark energy" title="Upgrades" description="Spend Dark Energy from harvested goals to improve your machines and evolve producers." />
 			<TabStrip tabs={UPGRADE_TABS} value={tab} onChange={setTab} milestone={milestone} />
 			{milestone < requiredMilestone ?
-				<EmptyState icon="🔒" title="Upgrade chamber sealed" description={`Unlocks at Milestone ${milestoneLabel(requiredMilestone)}.`} />
+				<EmptyState icon="lock" title="Upgrade chamber sealed" description={`Unlocks at Milestone ${milestoneLabel(requiredMilestone)}.`} />
 			: tab === 'evolution' ?
 				<Evolution />
 			:	<>
@@ -760,7 +750,7 @@ function Evolution() {
 				const progress = producerStore.progress[producer.id] ?? { durability: producer.baseDurability * 100, quantumGrowths: 0, evolutions: 0, metamorphosed: false };
 				return (
 					<Card key={producer.id} accent={progress.metamorphosed ? 'gold' : undefined}>
-						<SectionTitle title={getProducerDisplayName(producer, progress)} detail={`${progress.quantumGrowths} Quantum Growths · ${progress.evolutions} Evolutions`} />
+						<SectionTitle action={<ItemIcon id={producer.id} />} title={getProducerDisplayName(producer, progress)} detail={`${progress.quantumGrowths} Quantum Growths · ${progress.evolutions} Evolutions`} />
 						<Text style={uiStyles.muted}>{producer.metamorphosis.specialEffect}</Text>
 						<View style={uiStyles.wrap}>
 							<ActionButton cue="purchase" compact label="Quantum Growth" onPress={() => producerStore.grow(producer.id)} />
@@ -1017,7 +1007,7 @@ function RespecMonolith() {
 				};
 				return (
 					<Card key={item.id}>
-						<SectionTitle title={item.name} detail={item.description} />
+						<SectionTitle action={<ItemIcon id={item.id} />} title={item.name} detail={item.description} />
 						{unlocked ?
 							<ActionButton tone="secondary" disabled={!canPerform} label={canPerform ? 'Respec now' : 'Nothing eligible to respec'} onPress={perform} />
 						: <LairPurchaseButton
@@ -1038,7 +1028,7 @@ function DarkEnergyBalance({ detail }: { detail: string }) {
 	return (
 		<Card accent="violet" style={styles.resourceBalanceCard}>
 			<View style={styles.resourceBalanceRow}>
-				<Text style={styles.resourceBalanceIcon}>◈</Text>
+				<ShellIcon name="darkEnergy" size={32} color={colors.violet} />
 				<View style={styles.resourceBalanceCopy}>
 					<Text style={styles.resourceBalanceLabel}>Available Dark Energy</Text>
 					<Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={styles.resourceBalanceAmount}>{formatDecimal(darkEnergy)}</Text>

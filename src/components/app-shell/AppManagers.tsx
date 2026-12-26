@@ -1,3 +1,5 @@
+import { ShellIcon } from './ShellIcon';
+import type { GoalReward } from '@/types/goals.types';
 import { CuePressable } from '@/components/ui/CuePressable';
 import { DragonSprite } from '@/components/ui/Scenery';
 import { useOfflineProgressStore } from '@/store/store-offline-progress/_useOfflineProgressStore';
@@ -127,19 +129,16 @@ export function AppManagers() {
 		: undefined;
 	const lifecycleCopy = lifecyclePhase === 'spawn' ? {
 		eyebrow: 'YOUR COMPANION',
-		glyph: '◇',
 		title: 'A spark in the shell',
 		body: 'Give your companion a name. Your egg will hatch after 25 minutes of active play.',
 		button: 'Awaken my dragon',
 	} : lifecyclePhase === 'bury' ? {
 		eyebrow: 'DRAGON FALLEN',
-		glyph: '♢',
 		title: `Bury ${dragon.name}`,
 		body: `${dragon.name} fell at age ${dragon.ageDays.toFixed(1)} days${dragon.deathReason ? ` after ${dragon.deathReason === 'fury' ? 'Fury reached mass destruction' : 'the population collapsed'}` : ''}. Their record has been carved into the Dragon Graveyard.`,
 		button: 'Bury Dragon',
 	} : lifecyclePhase === 'respawn' ? {
 		eyebrow: 'THE NEXUS ANSWERS',
-		glyph: '✦',
 		title: 'Respawn Your Dragon',
 		body: 'The burial is complete. Call your dragon back through the Nexus with Fury cleared and temporary population-recovery grace.',
 		button: 'Respawn Dragon',
@@ -159,7 +158,7 @@ export function AppManagers() {
 			<Modal visible={Boolean(lifecycleCopy)} transparent animationType="fade" onRequestClose={() => undefined}>
 				<ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[managerStyles.scrim, { flex: undefined, flexGrow: 1 }]}>
 					<View style={[managerStyles.card, lifecyclePhase !== 'spawn' && managerStyles.deathCard]}>
-						{lifecyclePhase === 'spawn' ? <DragonSprite stage="egg" size={132} /> : <Text style={managerStyles.lifecycleGlyph}>{lifecycleCopy?.glyph}</Text>}
+						{lifecyclePhase === 'spawn' ? <DragonSprite stage="egg" size={132} /> : <View style={managerStyles.lifecycleIcon}><ShellIcon name={lifecyclePhase === 'bury' ? 'skull' : 'spark'} color={dragonTheme.colors.gold} size={44} /></View>}
 						<Text style={managerStyles.eyebrow}>{lifecycleCopy?.eyebrow}</Text>
 						<Text style={managerStyles.title}>{lifecycleCopy?.title}</Text>
 						<Text style={managerStyles.body}>{lifecycleCopy?.body}</Text>
@@ -179,11 +178,7 @@ export function AppManagers() {
 						<Text style={managerStyles.eyebrow}>SPECIAL REWARD HARVESTED</Text>
 						<Text style={managerStyles.title}>{specialReward?.title}</Text>
 						<Text style={managerStyles.body}>Completed automatically · Streak {specialReward?.streak ?? 0}</Text>
-						<View style={managerStyles.rewards}>
-							{specialReward && specialReward.reward.xp !== '0' ? <Text style={managerStyles.reward}>✦ +{formatDecimal(specialReward.reward.xp)} Goal Power XP</Text> : null}
-							{specialReward && specialReward.reward.darkEnergy !== '0' ? <Text style={managerStyles.reward}>◈ +{formatDecimal(specialReward.reward.darkEnergy)} Dark Energy</Text> : null}
-							{specialReward && specialReward.reward.shards !== '0' ? <Text style={managerStyles.reward}>◆ +{formatDecimal(specialReward.reward.shards)} Crimson Shards</Text> : null}
-						</View>
+						{specialReward && <RewardList reward={specialReward.reward} special />}
 						<CuePressable cue="reward" style={managerStyles.button} onPress={() => useProductivityStore.getState().goals.dismissSpecialRewardNotification()}><Text style={managerStyles.buttonText}>Collect</Text></CuePressable>
 					</View>
 				</View>
@@ -194,13 +189,7 @@ export function AppManagers() {
 						<Text style={managerStyles.eyebrow}>GOAL REWARDS HARVESTED</Text>
 						<Text style={managerStyles.title}>{harvestReward?.title}</Text>
 						<Text style={managerStyles.body}>Your end-of-day Auto-Harvest completed while you were away.</Text>
-						<View style={managerStyles.rewards}>
-							{harvestReward && harvestReward.reward.xp !== '0' ? <Text style={managerStyles.reward}>✦ +{formatDecimal(harvestReward.reward.xp)} Goal Power XP</Text> : null}
-							{harvestReward && harvestReward.reward.darkEnergy !== '0' ? <Text style={managerStyles.reward}>◈ +{formatDecimal(harvestReward.reward.darkEnergy)} Dark Energy</Text> : null}
-							{harvestReward && harvestReward.reward.shards !== '0' ? <Text style={managerStyles.reward}>◆ +{formatDecimal(harvestReward.reward.shards)} Crimson Shards</Text> : null}
-							{harvestReward && harvestReward.reward.quarks !== '0' ? <Text style={managerStyles.reward}>◌ +{formatDecimal(harvestReward.reward.quarks)} Quarks</Text> : null}
-							{harvestReward && harvestReward.reward.furyReduction !== '0' ? <Text style={managerStyles.reward}>♥ −{formatDecimal(harvestReward.reward.furyReduction)} Fury</Text> : null}
-						</View>
+						{harvestReward && <RewardList reward={harvestReward.reward} />}
 						<CuePressable cue="reward" style={managerStyles.button} onPress={() => useProductivityStore.getState().goals.dismissHarvestRewardNotification()}><Text style={managerStyles.buttonText}>Collect</Text></CuePressable>
 					</View>
 				</View>
@@ -209,17 +198,42 @@ export function AppManagers() {
 	);
 }
 
+const rewardRows = [
+	['xp', 'spark', 'Goal Power XP'],
+	['darkEnergy', 'darkEnergy', 'Dark Energy'],
+	['shards', 'shard', 'Crimson Shards'],
+	['quarks', 'quarks', 'Quarks'],
+	['furyReduction', 'fire', 'Fury'],
+] as const;
+
+function RewardList({ reward, special = false }: { reward: GoalReward; special?: boolean }) {
+	return (
+		<View style={managerStyles.rewards}>
+			{rewardRows.map(([id, icon, label]) => {
+				if (reward[id] === '0' || (special && (id === 'quarks' || id === 'furyReduction'))) return null;
+				return (
+					<View key={id} style={managerStyles.rewardRow}>
+						<ShellIcon name={icon} color={dragonTheme.colors.gold} size={18} />
+						<Text style={managerStyles.reward}>{id === 'furyReduction' ? '−' : '+'}{formatDecimal(reward[id])} {label}</Text>
+					</View>
+				);
+			})}
+		</View>
+	);
+}
+
 const managerStyles = StyleSheet.create({
 	scrim: { flex: 1, backgroundColor: '#050308E8', justifyContent: 'center', padding: 24 },
 	name: { padding: 14, fontSize: 16, color: dragonTheme.colors.ink, borderRadius: 14, backgroundColor: dragonTheme.colors.surfaceRaised },
 	card: { width: '100%', maxWidth: 440, alignSelf: 'center', backgroundColor: dragonTheme.colors.canvasRaised, borderColor: dragonTheme.colors.gold, borderWidth: 1, borderRadius: 20, padding: 24, gap: 16 },
 	deathCard: { borderColor: dragonTheme.colors.crimsonBright },
-	lifecycleGlyph: { color: dragonTheme.colors.gold, fontSize: 44, lineHeight: 50, textAlign: 'center' },
+	lifecycleIcon: { alignSelf: 'center' },
 	eyebrow: { color: dragonTheme.colors.gold, fontSize: 10, fontWeight: '700', letterSpacing: 1.5 },
 	title: { color: dragonTheme.colors.ink, fontSize: 24, fontWeight: '800' },
 	body: { color: dragonTheme.colors.muted, fontSize: 15, lineHeight: 23 },
 	rewards: { gap: 8, paddingVertical: 4 },
-	reward: { color: dragonTheme.colors.ink, fontSize: 16, fontWeight: '700' },
+	rewardRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+	reward: { flexShrink: 1, color: dragonTheme.colors.ink, fontSize: 16, fontWeight: '700' },
 	button: { backgroundColor: dragonTheme.colors.crimson, borderRadius: 12, padding: 14, alignItems: 'center' },
 	buttonText: { color: dragonTheme.colors.ink, fontWeight: '700' },
 });

@@ -1,12 +1,15 @@
 import { ActionButton, Card, Chip, SectionTitle, uiStyles } from '@/components/ui/DragonUI';
+import { ShellIcon } from '@/components/app-shell/ShellIcon';
+import { CuePressable } from '@/components/ui/CuePressable';
+import { WEEKDAYS } from '@/store/store-productivity/habit-schedule';
 import { appFonts, dragonTheme } from '@/constants/dragon-theme';
 import { DEFAULT_GOAL_CATEGORIES } from '@/store/store-productivity/createSurveyPreferencesSlice';
 import { useProductivityStore } from '@/store/store-productivity/_useProductivityStore';
 import { useProductionStore } from '@/store/store-production/_useProductionStore';
 import { usePremiumStore } from '@/store/store-premium/_usePremiumStore';
 import type { Goal, GoalArchetype, GoalCategory, GoalDifficulty, GoalImportance, SubGoal, Weekday } from '@/types/goals.types';
-import { useMemo, useState } from 'react';
-import { Modal, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useMemo, useRef, useState } from 'react';
+import { KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useShallow } from 'zustand/react/shallow';
 
@@ -18,7 +21,18 @@ const ARCHETYPES: readonly GoalArchetype[] = ['personal', 'scholar', 'athlete', 
 const DIFFICULTIES: readonly GoalDifficulty[] = ['trivial', 'easy', 'medium', 'hard', 'hard-plus'];
 const IMPORTANCE: readonly GoalImportance[] = ['important-plus', 'important', 'not-important'];
 const REPEATS = ['daily', 'weekdays', 'weekly', 'biweekly', 'custom'] as const;
-const WEEKDAYS: readonly Weekday[] = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
+const repeatLabels = { daily: 'Daily', weekdays: 'Mon–Fri', weekly: 'Weekly', biweekly: 'Every 2 weeks', custom: 'Pick days' };
+const twoDigits = (n: number) => String(n).padStart(2, '0');
+const localDate = (date: Date) => `${date.getFullYear()}-${twoDigits(date.getMonth() + 1)}-${twoDigits(date.getDate())}`;
+const localTime = (date: Date) => `${localDate(date)} ${twoDigits(date.getHours())}:${twoDigits(date.getMinutes())}`;
+
+function parseDeadline(input: string) {
+	const match = /^(\d{4})-(\d{2})-(\d{2})(?: (\d{2}):(\d{2}))?$/.exec(input);
+	if (!match) return;
+	const [, year, month, date, hour = '23', minute = '59'] = match;
+	const value = new Date(+year, +month - 1, +date, +hour, +minute, match[4] ? 0 : 59, match[4] ? 0 : 999);
+	if (localTime(value) === `${year}-${month}-${date} ${hour}:${minute}`) return value.toISOString();
+}
 const CHALLENGES: readonly Goal['challenge'][] = ['none', 'harvest', 'quantum', 'both'];
 const challengeShardBonus = { trivial: 0, easy: 0, medium: 1, hard: 2, 'hard-plus': 3 } as const;
 const challengeQuarkBonus = { trivial: 0, easy: 0, medium: 4, hard: 8, 'hard-plus': 12 } as const;
@@ -41,7 +55,9 @@ export function GoalEditorModal({ target, customCategories, onClose, onSaved }: 
 	const [archetype, setArchetype] = useState<GoalArchetype>(existing?.archetype ?? 'personal');
 	const [difficulty, setDifficulty] = useState<GoalDifficulty>(existing?.difficulty ?? 'easy');
 	const [importance, setImportance] = useState<GoalImportance>(existing?.importance ?? 'not-important');
-	const [dueAt, setDueAt] = useState(existing?.dueAt ?? '');
+	const [dueAt, setDueAt] = useState(existing?.dueAt ? localTime(new Date(existing.dueAt)) : '');
+	const [advanced, setAdvanced] = useState(false);
+	const stepInput = useRef<TextInput>(null);
 	const [estimatedMinutes, setEstimatedMinutes] = useState(existing?.type === 'task' ? String(existing.estimatedMinutes) : '15');
 	const [estimatedPomodoros, setEstimatedPomodoros] = useState(String(existing?.estimatedPomodoros ?? 1));
 	const [repeat, setRepeat] = useState(existing && existing.type !== 'task' ? existing.repeat : 'daily');
@@ -56,24 +72,37 @@ export function GoalEditorModal({ target, customCategories, onClose, onSaved }: 
 	const quantumLocked = milestone < 6;
 
 	const toggleDay = (day: Weekday) => setDaysOfWeek(current => current.includes(day) ? current.filter(item => item !== day) : [...current, day]);
+	const pendingItem = () => ({ id: `step-${Date.now()}-${subgoals.length}`, title: subgoalTitle.trim() });
 	const addSubgoal = () => {
-		const clean = subgoalTitle.trim();
-		if (!clean) return;
-		setSubgoals(current => [...current, { id: `subgoal-${Date.now()}-${current.length}`, title: clean }]);
+		const item = pendingItem();
+		if (!item.title) return;
+		setSubgoals(current => [...current, item]);
 		setSubgoalTitle('');
+		stepInput.current?.focus();
 	};
 	const save = () => {
 		if (!title.trim()) {
 			setError('Give this goal a title before saving.');
 			return;
 		}
-		if (dueAt.trim() && Number.isNaN(Date.parse(dueAt.trim()))) {
-			setError('Use a valid due date, such as 2026-08-20 18:00.');
+		if (type === 'habit' && repeat === 'custom' && !daysOfWeek.length) {
+			setError('Select at least one day for this habit.');
 			return;
 		}
-		const parsedDueAt = dueAt.trim() ? new Date(dueAt.trim()).toISOString() : undefined;
+		const parsedDueAt = existing?.dueAt && localTime(new Date(existing.dueAt)) === dueAt.trim() ? existing.dueAt : parseDeadline(dueAt.trim());
+		if (dueAt.trim() && !parsedDueAt) {
+			setError('Enter a date as YYYY-MM-DD, optionally followed by HH:MM.');
+			return;
+		}
+		const items = subgoals.map(item => ({ ...item, title: item.title.trim() }));
+		if (items.some(item => !item.title)) {
+			setError('Give each step a name or remove the empty step.');
+			return;
+		}
+		if (subgoalTitle.trim()) items.push(pendingItem());
 		const common = {
 			title: title.trim(), description: description.trim() || undefined, category, archetype, difficulty, importance,
+			subgoals: items,
 			dueAt: dueLocked ? existing?.dueAt : parsedDueAt,
 			estimatedPomodoros: Math.max(1, Number(estimatedPomodoros) || 1),
 		};
@@ -82,7 +111,6 @@ export function GoalEditorModal({ target, customCategories, onClose, onSaved }: 
 			goalId = existing.id;
 			actions.updateGoal(existing.id, {
 				...common,
-				subgoals,
 				...(type === 'task' ? { estimatedMinutes: Math.max(1, Number(estimatedMinutes) || 15) } : { repeat, daysOfWeek }),
 			} as Partial<Goal>);
 		} else {
@@ -91,15 +119,17 @@ export function GoalEditorModal({ target, customCategories, onClose, onSaved }: 
 				...(type === 'task' ? { estimatedMinutes: Math.max(1, Number(estimatedMinutes) || 15) } : { repeat, daysOfWeek }),
 			});
 			if (!created) {
-				setError('This goal could not be added. Check your active-goal limit.');
+				setError(useProductivityStore.getState().goals.lastWarning || 'Check your active-goal limit.');
 				return;
 			}
 			setSavedGoal(created);
 			goalId = created.id;
-			actions.updateGoal(created.id, { subgoals } as Partial<Goal>);
 		}
 		if (goalId && challenge !== (existing?.challenge ?? 'none') && !actions.setGoalChallenge(goalId, challenge)) {
-			setError('The goal was saved, but the challenge could not be applied. Check its difficulty, milestone, challenge limit, and shard cost.');
+			setSubgoals(items);
+			setSubgoalTitle('');
+			setAdvanced(true);
+			setError('Goal saved. ' + (useProductivityStore.getState().goals.lastWarning ?? 'Could not apply challenge.'));
 			return;
 		}
 		onSaved?.();
@@ -109,49 +139,84 @@ export function GoalEditorModal({ target, customCategories, onClose, onSaved }: 
 	return (
 		<Modal visible animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
 			<SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
-				<ScrollView automaticallyAdjustKeyboardInsets contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-					<SectionTitle title={existing ? 'Edit goal' : `Create ${type}`} action={<ActionButton compact tone="quiet" label="Close" onPress={onClose} />} />
-					<Card>
-						<Field label="Title" value={title} onChangeText={setTitle} placeholder="What will you accomplish?" />
-						<Field label="Description" value={description} onChangeText={setDescription} placeholder="Add helpful details" multiline />
-					</Card>
-					<ChoiceSection title="Category" options={categories} value={category} onChange={setCategory} />
-					<ChoiceSection title="Archetype" options={ARCHETYPES} value={archetype} onChange={setArchetype} />
-					<ChoiceSection title="Difficulty" options={DIFFICULTIES} value={difficulty} onChange={setDifficulty} />
-					<ChoiceSection title="Importance" options={IMPORTANCE} value={importance} onChange={setImportance} />
-					<Card>
-						<SectionTitle title="Timing and effort" detail={dueLocked ? 'This due date has passed, so it stays fixed until the goal is restored.' : 'Dates accept formats such as 2026-08-20 18:00.'} />
-						<Field label="Due date (optional)" value={dueAt} onChangeText={setDueAt} editable={!dueLocked} placeholder="YYYY-MM-DD HH:MM" />
-						<Field label="Estimated Pomodoros" value={estimatedPomodoros} onChangeText={setEstimatedPomodoros} keyboardType="number-pad" />
-						{type === 'task' ? <Field label="Estimated minutes" value={estimatedMinutes} onChangeText={setEstimatedMinutes} keyboardType="number-pad" /> : null}
-					</Card>
-					{type === 'habit' ?
+				<KeyboardAvoidingView style={styles.safeArea} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+					<View style={styles.top}>
+						<SectionTitle title={`${existing ? 'Edit' : 'New'} ${type}`} action={<ActionButton compact tone="quiet" label="Cancel" onPress={onClose} />} />
+					</View>
+					<ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+						<Field label={type === 'task' ? 'Task name' : 'Habit name'} value={title} onChangeText={setTitle} placeholder={type === 'task' ? 'Read one chapter' : 'Take a morning walk'} />
+						{type === 'habit' ?
+							<Card>
+								<SectionTitle title="Repeat" detail={repeat === 'weekly' || repeat === 'biweekly' ? 'The interval starts each time you finish.' : undefined} />
+								<View style={uiStyles.wrap}>{REPEATS.map(item => <Chip key={item} label={repeatLabels[item]} selected={repeat === item} onPress={() => setRepeat(item)} />)}</View>
+								{repeat === 'custom' && <View style={uiStyles.wrap}>{WEEKDAYS.map(day => <Chip key={day} label={day[0].toUpperCase() + day.slice(1, 3)} selected={daysOfWeek.includes(day)} onPress={() => toggleDay(day)} />)}</View>}
+							</Card>
+						: <View style={styles.field}>
+							<Text style={styles.label}>Due date</Text>
+							{!dueLocked && <View style={uiStyles.wrap}>
+								<Chip selected={!dueAt} label="No date" onPress={() => setDueAt('')} />
+								{['Today', 'Tomorrow'].map((label, offset) => {
+									const date = new Date(openedAt);
+									date.setDate(date.getDate() + offset);
+									return <Chip key={label} label={label} selected={dueAt === localDate(date)} onPress={() => setDueAt(localDate(date))} />;
+								})}
+							</View>}
+							<TextInput accessibilityLabel="Due date and time" value={dueAt} onChangeText={setDueAt} editable={!dueLocked}
+								placeholder="YYYY-MM-DD HH:MM" placeholderTextColor={colors.muted} style={styles.input} />
+							<Text style={uiStyles.muted}>{dueLocked ? 'Past deadlines are fixed.' : 'Leave the time blank for the end of the day.'}</Text>
+						</View>}
 						<Card>
-							<SectionTitle title="Habit schedule" />
-							<View style={uiStyles.wrap}>{REPEATS.map(item => <Chip key={item} label={item} selected={repeat === item} onPress={() => setRepeat(item)} />)}</View>
-							{repeat === 'weekdays' || repeat === 'custom' ? <View style={uiStyles.wrap}>{WEEKDAYS.map(day => <Chip key={day} label={day.slice(0, 3)} selected={daysOfWeek.includes(day)} onPress={() => toggleDay(day)} />)}</View> : null}
+							<SectionTitle title="Checklist" detail={type === 'habit' ? 'Steps reset each time this habit repeats.' : 'Optional steps to check off as you go.'} />
+							{subgoals.map((item, index) => <View key={item.id} style={styles.inputRow}>
+								<TextInput accessibilityLabel={`Step ${index + 1}`} value={item.title} style={[styles.input, styles.step]}
+									onChangeText={value => setSubgoals(current => current.map(step => step.id === item.id ? { ...step, title: value } : step))} />
+								<CuePressable accessibilityRole="button" accessibilityLabel={'Remove step ' + item.title} style={styles.remove}
+									onPress={() => setSubgoals(current => current.filter(step => step.id !== item.id))}>
+									<ShellIcon name="close" color={colors.muted} size={20} />
+								</CuePressable>
+							</View>)}
+							<View style={styles.inputRow}>
+								<TextInput ref={stepInput} accessibilityLabel="New checklist step" value={subgoalTitle} onChangeText={setSubgoalTitle}
+									onSubmitEditing={addSubgoal} returnKeyType="next" submitBehavior="submit" placeholder="Add a step" placeholderTextColor={colors.muted} style={[styles.input, styles.step]} />
+								<ActionButton compact tone="secondary" label="Add" accessibilityLabel="Add checklist step" disabled={!subgoalTitle.trim()} onPress={addSubgoal} />
+							</View>
 						</Card>
-					: null}
-					<Card>
-						<SectionTitle title="Subgoals" detail="Break the work into smaller, editable checkpoints." />
-						{subgoals.map(subgoal => <View key={subgoal.id} style={styles.subgoalRow}><Text style={styles.subgoalText}>• {subgoal.title}</Text><ActionButton compact tone="quiet" label="Remove" onPress={() => setSubgoals(current => current.filter(item => item.id !== subgoal.id))} /></View>)}
-						<View style={styles.inputRow}><TextInput accessibilityLabel="New subgoal" value={subgoalTitle} onChangeText={setSubgoalTitle} onSubmitEditing={addSubgoal} placeholder="Add a subgoal" placeholderTextColor={colors.muted} style={[styles.input, { flex: 1 }]} /><ActionButton compact tone="quiet" label="Add" onPress={addSubgoal} /></View>
-					</Card>
-					<Card accent="violet">
-						<SectionTitle title="Challenge" detail="Premium only. Harvest doubles non-shard rewards and adds 1/2/3 cap-free shards at Medium/Hard/Hard+. Quantum adds 4/8/12 Quarks." />
-						<View style={uiStyles.wrap}>{CHALLENGES.map(item => {
-							const harvestUnavailable = (item === 'harvest' || item === 'both') && difficulty === 'trivial';
-							const quantumUnavailable = (item === 'quantum' || item === 'both') && (quantumLocked || ['trivial', 'easy'].includes(difficulty));
-							return <Chip key={item} label={challengeLabel(item, difficulty)} selected={challenge === item} disabled={(item !== 'none' && !isPremium) || harvestUnavailable || quantumUnavailable} onPress={() => setChallenge(item)} />;
-						})}</View>
-						{!isPremium ? <Text style={uiStyles.muted}>Dragon Pact Premium is required to enable challenges.</Text> : null}
-						{quantumLocked ? <Text style={uiStyles.muted}>Quantum Challenge unlocks at Milestone 6.</Text> : null}
-					</Card>
-				</ScrollView>
-				<View style={styles.footer}>
-					{error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
-					<ActionButton label={existing ? 'Save changes' : 'Create goal'} onPress={save} />
-				</View>
+						<CuePressable accessibilityRole="button" accessibilityState={{ expanded: advanced }} onPress={() => setAdvanced(!advanced)} style={styles.options}>
+							<View style={styles.step}>
+								<Text style={uiStyles.body}>More options</Text>
+								<Text style={uiStyles.muted}>Notes, category, difficulty, estimates and challenges</Text>
+							</View>
+							<ShellIcon name={advanced ? 'up' : 'down'} size={18} color={colors.gold} />
+						</CuePressable>
+						{advanced && <>
+							<Field label="Notes" value={description} onChangeText={setDescription} placeholder="Add helpful details" multiline />
+							{type === 'habit' && <Field label="First deadline (optional)" value={dueAt} onChangeText={setDueAt} editable={!dueLocked} placeholder="YYYY-MM-DD HH:MM" />}
+							<Card>
+								<SectionTitle title="Effort" />
+								{type === 'task' && <Field label="Estimated minutes" value={estimatedMinutes} onChangeText={setEstimatedMinutes} keyboardType="number-pad" />}
+								<Field label="Estimated Pomodoros" value={estimatedPomodoros} onChangeText={setEstimatedPomodoros} keyboardType="number-pad" />
+							</Card>
+							<ChoiceSection title="Difficulty" options={DIFFICULTIES} value={difficulty} onChange={setDifficulty} />
+							<ChoiceSection title="Importance" options={IMPORTANCE} value={importance} onChange={setImportance} />
+							<ChoiceSection title="Category" options={categories} value={category} onChange={setCategory} />
+							<ChoiceSection title="Archetype" options={ARCHETYPES} value={archetype} onChange={setArchetype} />
+							<Card accent="violet">
+								<SectionTitle title="Challenge" detail="Premium only. Harvest doubles non-shard rewards and adds 1/2/3 cap-free shards at Medium/Hard/Hard+. Quantum adds 4/8/12 Quarks." />
+								<View style={uiStyles.wrap}>{CHALLENGES.map(item => {
+									const harvestUnavailable = (item === 'harvest' || item === 'both') && difficulty === 'trivial';
+									const quantumUnavailable = (item === 'quantum' || item === 'both') && (quantumLocked || ['trivial', 'easy'].includes(difficulty));
+									return <Chip key={item} label={challengeLabel(item, difficulty)} selected={challenge === item} disabled={(item !== 'none' && !isPremium) || harvestUnavailable || quantumUnavailable} onPress={() => setChallenge(item)} />;
+								})}</View>
+								{!isPremium ? <Text style={uiStyles.muted}>Dragon Pact Premium is required to enable challenges.</Text> : null}
+								{quantumLocked ? <Text style={uiStyles.muted}>Quantum Challenge unlocks at Milestone 6.</Text> : null}
+							</Card>
+						</>}
+					</ScrollView>
+					<View style={styles.footer}>
+						{error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
+						<ActionButton label={existing ? 'Save changes' : `Add ${type}`} onPress={save} />
+					</View>
+				</KeyboardAvoidingView>
 			</SafeAreaView>
 		</Modal>
 	);
@@ -168,6 +233,7 @@ function ChoiceSection<T extends string>({ title, options, value, onChange }: { 
 
 const styles = StyleSheet.create({
 	safeArea: { flex: 1, backgroundColor: colors.canvas },
+	top: { paddingHorizontal: space.lg, paddingTop: space.md, width: '100%', maxWidth: 640, alignSelf: 'center' },
 	content: { padding: space.lg, gap: space.md, paddingBottom: 24, width: '100%', maxWidth: 640, alignSelf: 'center' },
 	footer: { width: '100%', alignSelf: 'center', maxWidth: 640, padding: space.md, gap: space.sm, borderTopWidth: 1, borderTopColor: colors.line },
 	field: { gap: space.xs },
@@ -175,7 +241,8 @@ const styles = StyleSheet.create({
 	input: { fontSize: 16, minHeight: 46, borderRadius: radius.medium, backgroundColor: colors.surfaceRaised, borderColor: colors.line, borderWidth: 1, color: colors.ink, fontFamily: appFonts.regular, paddingHorizontal: 14, paddingVertical: 10 },
 	multiline: { minHeight: 92, textAlignVertical: 'top' },
 	inputRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-	subgoalRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-	subgoalText: { flex: 1, color: colors.ink, fontFamily: appFonts.regular, fontSize: 13 },
+	step: { flex: 1, minWidth: 0 },
+	remove: { minHeight: 44, minWidth: 44, alignItems: 'center', justifyContent: 'center' },
+	options: { flexDirection: 'row', gap: space.md, alignItems: 'center', padding: space.md, backgroundColor: colors.surface, borderRadius: radius.medium },
 	error: { color: colors.danger, fontFamily: appFonts.semibold, fontSize: 12, lineHeight: 18 },
 });

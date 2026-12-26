@@ -12,6 +12,7 @@ import type { ProductivitySlice, ProductivityStoreState } from './_useProductivi
 import { calculateSpellMultiplier, calculateTitanomachyMultiplier } from '@/data/calculations/formula-resources';
 import { WORLD_CONSTANTS } from '@/constants/world.constants';
 import { usePrestigeStore } from '../store-prestige/_usePrestigeStore';
+import { canUndoCompletion, nextHabitDate, nextOccurrence, scheduleHabit } from './habit-schedule';
 
 const dayEnd = (from = new Date()) => {
 	const date = new Date(from);
@@ -33,7 +34,7 @@ const nextDayEnd = (from = new Date()) => {
 };
 
 const goalId = () => `goal-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-const allGoals = (state: Pick<GoalStoreState, 'incompleteHabits' | 'incompleteTasks' | 'specialHabits' | 'completed' | 'archived'>) => [...state.incompleteHabits, ...state.incompleteTasks, ...state.specialHabits, ...state.completed, ...state.archived];
+const allGoals = (state: GoalStoreState) => [...state.incompleteHabits, ...state.scheduledHabits, ...state.incompleteTasks, ...state.specialHabits, ...state.completed, ...state.archived];
 const today = () => new Date().toISOString().slice(0, 10);
 
 const difficultyXp = { trivial: 1, easy: 2, medium: 3, hard: 4, 'hard-plus': 5 } as const;
@@ -178,6 +179,7 @@ export interface HarvestRewardNotification {
 
 export interface GoalStoreState {
 	incompleteHabits: HabitGoal[];
+	scheduledHabits: HabitGoal[];
 	incompleteTasks: TaskGoal[];
 	specialHabits: SpecialHabitGoal[];
 	completed: Goal[];
@@ -198,6 +200,7 @@ export interface GoalStoreState {
 	addGoal: (input: GoalInput) => Goal | undefined;
 	removeGoal: (id: string) => void;
 	updateGoal: (id: string, changes: Partial<Goal>) => void;
+	toggleSubgoal: (id: string, itemId: string) => boolean;
 	setGoalChallenge: (id: string, challenge: Goal['challenge']) => boolean;
 	completeGoal: (id: string, now?: Date, automaticSpecial?: boolean) => boolean;
 	completeSpecialHabit: (kind: SpecialHabitKind, now?: Date) => boolean;
@@ -218,6 +221,7 @@ export interface GoalStoreState {
 
 const initialState = () => ({
 	incompleteHabits: [] as HabitGoal[],
+	scheduledHabits: [] as HabitGoal[],
 	incompleteTasks: [] as TaskGoal[],
 	specialHabits: createSpecialHabits(),
 	completed: [] as Goal[],
@@ -308,9 +312,9 @@ export const createGoalSlice: ProductivitySlice<'goals'> = (set, get) => {
 					return undefined;
 				}
 				const state = getSlice();
-				const incompleteOfType = input.type === 'habit' ? state.incompleteHabits.length : state.incompleteTasks.length;
-				const createdTodayOfType = [...state.completed, ...state.archived].filter(goal => goal.type === input.type && goal.createdAt.slice(0, 10) === today()).length;
-				const activeOfType = incompleteOfType + createdTodayOfType;
+				const open = input.type === 'habit' ? [...state.incompleteHabits, ...state.scheduledHabits] : state.incompleteTasks;
+				const createdToday = [...state.completed, ...state.archived].filter(goal => goal.type === input.type && goal.createdAt.slice(0, 10) === today());
+				const activeOfType = new Set([...open, ...createdToday].map(goal => goal.type === 'habit' ? goal.seriesId ?? goal.id : goal.id)).size;
 				const limit =
 					usePremiumStore.getState().isPremium ? DRAGON_PACT_BENEFITS.goalLimit
 					: input.type === 'habit' ? state.maxHabits
@@ -333,7 +337,7 @@ export const createGoalSlice: ProductivitySlice<'goals'> = (set, get) => {
 					pomodoroPinned: false,
 					estimatedPomodoros: Math.max(1, input.estimatedPomodoros ?? 1),
 					challenge: 'none' as const,
-					subgoals: [],
+					subgoals: input.subgoals ?? [],
 					status: 'incomplete' as const,
 					createdAt: new Date().toISOString(),
 					dueAt: input.dueAt,
@@ -347,33 +351,72 @@ export const createGoalSlice: ProductivitySlice<'goals'> = (set, get) => {
 					input.type === 'habit' ?
 						{ ...common, type: 'habit', repeat: input.repeat ?? 'daily', daysOfWeek: input.daysOfWeek ?? ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'], streak: 0, streakState: 'dormant', streakDueAt: dayEnd() }
 					:	{ ...common, type: 'task', estimatedMinutes: Math.max(1, input.estimatedMinutes ?? 15) };
-				setSlice(current => (input.type === 'habit' ? { incompleteHabits: [...current.incompleteHabits, goal as HabitGoal], lastWarning: undefined } : { incompleteTasks: [...current.incompleteTasks, goal as TaskGoal], lastWarning: undefined }));
+				if (goal.type === 'habit') {
+					const now = new Date();
+					const start = nextHabitDate(goal, now, true);
+					if (start > now) {
+						const scheduled = scheduleHabit(goal, start);
+						setSlice({ scheduledHabits: [...state.scheduledHabits, scheduled], lastWarning: undefined });
+						return scheduled;
+					}
+					setSlice({ incompleteHabits: [...state.incompleteHabits, goal], lastWarning: undefined });
+				} else {
+					setSlice({ incompleteTasks: [...state.incompleteTasks, goal], lastWarning: undefined });
+				}
 				return goal;
 			},
-			removeGoal: id =>
+			removeGoal: id => {
+				getRoot().pomodoro.unpinGoal(id);
 				setSlice(state => ({
 					incompleteHabits: withoutGoal(state.incompleteHabits, id) as HabitGoal[],
+					scheduledHabits: state.scheduledHabits.filter(habit => habit.id !== id),
 					incompleteTasks: withoutGoal(state.incompleteTasks, id) as TaskGoal[],
 					completed: withoutGoal(state.completed, id),
 					archived: withoutGoal(state.archived, id),
 					pendingHarvestIds: state.pendingHarvestIds.filter(goalId => goalId !== id),
-				})),
+				}));
+			},
 			updateGoal: (id, changes) =>
 				setSlice(state => {
 					const { challenge: ignoredChallenge, ...safeChanges } = changes;
 					void ignoredChallenge;
 					const patch = (goal: Goal) => (goal.id === id ? ({ ...goal, ...safeChanges } as Goal) : goal);
+					const habit = [...state.incompleteHabits, ...state.scheduledHabits].find(item => item.id === id);
+					const scheduleChanged = habit && (
+						('repeat' in changes && changes.repeat && changes.repeat !== habit.repeat) ||
+						('daysOfWeek' in changes && changes.daysOfWeek && changes.daysOfWeek.join() !== habit.daysOfWeek.join())
+					);
+					if (habit && scheduleChanged) {
+						const now = new Date();
+						const edited = patch(habit) as HabitGoal;
+						const start = nextHabitDate(edited, now, !habit.scheduledFor || !habit.seriesId);
+						const updated = scheduleHabit(edited, start);
+						const incompleteHabits = state.incompleteHabits.filter(item => item.id !== id);
+						const scheduledHabits = state.scheduledHabits.filter(item => item.id !== id);
+						if (start > now) scheduledHabits.push(updated);
+						else incompleteHabits.push({ ...updated, scheduledFor: undefined });
+						return { incompleteHabits, scheduledHabits };
+					}
 					return {
 						incompleteHabits: state.incompleteHabits.map(patch) as HabitGoal[],
+						scheduledHabits: state.scheduledHabits.map(patch) as HabitGoal[],
 						incompleteTasks: state.incompleteTasks.map(patch) as TaskGoal[],
 						specialHabits: state.specialHabits.map(patch) as SpecialHabitGoal[],
-						completed: state.completed.map(patch),
-						archived: state.archived.map(patch),
 					};
 				}),
+			toggleSubgoal: (id, itemId) => {
+				const state = getSlice();
+				const goal = [...state.incompleteTasks, ...state.incompleteHabits].find(item => item.id === id);
+				if (!goal?.subgoals.some(item => item.id === itemId)) return false;
+				const subgoals = goal.subgoals.map(item => item.id === itemId
+					? { ...item, completedAt: item.completedAt ? undefined : new Date().toISOString() }
+					: item);
+				state.updateGoal(id, { subgoals });
+				return true;
+			},
 			setGoalChallenge: (id, challenge) => {
 				const state = getSlice();
-				const target = [...state.incompleteHabits, ...state.incompleteTasks].find(goal => goal.id === id);
+				const target = [...state.incompleteHabits, ...state.scheduledHabits, ...state.incompleteTasks].find(goal => goal.id === id);
 				if (!target) return false;
 				if (target.challenge === challenge) return true;
 				if (challenge !== 'none' && !usePremiumStore.getState().isPremium) {
@@ -395,7 +438,7 @@ export const createGoalSlice: ProductivitySlice<'goals'> = (set, get) => {
 					return false;
 				}
 				const challengeLimit = usePremiumStore.getState().isPremium ? DRAGON_PACT_BENEFITS.challengeGoalLimit : 5;
-				const activeChallengeGoals = [...state.incompleteHabits, ...state.incompleteTasks].filter(goal => goal.id !== id && goal.challenge !== 'none').length;
+				const activeChallengeGoals = [...state.incompleteHabits, ...state.scheduledHabits, ...state.incompleteTasks].filter(goal => goal.id !== id && goal.challenge !== 'none').length;
 				if (challenge !== 'none' && activeChallengeGoals >= challengeLimit) {
 					setSlice({ lastWarning: `You already have the maximum of ${challengeLimit} active challenge goals.` });
 					return false;
@@ -412,6 +455,7 @@ export const createGoalSlice: ProductivitySlice<'goals'> = (set, get) => {
 				const update = (goal: Goal) => (goal.id === id ? ({ ...goal, challenge, challengeFailed: false } as Goal) : goal);
 				setSlice(current => ({
 					incompleteHabits: current.incompleteHabits.map(update) as HabitGoal[],
+					scheduledHabits: current.scheduledHabits.map(update) as HabitGoal[],
 					incompleteTasks: current.incompleteTasks.map(update) as TaskGoal[],
 					lastWarning: undefined,
 				}));
@@ -421,6 +465,7 @@ export const createGoalSlice: ProductivitySlice<'goals'> = (set, get) => {
 				const state = getSlice();
 				const goal = [...state.incompleteHabits, ...state.incompleteTasks, ...state.specialHabits.filter(candidate => candidate.status === 'incomplete')].find(candidate => candidate.id === id);
 				if (!goal) return false;
+				if (goal.subgoals.some(item => !item.completedAt)) return false;
 				if (goal.type === 'special-habit') {
 					if (!automaticSpecial) {
 						setSlice({ lastWarning: 'This special goal is checked off automatically by its linked survey or Pomodoro session.' });
@@ -473,14 +518,18 @@ export const createGoalSlice: ProductivitySlice<'goals'> = (set, get) => {
 							completedAt: now.toISOString(),
 							rewardBlocked,
 							streak: goal.streak + 1,
+							seriesId: goal.seriesId ?? goal.id,
 							streakBeforeCompletion: goal.streak,
 							streakState: 'active',
 							streakDueAt: dayEnd(),
 							frozenAt: undefined,
 						};
 
+				// Keep this occurrence's reward independent from the next check-in, even during Lock-In.
+				const next = completed.type === 'habit' ? nextOccurrence(completed, goalId(), now) : undefined;
 				setSlice(current => ({
 					incompleteHabits: withoutGoal(current.incompleteHabits, id) as HabitGoal[],
+					scheduledHabits: next ? [...current.scheduledHabits, next] : current.scheduledHabits,
 					incompleteTasks: withoutGoal(current.incompleteTasks, id) as TaskGoal[],
 					specialHabits: goal.type === 'special-habit' ? current.specialHabits.map(habit => (habit.id === id ? (completed as SpecialHabitGoal) : habit)) : current.specialHabits,
 					completed: goal.type === 'special-habit' ? current.completed : [...current.completed, completed],
@@ -513,6 +562,10 @@ export const createGoalSlice: ProductivitySlice<'goals'> = (set, get) => {
 				const specialHabit = getSlice().specialHabits.find(candidate => candidate.id === id && candidate.status === 'completed');
 				const goal = specialHabit ?? getSlice().completed.find(candidate => candidate.id === id);
 				if (!goal) return false;
+				if (!canUndoCompletion(goal, getSlice().scheduledHabits)) {
+					setSlice({ lastWarning: 'The next habit cycle has started. Earlier check-ins are final.' });
+					return false;
+				}
 				const duePassed = goal.type !== 'task' && Date.parse(goal.streakDueAt) <= Date.now();
 				const restoredStreakState = duePassed ? 'frozen' as const : 'active' as const;
 				useProductionStore.getState().updateUnlockState({ completedGoals: Math.max(0, useProductionStore.getState().unlockState.completedGoals - 1) });
@@ -528,6 +581,7 @@ export const createGoalSlice: ProductivitySlice<'goals'> = (set, get) => {
 				if (goal.type === 'habit') {
 					setSlice(state => ({
 						completed: withoutGoal(state.completed, id),
+						scheduledHabits: state.scheduledHabits.filter(item => item.previousId !== id),
 						incompleteHabits: [...state.incompleteHabits, { ...goal, status: 'incomplete', completedAt: undefined, streakBeforeCompletion: undefined, streak: Math.max(0, goal.streak - 1), streakState: restoredStreakState, streakDueAt: dayEnd(), frozenAt: duePassed ? new Date().toISOString() : undefined }],
 						pendingHarvestIds: state.pendingHarvestIds.filter(goalId => goalId !== id),
 					}));
@@ -564,6 +618,7 @@ export const createGoalSlice: ProductivitySlice<'goals'> = (set, get) => {
 					shardsHarvestedToday: shardsHarvestedToday + grantedCappedShards.toNumber(),
 				});
 
+				if (getRoot().pomodoro.pinnedGoalIds.includes(id)) getRoot().pomodoro.unpinGoal(id);
 				useStatsStore.getState().recordGoal(goal);
 				useStatsStore.getState().recordResources(useWorldStore.getState().resourceStore.resources);
 				useStatsStore.getState().refreshAchievements();
@@ -591,6 +646,15 @@ export const createGoalSlice: ProductivitySlice<'goals'> = (set, get) => {
 				const midnightDate = now.toISOString().slice(0, 10);
 				const previousMidnightDate = getSlice().lastMidnightDate;
 				const nowMs = now.getTime();
+				// This runs on each tick. Local midnight may differ from the UTC reward reset.
+				const scheduled = getSlice().scheduledHabits;
+				const due = scheduled.filter(item => item.scheduledFor && Date.parse(item.scheduledFor) <= nowMs);
+				if (due.length) {
+					setSlice(state => ({
+						scheduledHabits: scheduled.filter(item => !due.includes(item)),
+						incompleteHabits: [...state.incompleteHabits, ...due.map(item => ({ ...item, scheduledFor: undefined }))],
+					}));
+				}
 				const expiredChallengeTasks = getSlice().incompleteTasks.filter(task => task.dueAt && Date.parse(task.dueAt) <= nowMs && task.challenge !== 'none' && !task.challengeFailed);
 				if (expiredChallengeTasks.length) {
 					const expiredIds = new Set(expiredChallengeTasks.map(task => task.id));

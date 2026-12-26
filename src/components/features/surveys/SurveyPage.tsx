@@ -1,9 +1,11 @@
+import { ShellIcon, type ShellIconName } from '@/components/app-shell/ShellIcon';
 import { CuePressable } from '@/components/ui/CuePressable';
 import { DragonSprite, Scenery } from '@/components/ui/Scenery';
 import { ActionButton, Card, Chip, EmptyState, ProgressBar, SectionTitle, uiStyles } from '@/components/ui/DragonUI';
 import { SurveyGoalEditor } from '@/components/features/surveys/SurveyGoalEditor';
 import { appFonts, dragonTheme } from '@/constants/dragon-theme';
 import { useProductivityStore } from '@/store/store-productivity/_useProductivityStore';
+import { canUndoCompletion } from '@/store/store-productivity/habit-schedule';
 import type { SurveyKind, SurveyRewardSummary } from '@/store/store-productivity/createSurveySlice';
 import { useAppStore } from '@/store/useAppStore';
 import { useStatsStore } from '@/store/useStatsStore';
@@ -19,31 +21,11 @@ import Animated, { FadeInRight } from 'react-native-reanimated';
 import { useShallow } from 'zustand/react/shallow';
 
 const { colors, radius, space } = dragonTheme;
-const MOOD_EMOJIS: Record<string, string> = {
-	excited: '🤩',
-	surprised: '😲',
-	shocked: '😳',
-	enraged: '😡',
-	disgusted: '🤢',
-	fulfilled: '😊',
-	calm: '😌',
-	content: '🙂',
-	uneasy: '😟',
-	confused: '😕',
-	anxious: '😰',
-	serene: '😌',
-	sleepy: '😴',
-	bored: '😐',
-	drained: '🥱',
-	despair: '😞',
-	great: '🤩',
-	good: '🙂',
-	okay: '😐',
-	tired: '😴',
-	meh: '😕',
-	down: '🙁',
-	sad: '😢',
-	angry: '😠',
+const MOOD_ICONS: Record<string, ShellIconName> = {
+	excited: 'spark', surprised: 'star', shocked: 'energy', enraged: 'fire', disgusted: 'wind',
+	fulfilled: 'heart', calm: 'waves', content: 'sun', uneasy: 'cloud', confused: 'wind', anxious: 'anomaly',
+	serene: 'leaf', sleepy: 'moon', bored: 'haze', drained: 'cloud', despair: 'rain',
+	great: 'spark', good: 'sun', okay: 'leaf', meh: 'haze', down: 'cloud', sad: 'rain', angry: 'fire', tired: 'moon',
 };
 const MOOD_GROUPS = [
 	{ label: 'High energy', values: ['excited', 'surprised', 'shocked', 'enraged', 'disgusted'] },
@@ -53,7 +35,6 @@ const MOOD_GROUPS = [
 ] as const;
 const EMPTY_REWARDS: SurveyRewardSummary = { xp: '0', darkEnergy: '0', shards: '0', quarks: '0', furyReduction: '0' };
 const titleCase = (value: string) => value.replace(/\b\w/g, character => character.toUpperCase());
-const moodLabel = (value: string) => `${MOOD_EMOJIS[value.toLowerCase()] ?? '💭'} ${titleCase(value)}`;
 const surveyFuryLoss = (mood: string) => {
 	const high = new Set(['excited', 'surprised', 'shocked', 'enraged', 'disgusted']);
 	const medium = new Set(['fulfilled', 'calm', 'content', 'uneasy', 'confused', 'anxious']);
@@ -236,12 +217,12 @@ export function SurveyPage({ kind }: { kind: SurveyKind }) {
 								{currentGroup?.values.map(value => (
 									<CuePressable cue="select" key={value} accessibilityLabel={value} accessibilityRole="button" accessibilityState={{ selected: mood === value }}
 										onPress={() => setMood(value === mood ? '' : value)} style={[styles.feeling, mood === value && styles.selectedFeeling]}>
-										<Text style={styles.face}>{MOOD_EMOJIS[value.toLowerCase()] || '💭'}</Text>
+										<ShellIcon name={MOOD_ICONS[value.toLowerCase()] ?? 'spark'} color={mood === value ? colors.gold : colors.muted} size={25} />
 										<Text style={styles.feelingName}>{titleCase(value)}</Text>
 									</CuePressable>
 								))}
 							</View>
-							<Text accessibilityLiveRegion="polite" style={styles.moodGroupLabel}>{mood ? moodLabel(mood) + ' · −' + surveyFuryLoss(mood) + ' Fury' : 'Optional'}</Text>
+							<Text accessibilityLiveRegion="polite" style={styles.moodGroupLabel}>{mood ? titleCase(mood) + ' · −' + surveyFuryLoss(mood) + ' Fury' : 'Optional'}</Text>
 						</View>
 					: question === 'create-habit' || question === 'create-task' ?
 						<>
@@ -265,7 +246,7 @@ export function SurveyPage({ kind }: { kind: SurveyKind }) {
 							<Text style={styles.questionTitle}>{isCheckIn ? 'Set your intention' : 'Leave a final note'}</Text>
 							<Text style={styles.questionDescription}>{isCheckIn ? 'What would make today feel worthwhile?' : 'What should tomorrow remember?'}</Text>
 							<TextInput accessibilityLabel="Reflection" multiline value={reflection} onChangeText={setReflection} placeholder="Write a brief reflection…" placeholderTextColor={colors.muted} style={[styles.input, styles.journal]} />
-							<Card accent={isCheckIn ? 'gold' : 'crimson'}><SectionTitle title={isCheckIn ? 'The dragon is listening' : 'The archive is ready'} detail={isCheckIn ? `${goals.incompleteHabits.length + goals.incompleteTasks.length} active goals will enter the day.` : `${goals.pendingHarvestIds.length} rewards can be collected from Harvest Goals.`} /></Card>
+							<Card accent={isCheckIn ? 'gold' : 'crimson'}><SectionTitle title={isCheckIn ? 'The dragon is listening' : 'The archive is ready'} detail={isCheckIn ? `${goals.incompleteHabits.length + goals.incompleteTasks.length} active goals will enter the day.` : `${goals.pendingHarvestIds.length} rewards can be collected from Rewards.`} /></Card>
 						</>
 					: 	<><Text style={styles.questionTitle}>Ready when you are</Text><Text style={styles.questionDescription}>No optional questions are enabled. Complete the survey to continue.</Text></>}
 					{!isResultsStep && preferences.quotePosition === 'end' && step === questions.length - 1 ? <QuoteCards quotes={quotes} /> : null}
@@ -283,6 +264,7 @@ export function SurveyPage({ kind }: { kind: SurveyKind }) {
 }
 
 function HarvestReview({ goals, pendingCount, gameMode, harvested, onRestore, onHarvest }: { goals: Goal[]; pendingCount: number; gameMode: GameMode; harvested: boolean; onRestore: (id: string) => boolean; onHarvest: () => boolean }) {
+	const scheduled = useProductivityStore(state => state.goals.scheduledHabits);
 	return (
 		<Card accent="gold">
 			<Text style={styles.questionTitle}>Collect rewards</Text>
@@ -292,11 +274,11 @@ function HarvestReview({ goals, pendingCount, gameMode, harvested, onRestore, on
 					{goals.map(goal => (
 						<View key={goal.id} style={styles.harvestRow}>
 							<View style={styles.goalCopy}><Text style={styles.reviewTitle}>{goal.title}</Text><Text style={uiStyles.muted}>{goal.type === 'habit' ? 'Habit' : goal.type === 'task' ? 'Task' : 'Dragon ritual'} · {goal.difficulty}</Text></View>
-							<ActionButton compact tone="quiet" label="Undo" onPress={() => onRestore(goal.id)} />
+							{canUndoCompletion(goal, scheduled) && <ActionButton compact tone="quiet" label="Undo" onPress={() => onRestore(goal.id)} />}
 						</View>
 					))}
 				</View>
-			:	<EmptyState icon={harvested ? '✦' : '○'} title={harvested ? 'Rewards harvested' : 'No completed goals yet'} description={harvested ? 'Your confirmed rewards are ready in the results.' : 'Go back to mark a goal done, or continue.'} />}
+			:	<EmptyState icon={harvested ? 'spark' : 'tasks'} title={harvested ? 'Rewards harvested' : 'No completed goals yet'} description={harvested ? 'Your confirmed rewards are ready in the results.' : 'Go back to mark a goal done, or continue.'} />}
 			{gameMode === 'lock-in' ?
 				<Text style={uiStyles.muted}>Lock-In keeps rewards hidden until the mode ends.</Text>
 			:	<ActionButton cue="reward" label={harvested && !pendingCount ? 'Rewards harvested' : `Harvest ${pendingCount} reward${pendingCount === 1 ? '' : 's'}`} disabled={!pendingCount} onPress={onHarvest} />}
@@ -311,7 +293,7 @@ function SurveyResults({ isCheckIn, mood, goalsAdded, pendingGoalCount, harveste
 			<Text style={styles.questionTitle}>{isCheckIn ? "Ready for today?" : "Ready to wrap up?"}</Text>
 			<Text style={styles.questionDescription}>{isCheckIn ? 'Complete your check-in to save your plan.' : 'Finish your check-out to save today’s reflection.'}</Text>
 			<Card accent={isCheckIn ? 'gold' : 'crimson'}>
-				<SectionTitle title={mood ? moodLabel(mood) : "Today’s goals"} detail={isCheckIn ? `${goalsAdded} goal${goalsAdded === 1 ? '' : 's'} added · ${pendingGoalCount} ready for Check-Out harvest` : `${harvestedGoalCount} goal${harvestedGoalCount === 1 ? '' : 's'} harvested`} action={<ActionButton compact tone="quiet" label="Reward details" onPress={onOpenRewards} />} />
+				<SectionTitle title={mood ? titleCase(mood) : "Today’s goals"} detail={isCheckIn ? `${goalsAdded} goal${goalsAdded === 1 ? '' : 's'} added · ${pendingGoalCount} ready for Check-Out harvest` : `${harvestedGoalCount} goal${harvestedGoalCount === 1 ? '' : 's'} harvested`} action={<ActionButton compact tone="quiet" label="Reward details" onPress={onOpenRewards} />} />
 			</Card>
 			{!isCheckIn ?
 				<Card accent="gold">
@@ -377,9 +359,8 @@ const styles = StyleSheet.create({
 	centeredText: { textAlign: 'center' },
 	questionTitle: { color: colors.ink, fontFamily: appFonts.black, fontSize: 30, letterSpacing: -0.8 },
 	questionDescription: { color: colors.muted, fontFamily: appFonts.regular, fontSize: 14, lineHeight: 22 },
-	feeling: { width: '30%', minHeight: 78, justifyContent: 'center', alignItems: 'center', borderRadius: radius.medium, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, padding: 6 },
+	feeling: { width: '30%', minHeight: 78, gap: space.xs, justifyContent: 'center', alignItems: 'center', borderRadius: radius.medium, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, padding: 6 },
 	selectedFeeling: { borderColor: colors.gold, backgroundColor: colors.goldSoft },
-	face: { fontSize: 25 },
 	feelingName: { color: colors.ink, fontFamily: appFonts.medium, fontSize: 12, textAlign: 'center' },
 	moodGroupLabel: { color: colors.gold, fontFamily: appFonts.semibold, fontSize: 11, letterSpacing: 1, textTransform: 'uppercase' },
 	moods: { width: '100%', flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center', gap: space.sm },

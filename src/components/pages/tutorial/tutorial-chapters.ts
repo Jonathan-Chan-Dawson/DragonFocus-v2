@@ -5,7 +5,7 @@ export const TUTORIAL_CHAPTERS = [
 		label: 'Start Here',
 		title: 'Your first day',
 		body: [
-			'Start on Earth. Check in, pin a task and choose a timer. Complete the task in your session, review its rewards in Harvest Goals, then check out.',
+			'Start on Earth. Check in, pin a task and choose a timer. Complete the task in your session, review its rewards in Rewards, then check out.',
 			'The Lair holds production and prestige, Earth holds goals and focus, The Scrolls hold records, and Options contains modes and accessibility settings.',
 			'A saved focus session earns 10 Energy per full minute until you reach 50 lifetime Energy. Lock-In pauses this bonus. Your dragon hatches after 25 minutes of active play.',
 			'Tap your dragon in the Lair for Energy. Production opens at 50 lifetime Energy. A warning badge marks newly available pages until you visit them.',
@@ -27,7 +27,7 @@ export const TUTORIAL_CHAPTERS = [
 		title: 'Complete first, harvest when ready',
 		body: [
 			'Habits build Crimson Streaks; tasks use days-to-complete. Difficulty and completed subgoals increase Goal Power XP, while late goals receive the smaller late reward.',
-			'Completed goals wait in Harvest Goals. The displayed preview and the amount actually collected use the same live deity, spell, mode, Titanomachy, Premium, and shard-cap rules.',
+			'Completed goals wait in Rewards. The displayed preview and the amount actually collected use the same live deity, spell, mode, Titanomachy, Premium, and shard-cap rules.',
 			'Harvest Challenges double non-shard rewards and add difficulty-based cap-free Shards. Quantum Challenges add difficulty-based Quarks. Challenges require Premium and their listed Shard cost.',
 			'Goals completed within 15 minutes of creation become Emergency Directives; after three in a day, further rapid completions are recorded without rewards.',
 		],

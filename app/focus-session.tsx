@@ -1,3 +1,4 @@
+import { GoalChecklist } from '@/components/pages/earth/GoalChecklist';
 import { SessionStats } from '@/components/pages/focus/SessionStats';
 import { TimerActions } from '@/components/pages/focus/TimerActions';
 import { ShellIcon } from '@/components/app-shell/ShellIcon';
@@ -107,9 +108,10 @@ export default function FocusSessionRoute() {
 				: <ActionButton tone="quiet" label="Show controls" onPress={() => pomodoro.setControlsHidden(false)} />}
 				{!pomodoro.controlsHidden && pinnedGoals.length > 0 && <Card style={styles.goals}>
 					<Text style={styles.goalsTitle}>Pinned goals · {pinnedGoals.length}</Text>
-					{pinnedGoals.map(goal => <View key={goal.id} style={styles.goalRow}>
+					{pinnedGoals.map(goal => <View key={goal.id}><View style={styles.goalRow}>
 						<Text style={styles.goalTitle}>{goal.title}</Text>
-						<ActionButton cue="reward" compact label="Done" accessibilityLabel={'Complete ' + goal.title} onPress={() => completeGoal(goal.id)} />
+						<ActionButton cue="reward" compact disabled={goal.subgoals.some(step => !step.completedAt)} label="Done" accessibilityLabel={'Complete ' + goal.title} onPress={() => completeGoal(goal.id)} />
+					</View><GoalChecklist goal={goal} />
 					</View>)}
 				</Card>}
 

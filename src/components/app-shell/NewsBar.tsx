@@ -1,3 +1,4 @@
+import { ShellIcon } from './ShellIcon';
 import { CuePressable } from '@/components/ui/CuePressable';
 import Animated, { FadeIn, useReducedMotion } from 'react-native-reanimated';
 import { appFonts, dragonTheme } from '@/constants/dragon-theme';
@@ -37,14 +38,14 @@ function RotatingNewsBar({ items }: { items: readonly NewsItem[] }) {
 	return (
 		<View style={styles.bar}>
 			<View style={[styles.badge, item.kind === 'tip' ? styles.tipBadge : styles.newsBadge]}>
-				<Text style={styles.badgeMark}>{item.kind === 'tip' ? '✦' : '◈'}</Text>
+				<ShellIcon name={item.kind === 'tip' ? 'spark' : 'scrolls'} color={colors.gold} size={13} />
 				<Text style={styles.badgeText}>{item.kind === 'tip' ? 'TIP' : 'NEWS'}</Text>
 			</View>
 			<Animated.View key={item.id} entering={FadeIn.duration(230)} style={styles.copy}>
 				<Text style={styles.text}>{item.text}</Text>
 			</Animated.View>
 			<CuePressable accessibilityRole="button" accessibilityLabel="Show another news item" onPress={chooseNext} style={styles.nextButton}>
-				<Text style={styles.next}>↻</Text>
+				<ShellIcon name="loop" color={colors.gold} size={18} />
 			</CuePressable>
 		</View>
 	);
@@ -55,10 +56,8 @@ const styles = StyleSheet.create({
 	badge: { minWidth: 58, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 3, paddingHorizontal: space.xs, paddingVertical: 5, borderRadius: radius.pill },
 	newsBadge: { backgroundColor: colors.goldSoft },
 	tipBadge: { backgroundColor: colors.crimsonSoft },
-	badgeMark: { color: colors.gold, fontSize: 11 },
 	badgeText: { color: colors.ink, fontFamily: appFonts.bold, fontSize: 9, letterSpacing: 0.7 },
 	copy: { flex: 1, gap: 1 },
 	text: { color: colors.ink, fontFamily: appFonts.medium, fontSize: 11, lineHeight: 16 },
 	nextButton: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center', borderRadius: radius.pill, backgroundColor: colors.surface },
-	next: { color: colors.gold, fontSize: 20 },
 });

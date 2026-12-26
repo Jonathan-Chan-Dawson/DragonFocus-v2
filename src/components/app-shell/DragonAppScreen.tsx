@@ -104,6 +104,7 @@ export function DragonAppScreen({ title, panel, children, scrollProps, simple }:
 				</Animated.View>
 			</ScrollView>
 			<MenuModal visible={menuOpen} title="Dragon Focus" onClose={() => setMenuOpen(false)}>
+				<Text style={styles.maker}>Made by Organization J</Text>
 				{menuItems.filter(item => milestone >= item.milestone).map(({ label, href }) => (
 					<CuePressable
 						key={label}
@@ -131,7 +132,7 @@ export function DragonAppScreen({ title, panel, children, scrollProps, simple }:
 							setPanelOpen(false);
 						}}>
 						<Text style={styles.menuLabel}>{choice.label}</Text>
-						<Text style={styles.chevron}>{choice.id === panelMode ? '●' : '○'}</Text>
+						{choice.id === panelMode && <ShellIcon name="check" size={18} color={colors.gold} />}
 					</CuePressable>
 				))}
 			</MenuModal>
@@ -157,7 +158,7 @@ function DashboardHeader({ title, milestone, expanded, onMenu, onToggle }: {
 				</CuePressable>
 				<View style={styles.heading}>
 					<Text numberOfLines={1} adjustsFontSizeToFit style={styles.headerTitle}>{title}</Text>
-					<Text numberOfLines={1} adjustsFontSizeToFit style={styles.level}>◆  MILESTONE {milestoneLabel(milestone)}</Text>
+					<Text numberOfLines={1} adjustsFontSizeToFit style={styles.level}>MILESTONE {milestoneLabel(milestone)}</Text>
 				</View>
 				<CuePressable accessibilityRole="button" accessibilityState={{ expanded }}
 					accessibilityLabel={`${energy} Energy, ${shards} Shards. ${expanded ? 'Collapse' : 'Expand'} information panel`}
@@ -223,10 +224,10 @@ const styles = StyleSheet.create({
 	drawer: { width: '100%', maxWidth: 540, alignSelf: 'center', maxHeight: '90%', backgroundColor: colors.surface, borderTopLeftRadius: 28, borderTopRightRadius: 28, borderWidth: 1, borderColor: colors.line, padding: space.lg, paddingBottom: 34, gap: 5 },
 	drawerHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingBottom: space.md },
 	drawerTitle: { color: colors.ink, fontFamily: appFonts.bold, fontSize: 21 },
+	maker: { color: colors.gold, fontFamily: appFonts.semibold, fontSize: 12, marginBottom: space.sm },
 	menuRow: { minHeight: 50, borderRadius: radius.medium, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: space.md },
 	menuRowSelected: { backgroundColor: colors.surfaceRaised },
 	menuLabel: { color: colors.ink, fontFamily: appFonts.medium, fontSize: 14 },
-	chevron: { color: colors.gold, fontSize: 20 },
 	rain: { position: 'absolute', zIndex: 20, top: 52, left: 0, right: 0, bottom: 0, color: '#A8CBFF55', fontSize: 34, lineHeight: 78, letterSpacing: 18, textAlign: 'center' },
 	brightnessOverlay: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, zIndex: 21 },
 });

@@ -1,3 +1,4 @@
+import { ShellIcon } from './ShellIcon';
 import { CuePressable } from '@/components/ui/CuePressable';
 import { spellTypeIcon } from '@/components/app-shell/spell-icons';
 import { ActionButton } from '@/components/ui/DragonUI';
@@ -18,7 +19,7 @@ export function SpellBackpack() {
 	return (
 		<>
 			<CuePressable accessibilityRole="button" accessibilityLabel={`Open spell backpack, ${inventory.length} scrolls`} onPress={() => setVisible(true)} style={styles.backpack}>
-				<Text style={styles.backpackIcon}>🎒</Text>
+				<ShellIcon name="backpack" color={colors.gold} size={23} />
 				{inventory.length ? <Text style={styles.count}>{inventory.length}</Text> : null}
 			</CuePressable>
 			<Modal visible={visible} transparent animationType="fade" onRequestClose={() => setVisible(false)}>
@@ -35,7 +36,7 @@ export function SpellBackpack() {
 							{inventory.length ?
 								inventory.map(spell => (
 									<View key={spell.id} style={styles.inventoryItem}>
-										<Text style={styles.spellIcon}>{spellTypeIcon(spell.spellType)}</Text>
+										<ShellIcon name={spellTypeIcon(spell.spellType)} color={colors.gold} size={22} />
 										<View style={styles.inventoryCopy}>
 											<Text style={styles.spellName}>{spell.name}</Text>
 											<Text style={styles.muted}>
@@ -62,7 +63,6 @@ const formatTime = (seconds: number) =>
 
 const styles = StyleSheet.create({
 	backpack: { height: 48, minWidth: 52, justifyContent: 'center', alignItems: 'center', borderLeftWidth: 1, borderLeftColor: colors.line, backgroundColor: colors.surfaceRaised },
-	backpackIcon: { fontSize: 19 },
 	count: { position: 'absolute', right: 1, top: 1, color: colors.ink, backgroundColor: colors.crimson, borderRadius: 99, minWidth: 17, paddingHorizontal: 3, textAlign: 'center', fontSize: 9, fontFamily: appFonts.bold },
 	scrim: { flex: 1, backgroundColor: '#050308DD', justifyContent: 'flex-end' },
 	sheet: { backgroundColor: colors.canvasRaised, borderTopLeftRadius: 28, borderTopRightRadius: 28, borderColor: colors.line, borderWidth: 1, maxHeight: '78%', padding: space.lg, gap: space.md },
@@ -73,6 +73,5 @@ const styles = StyleSheet.create({
 	inventory: { gap: space.sm, paddingBottom: 24 },
 	inventoryItem: { flexDirection: 'row', gap: space.sm, alignItems: 'center', backgroundColor: colors.surface, borderColor: colors.line, borderWidth: 1, borderRadius: radius.medium, padding: space.md },
 	inventoryCopy: { flex: 1, gap: 2 },
-	spellIcon: { color: colors.gold, fontSize: 20, width: 24, textAlign: 'center' },
 	spellName: { color: colors.ink, fontFamily: appFonts.semibold, fontSize: 12 },
 });

@@ -1,10 +1,13 @@
+import { ShellIcon } from '@/components/app-shell/ShellIcon';
+import { CuePressable } from '@/components/ui/CuePressable';
+import { dragonTheme } from '@/constants/dragon-theme';
 import { ToggleRow } from '@/components/pages/options/SettingsControls';
-import { ActionButton, Card, Chip, PageIntro, SectionTitle, uiStyles } from '@/components/ui/DragonUI';
+import { ActionButton, Card, Chip, PageIntro, SectionTitle } from '@/components/ui/DragonUI';
 import { DEFAULT_GOAL_CATEGORIES, type SurveyQuestionId } from '@/store/store-productivity/createSurveyPreferencesSlice';
 import { useProductivityStore } from '@/store/store-productivity/_useProductivityStore';
 import { useAppStore } from '@/store/useAppStore';
 import { useState } from 'react';
-import { Text, TextInput, View } from 'react-native';
+import { Switch, Text, TextInput, View } from 'react-native';
 import { styles } from './options.styles';
 
 const QUESTION_LABELS: Record<SurveyQuestionId, string> = {
@@ -24,23 +27,32 @@ export function SurveySettings() {
 	const preferences = useProductivityStore(state => state.surveyPreferences);
 	return (
 		<>
-			<PageIntro eyebrow="Daily ritual" title="Your surveys" description="Choose which prompts appear and in what order." />
+			<PageIntro centered title="Your surveys" description="Choose which prompts appear and in what order." />
 			<Card accent="gold">
-				<SectionTitle title="Check-in requirements" />
+				<SectionTitle centered title="Check-in requirements" />
 				<ToggleRow label="Require daily check-in" detail="Locks check-in-dependent Lair systems until today’s check-in is complete." value={requireCheckIn} onChange={setRequireCheckIn} />
 				<ToggleRow label="Require daily check-out" detail="Keeps reward-focused systems gated until today’s debriefing is complete." value={requireCheckOut} onChange={setRequireCheckOut} />
 			</Card>
 			<Card>
-				<SectionTitle title="Questions" detail="Check-In creation prompts and the full goal editor are separate. The first survey skips creation prompts." />
+				<SectionTitle centered title="Questions" detail="Check-In creation prompts and the full goal editor are separate. The first survey skips creation prompts." />
 				{preferences.questionOrder.map((question, index) => (
 					<View key={question} style={styles.orderRow}>
 						<Text style={styles.orderIndex}>{index + 1}</Text>
-						<View style={styles.orderCopy}>
-							<Text style={styles.orderLabel}>{QUESTION_LABELS[question]}</Text>
-							<Chip label={preferences.enabledQuestions[question] ? 'Enabled' : 'Disabled'} selected={preferences.enabledQuestions[question]} onPress={() => preferences.setQuestionEnabled(question, !preferences.enabledQuestions[question])} />
-						</View>
-						<ActionButton compact tone="quiet" accessibilityLabel={"Move up " + QUESTION_LABELS[question]} label="↑" disabled={index === 0} onPress={() => preferences.moveQuestion(question, -1)} />
-						<ActionButton compact tone="quiet" accessibilityLabel={"Move down " + QUESTION_LABELS[question]} label="↓" disabled={index === preferences.questionOrder.length - 1} onPress={() => preferences.moveQuestion(question, 1)} />
+						<Text style={styles.orderLabel}>{QUESTION_LABELS[question]}</Text>
+						<Switch accessibilityLabel={QUESTION_LABELS[question]} value={preferences.enabledQuestions[question]}
+							trackColor={{ true: dragonTheme.colors.crimson, false: dragonTheme.colors.lineStrong }}
+							onValueChange={enabled => preferences.setQuestionEnabled(question, enabled)} />
+						{([-1, 1] as const).map(direction => {
+							const up = direction === -1;
+							const disabled = up ? index === 0 : index === preferences.questionOrder.length - 1;
+							return (
+								<CuePressable key={direction} accessibilityRole="button" disabled={disabled} style={styles.move}
+									accessibilityLabel={`Move ${QUESTION_LABELS[question]} ${up ? 'up' : 'down'}`}
+									onPress={() => preferences.moveQuestion(question, direction)}>
+									<ShellIcon name={up ? 'up' : 'down'} size={18} color={disabled ? dragonTheme.colors.lineStrong : dragonTheme.colors.gold} />
+								</CuePressable>
+							);
+						})}
 					</View>
 				))}
 			</Card>
@@ -56,9 +68,9 @@ export function SurveySettings() {
 			<EditableOptions title="Survey emotions" detail="These choices appear in mood questions." items={preferences.emotions} placeholder="New emotion" onAdd={preferences.addEmotion} onRemove={preferences.removeEmotion} />
 			<EditableOptions title="Advice & quote categories" detail="Choose the themes available to check-in and check-out advice." items={preferences.adviceCategories} placeholder="New advice category" onAdd={preferences.addAdviceCategory} onRemove={preferences.removeAdviceCategory} />
 			<Card>
-				<SectionTitle title="Quotes" detail="Choose one to three quotes and whether they appear at the start or end of a survey." />
-				<View style={uiStyles.wrap}>{([1, 2, 3] as const).map(count => <Chip key={count} label={`${count} quote${count === 1 ? '' : 's'}`} selected={preferences.quoteCount === count} onPress={() => preferences.setQuoteCount(count)} />)}</View>
-				<View style={uiStyles.wrap}>{(['start', 'end'] as const).map(position => <Chip key={position} label={`At ${position}`} selected={preferences.quotePosition === position} onPress={() => preferences.setQuotePosition(position)} />)}</View>
+				<SectionTitle centered title="Quotes" detail="Choose one to three quotes and whether they appear at the start or end of a survey." />
+				<View style={styles.choices}>{([1, 2, 3] as const).map(count => <Chip key={count} label={`${count} quote${count === 1 ? '' : 's'}`} selected={preferences.quoteCount === count} onPress={() => preferences.setQuoteCount(count)} />)}</View>
+				<View style={styles.choices}>{(['start', 'end'] as const).map(position => <Chip key={position} label={`At ${position}`} selected={preferences.quotePosition === position} onPress={() => preferences.setQuotePosition(position)} />)}</View>
 			</Card>
 		</>
 	);
@@ -71,13 +83,13 @@ function EditableOptions({ title, detail, fixed = [], items, placeholder, onAdd,
 	};
 	return (
 		<Card>
-			<SectionTitle title={title} detail={detail} />
-			<View style={uiStyles.wrap}>
-				{fixed.map(item => <Chip key={item} label={`🔒 ${item}`} disabled />)}
+			<SectionTitle centered title={title} detail={detail} />
+			<View style={styles.choices}>
+				{fixed.map(item => <Chip key={item} label={item} locked />)}
 				{items.map(item => <Chip key={item} label={`${item} ×`} onPress={() => onRemove(item)} />)}
 			</View>
 			<View style={styles.inputRow}>
-				<TextInput value={draft} onChangeText={setDraft} onSubmitEditing={add} returnKeyType="done" placeholder={placeholder} style={styles.input} />
+				<TextInput accessibilityLabel={placeholder} placeholderTextColor={dragonTheme.colors.muted} value={draft} onChangeText={setDraft} onSubmitEditing={add} returnKeyType="done" placeholder={placeholder} style={styles.input} />
 				<ActionButton compact label="Add" disabled={!draft.trim()} onPress={add} />
 			</View>
 		</Card>

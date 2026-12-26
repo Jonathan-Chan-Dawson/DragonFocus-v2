@@ -16,11 +16,27 @@ type ProducerInput = {
 	metamorphosisEffect: string;
 };
 
+const productionHints: Record<ProducerStatistic, string> = {
+	'check-in-streak': 'Gains power with your check-in streak.',
+	'check-out-streak': 'Gains power with your check-out streak.',
+	'pomodoro-habit-streak': 'Your Pomodoro streak powers the turbines.',
+	'active-streaks': 'Each active streak fuels the plant.',
+	'completed-goals': 'Completing goals boosts output.',
+	'population-log': 'Grows with populations above 1 billion.',
+	'fury-deficit': 'A calmer dragon gives more Energy.',
+	'unspent-dark-energy': 'Runs on unspent Dark Energy.',
+	'pomodoro-session-seconds': 'Gains power as your session runs.',
+	'pomodoro-seconds': 'Grows with accumulated Pomodoro time.',
+	'unspent-plasma': 'Gains power from unspent Plasma.',
+	'best-energy-ratio': 'Stronger when Energy falls below its peak.',
+	'pantheon-members': 'Each pantheon member doubles output.',
+};
+
 const producer = ({ id, name, baseProduction, baseDurability, cost, costGrowth, statistic, statisticMultiplier, specialEffectPerLevel, shardCost, unlocks, metamorphosisName, metamorphosisEffect }: ProducerInput): ProducerDefinition => ({
 	id,
 	name,
 	kind: 'producer',
-	description: `A base energy producer with an individual ${statistic ?? 'flat'} production effect.`,
+	description: statistic ? productionHints[statistic] : 'Produces Energy at a steady rate.',
 	costs: [{ resource: 'energy', base: cost, growthFactor: costGrowth }],
 	unlockCosts: shardCost ? [{ resource: 'shards', base: shardCost, growthFactor: 1 }] : undefined,
 	unlocks,

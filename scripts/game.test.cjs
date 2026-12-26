@@ -76,11 +76,96 @@ test('daily tools are free while the world and offline upgrades stay gated', () 
 	const { EARTH_TABS } = require('@/components/pages/earth/earth-tabs');
 	const { milestoneForEnergy } = require('@/data/world-data/milestones');
 	const open = energy => EARTH_TABS.filter(item => item.unlockMilestone <= milestoneForEnergy(energy)).map(item => item.id);
-	assert.deepEqual(open(0), ['today', 'surveys', 'active', 'finished', 'focus']);
+	assert.deepEqual(open(0), ['today', 'active', 'focus', 'finished', 'surveys']);
 	assert.equal(open(49).includes('command'), false);
 	assert.ok(open(50).includes('command'));
 	assert.equal(open(499).includes('hoard'), false);
 	assert.ok(open(500).includes('hoard'));
+});
+
+function freshGoals(t) {
+	const stores = Object.values(appStoreSlices).map(store => [store, store.getState()]);
+	t.after(() => stores.forEach(([store, snapshot]) => store.setState(snapshot, true)));
+	state().goals.reset();
+	return () => state().goals;
+}
+
+test('checklist progress persists, can be corrected and is preserved on undo', t => {
+	const goals = freshGoals(t);
+	const task = goals().addGoal({ type: 'task', title: 'Read', subgoals: [{ id: 'chapter', title: 'Chapter 1' }] });
+	assert.equal(goals().completeGoal(task.id), false);
+	assert.deepEqual(goals().pendingHarvestIds, []);
+	assert.equal(goals().toggleSubgoal(task.id, 'missing'), false);
+	assert.equal(goals().toggleSubgoal(task.id, 'chapter'), true);
+	const store = appStoreSlices.productivity;
+	const saved = JSON.parse(JSON.stringify(state()));
+	delete saved.goals.scheduledHabits;
+	const restored = store.persist.getOptions().merge(saved, store.getInitialState());
+	assert.deepEqual(restored.goals.scheduledHabits, []);
+	assert.ok(restored.goals.incompleteTasks[0].subgoals[0].completedAt);
+	assert.equal(typeof restored.goals.toggleSubgoal, 'function');
+	goals().toggleSubgoal(task.id, 'chapter');
+	assert.equal(goals().getGoal(task.id).subgoals[0].completedAt, undefined);
+	goals().toggleSubgoal(task.id, 'chapter');
+	assert.ok(goals().completeGoal(task.id));
+	assert.equal(goals().toggleSubgoal(task.id, 'chapter'), false);
+	assert.ok(goals().restoreGoal(task.id));
+	assert.ok(goals().getGoal(task.id).subgoals[0].completedAt);
+});
+
+test('a recurring habit has one next cycle, independent history and one reward per check-in', t => {
+	const goals = freshGoals(t);
+	const habit = goals().addGoal({ type: 'habit', title: 'Stretch', subgoals: [{ id: 'legs', title: 'Legs' }] });
+	const now = new Date();
+	goals().toggleSubgoal(habit.id, 'legs');
+	assert.ok(goals().completeGoal(habit.id, now));
+	assert.ok(goals().restoreGoal(habit.id));
+	assert.equal(goals().scheduledHabits.length, 0);
+	assert.ok(goals().completeGoal(habit.id, now));
+	assert.equal(goals().completeGoal(habit.id, now), false);
+	assert.equal(goals().scheduledHabits.length, 1);
+	const next = goals().scheduledHabits[0];
+	assert.equal(goals().completeGoal(next.id, now), false);
+	assert.equal(next.subgoals[0].completedAt, undefined);
+	const tomorrow = new Date(now);
+	tomorrow.setDate(tomorrow.getDate() + 1);
+	goals().processMidnight(tomorrow);
+	goals().processMidnight(tomorrow);
+	assert.equal(goals().incompleteHabits.length, 1);
+	assert.equal(goals().restoreGoal(habit.id), false);
+	assert.ok(goals().harvestGoal(habit.id, 'easy'));
+	assert.equal(goals().harvestGoal(habit.id, 'easy'), undefined);
+	assert.ok(goals().archived[0].subgoals[0].completedAt);
+	assert.ok(goals().toggleSubgoal(next.id, 'legs'));
+	assert.ok(goals().completeGoal(next.id, tomorrow));
+	assert.equal(goals().completed[0].streak, 2);
+	assert.equal(goals().completed[0].seriesId, habit.id);
+	assert.equal(goals().scheduledHabits.length, 1);
+});
+
+test('habit schedules use local dates, weekdays and chosen custom days', () => {
+	const { nextHabitDate } = require('@/store/store-productivity/habit-schedule');
+	const friday = new Date(2026, 11, 25, 18);
+	for (const [repeat, expected] of [['daily', 26], ['weekdays', 28], ['weekly', 32], ['biweekly', 39], ['custom', 30]]) {
+		const next = nextHabitDate({ repeat, daysOfWeek: ['wednesday'] }, friday);
+		assert.deepEqual(next, new Date(2026, 11, expected));
+	}
+});
+
+test('rescheduling moves a habit without duplicating it or losing checklist progress', t => {
+	const goals = freshGoals(t);
+	const { WEEKDAYS } = require('@/store/store-productivity/habit-schedule');
+	const tomorrow = WEEKDAYS[new Date().getDay()];
+	const habit = goals().addGoal({ type: 'habit', title: 'Read', subgoals: [{ id: 'book', title: 'Book' }] });
+	assert.ok(goals().toggleSubgoal(habit.id, 'book'));
+	goals().updateGoal(habit.id, { repeat: 'custom', daysOfWeek: [tomorrow] });
+	assert.equal(goals().incompleteHabits.length, 0);
+	assert.equal(goals().scheduledHabits.length, 1);
+	assert.equal(goals().completeGoal(habit.id), false);
+	goals().updateGoal(habit.id, { repeat: 'daily' });
+	assert.equal(goals().incompleteHabits.length, 1);
+	assert.equal(goals().scheduledHabits.length, 0);
+	assert.ok(goals().incompleteHabits[0].subgoals[0].completedAt);
 });
 
 test('a saved timer keeps actions after restoring nested data', () => {
@@ -293,4 +378,19 @@ test('a single bulk quote can contain free repairs and a paid expansion', t => {
 	assert.ok(wallet().resources.energy.eq(0));
 	assert.equal(shop().sell('solar-panel', 2), true);
 	assert.ok(wallet().resources.energy.eq(cost.times(0.5)));
+});
+
+test('every production item has an assigned icon and upgrades retain the building mark', () => {
+	const { itemArt } = require('@/components/pages/lair/icons/catalogue');
+	const { PRODUCTION_ITEMS } = require('@/data/production-data');
+	for (const { id } of PRODUCTION_ITEMS) {
+		const art = itemArt(id);
+		assert.ok(art.name, id);
+		assert.match(art.color, /^#[a-f0-9]{6}$/i);
+		if (id.endsWith('-core-upgrade')) {
+			const base = id.slice(0, -'-core-upgrade'.length);
+			assert.equal(art.name, itemArt(base).name);
+			assert.notEqual(art.tier, itemArt(base + '-special-upgrade').tier);
+		}
+	}
 });

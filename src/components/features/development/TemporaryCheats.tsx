@@ -16,16 +16,16 @@ const { colors, radius, space } = dragonTheme;
 const MAX_DRAGON_AGE_DAYS = WORLD_CONSTANTS.dragonStages.at(-1)?.minimumAgeDays ?? 730;
 
 const CHEAT_VALUES = [
-	['energy', '⚡ Energy'],
-	['darkEnergy', '◈ Dark Energy'],
-	['plasma', '◉ Plasma'],
-	['anomaly', '◌ Anomaly'],
-	['shards', '◆ Crimson Shards'],
-	['chaosEnergy', '⟡ Chaos Energy'],
-	['quarks', '◇ Quarks'],
-	['population', '◎ Population'],
-	['dragonAge', '◷ Dragon Age'],
-	['fury', '🔥 Dragon Fury'],
+	['energy', 'Energy'],
+	['darkEnergy', 'Dark Energy'],
+	['plasma', 'Plasma'],
+	['anomaly', 'Anomaly'],
+	['shards', 'Crimson Shards'],
+	['chaosEnergy', 'Chaos Energy'],
+	['quarks', 'Quarks'],
+	['population', 'Population'],
+	['dragonAge', 'Dragon Age'],
+	['fury', 'Dragon Fury'],
 ] as const;
 
 type CheatValueId = (typeof CHEAT_VALUES)[number][0];

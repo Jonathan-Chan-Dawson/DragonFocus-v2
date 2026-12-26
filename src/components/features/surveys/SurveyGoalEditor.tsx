@@ -1,5 +1,6 @@
 import { ActionButton, Card, Chip, SectionTitle, TabStrip, uiStyles } from '@/components/ui/DragonUI';
 import { GoalEditorModal, type EditorTarget } from '@/components/pages/earth/GoalEditorModal';
+import { GoalChecklist } from '@/components/pages/earth/GoalChecklist';
 import { appFonts, dragonTheme } from '@/constants/dragon-theme';
 import { DEFAULT_GOAL_CATEGORIES } from '@/store/store-productivity/createSurveyPreferencesSlice';
 import { useProductivityStore } from '@/store/store-productivity/_useProductivityStore';
@@ -92,8 +93,9 @@ function SurveyGoalCard({ goal, onComplete, onEdit, onRemove }: { goal: Goal; on
 						<Text style={styles.goalTitle}>{goal.title}</Text>
 						{goal.description ? <Text style={uiStyles.muted}>{goal.description}</Text> : null}
 					</View>
+					<GoalChecklist goal={goal} />
 					<View style={styles.goalActions}>
-						<ActionButton cue="reward" compact label="Done" onPress={onComplete} />
+						<ActionButton cue="reward" compact label="Done" disabled={goal.subgoals.some(item => !item.completedAt)} onPress={onComplete} />
 						<ActionButton compact tone="quiet" label="Edit" onPress={onEdit} />
 						{confirm ? <><ActionButton compact tone="danger" label="Confirm deletion" onPress={onRemove} /><ActionButton compact tone="quiet" label="Cancel" onPress={() => setConfirm(false)} /></> : <ActionButton compact tone="quiet" label="Remove" onPress={() => setConfirm(true)} />}
 					</View>

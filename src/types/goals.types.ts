@@ -46,6 +46,9 @@ export interface TaskGoal extends GoalBase {
 
 export interface HabitGoal extends GoalBase {
 	type: 'habit';
+	seriesId?: string;
+	previousId?: string;
+	scheduledFor?: string;
 	repeat: 'daily' | 'weekdays' | 'weekly' | 'biweekly' | 'custom';
 	daysOfWeek: Weekday[];
 	streak: number;
@@ -74,6 +77,7 @@ export interface GoalReward {
 
 export interface GoalInput {
 	title: string;
+	subgoals?: SubGoal[];
 	type: GoalType;
 	category?: GoalCategory;
 	archetype?: GoalArchetype;

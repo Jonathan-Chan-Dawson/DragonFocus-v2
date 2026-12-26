@@ -1,3 +1,4 @@
+import { ItemIcon } from '@/components/pages/lair/icons/ItemIcon';
 import { Card, uiStyles } from '@/components/ui/DragonUI';
 import { styles } from '@/components/pages/lair/lair.styles';
 import { LairPurchaseButton, formatPurchaseCosts, missingPurchaseCosts } from '@/components/pages/lair/LairPurchaseButton';
@@ -36,17 +37,17 @@ export function ClickerList({ items }: { items: readonly ClickerDefinition[] }) 
 					<Animated.View key={item.id} entering={FadeInDown.delay(Math.min(index * 25, 250))}>
 						<Card style={styles.itemCard}>
 							<View style={[styles.itemRow, reverseItemLayout && styles.itemRowReversed]}>
-								<View style={styles.itemIcon}>
-									<Text style={styles.itemIconText}>✦</Text>
-								</View>
+								<ItemIcon id={item.id} />
 								<View style={styles.itemCopy}>
-									<Text style={styles.itemLevel}>LEVEL {formatDecimal(level, 0)} / {item.maxLevel} LEVELS</Text>
-									<Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.72} style={styles.itemName}>{item.name}</Text>
+									<Text style={styles.itemLevel}>LEVEL {formatDecimal(level, 0)} / {item.maxLevel}</Text>
+									<Text style={styles.itemName}>{item.name}</Text>
 									<Text numberOfLines={3} style={uiStyles.muted}>{item.description}</Text>
-									<Text numberOfLines={2} style={styles.cost}>{costText || 'No cost'}</Text>
 								</View>
+							</View>
+							<View style={[styles.purchaseRow, reverseItemLayout && styles.itemRowReversed]}>
+								<Text style={styles.cost}>{costText}</Text>
 								<View style={styles.itemActions}>
-									{maxed ? <Text style={styles.maxedText}>MAXXED</Text> : <LairPurchaseButton compact label={item.maxLevel === 1 ? 'Unlock' : 'Buy 1'} disabled={!store.canPurchase(item.id) || missing.length > 0} missing={missing} onPress={() => store.purchase(item.id, 1)} />}
+									{maxed ? null : <LairPurchaseButton compact label={item.maxLevel === 1 ? 'Unlock' : 'Buy 1'} disabled={!store.canPurchase(item.id) || missing.length > 0} missing={missing} onPress={() => store.purchase(item.id, 1)} />}
 								</View>
 							</View>
 						</Card>

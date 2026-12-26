@@ -1,4 +1,5 @@
 import { Scenery, DragonSprite } from '@/components/ui/Scenery';
+import { CuePressable } from '@/components/ui/CuePressable';
 import { TemporaryCheats } from '@/components/features/development/TemporaryCheats';
 import { SettingSlider, ToggleRow } from '@/components/pages/options/SettingsControls';
 import { ActionButton, Card, Chip, PageIntro, SectionTitle, uiStyles } from '@/components/ui/DragonUI';
@@ -8,7 +9,7 @@ import { useAppStore } from '@/store/useAppStore';
 import type { GameMode } from '@/types/world.types';
 import { confirmAction } from '@/components/ui/confirmAction';
 import { useState } from 'react';
-import { Text, TextInput, View } from 'react-native';
+import { Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { styles } from './options.styles';
 import { AudioSettings } from './AudioSettings';
 import { PROGRESS_UPDATE_FREQUENCIES } from '@/constants/update-frequency.constants';
@@ -31,6 +32,8 @@ const MODES: readonly { id: GameMode; label: string; milestone: number; summary:
 
 export function GeneralSettings() {
 	const app = useAppStore();
+	const { width, fontScale } = useWindowDimensions();
+	const compact = width < 480 * fontScale;
 	const stage = useWorldStore(state => state.resourceStore.dragon.stage);
 	const world = useWorldStore(state => state.optionsStore);
 	const setDragon = useWorldStore(state => state.resourceStore.setDragon);
@@ -52,30 +55,33 @@ export function GeneralSettings() {
 	const autoKillDragon = () => confirmAction('Kill the dragon?', 'This ends Hard+ and any nuclear mode timer. Dragon-death consequences cannot be undone.', [{ text: 'Cancel', style: 'cancel' }, { text: 'Kill dragon', style: 'destructive', onPress: () => { setDragon({ isAlive: false, deathReason: 'fury', lastDeathAt: new Date().toISOString() }); world.stopGameModeTimer(); world.setGameMode('easy'); } }]);
 	return (
 		<>
-			<PageIntro eyebrow="Preferences" title="Make it yours" />
-			<View style={uiStyles.wrap}>
-				{GROUPS.map(({ id, label }) => <Chip key={id} selected={group === id} label={label} onPress={() => setGroup(id)} />)}
+			<PageIntro centered title="Make it yours" />
+			<View style={styles.groups} accessibilityRole="tablist">
+				{GROUPS.map(({ id, label }) => (
+					<CuePressable key={id} cue="select" accessibilityRole="tab" accessibilityState={{ selected: group === id }}
+						onPress={() => setGroup(id)}
+						style={[styles.group, compact && styles.compactGroup, group === id && styles.activeGroup]}>
+						<Text style={[styles.groupLabel, group === id && styles.activeLabel]}>{label}</Text>
+					</CuePressable>
+				))}
 			</View>
 			{group === 'audio' && <AudioSettings />}
 			{group === "appearance" && <>
 			<Card>
-				<SectionTitle title="Display" />
-				<SettingSlider label="Brightness" value={(app.brightness - 0.5) / 0.7} onChange={value => app.setBrightness(0.5 + value * 0.7)} />
-			</Card>
-			<Card>
-				<SectionTitle title="Your Lair" />
-				<View style={{ borderRadius: 16, overflow: "hidden", minHeight: 144, justifyContent: "center", backgroundColor: "#140D21" }}>
+				<SectionTitle centered title="Your Lair" />
+				<View style={styles.preview}>
 					<Scenery />
 					<DragonSprite stage={stage} size={132} />
 				</View>
+				<SettingSlider label="Brightness" value={(app.brightness - 0.5) / 0.7} onChange={value => app.setBrightness(0.5 + value * 0.7)} />
 				<ToggleRow label="Painted scenery" detail="Show the landscape behind your dragon and timer." value={app.showScenery} onChange={app.setShowScenery} />
 				<Text style={styles.fieldLabel}>Background</Text>
-				<View style={uiStyles.wrap}>{(['nexus', 'ember', 'void'] as const).map(background => <Chip key={background} label={background === "nexus" ? "Dawn" : background === "ember" ? "Ember" : "Moonrise"} selected={app.backgroundStyle === background} onPress={() => app.setBackgroundStyle(background)} />)}</View>
+				<View style={styles.choices}>{(['nexus', 'ember', 'void'] as const).map(background => <Chip key={background} label={background === "nexus" ? "Dawn" : background === "ember" ? "Ember" : "Moonrise"} selected={app.backgroundStyle === background} onPress={() => app.setBackgroundStyle(background)} />)}</View>
 				<Text style={styles.fieldLabel}>Dragon cosmetic</Text>
-				<View style={uiStyles.wrap}>{(['classic', 'ember', 'astral'] as const).map(cosmetic => <Chip key={cosmetic} label={cosmetic[0].toUpperCase() + cosmetic.slice(1)} selected={app.dragonCosmetic === cosmetic} onPress={() => app.setDragonCosmetic(cosmetic)} />)}</View>
+				<View style={styles.choices}>{(['classic', 'ember', 'astral'] as const).map(cosmetic => <Chip key={cosmetic} label={cosmetic[0].toUpperCase() + cosmetic.slice(1)} selected={app.dragonCosmetic === cosmetic} onPress={() => app.setDragonCosmetic(cosmetic)} />)}</View>
 			</Card>
 			<Card>
-				<SectionTitle title="Weather & interface" />
+				<SectionTitle centered title="Weather & interface" />
 				<ToggleRow label="Rain" value={app.weatherEffects.rain} onChange={value => app.setWeatherEffect('rain', value)} />
 				<ToggleRow label="Tremors" value={app.weatherEffects.tremors} onChange={value => app.setWeatherEffect('tremors', value)} />
 				<ToggleRow label="Brightness changes" value={app.weatherEffects.brightness} onChange={value => app.setWeatherEffect('brightness', value)} />
@@ -85,28 +91,28 @@ export function GeneralSettings() {
 			</Card>
 			</>}
 			{group === "device" && <Card>
-				<SectionTitle title="Idle-game smoothness" detail={`Refresh visible progression up to ${app.progressUpdateFrequencyHz.toLocaleString()}× per second. Real elapsed time still determines Heart charge, production, population, Fury, effects, and timers, so this never changes ticks or rewards.`} />
-				<View style={uiStyles.wrap}>
+				<SectionTitle centered title="Idle-game smoothness" detail={`Refresh progress up to ${app.progressUpdateFrequencyHz.toLocaleString()} times per second. This changes how often you see updates. Ticks and rewards stay the same.`} />
+				<View style={styles.choices}>
 					{PROGRESS_UPDATE_FREQUENCIES.map(frequency => (
 						<Chip key={frequency} label={`${frequency.toLocaleString()}×/sec${frequency === 10 ? ' · Recommended' : ''}`} selected={app.progressUpdateFrequencyHz === frequency} onPress={() => app.setProgressUpdateFrequency(frequency)} />
 					))}
 				</View>
-				<Text style={uiStyles.muted}>The 100× and 1,000× modes are frame-batched: calculations retain real-time precision, but React only receives one update per rendered frame to prevent lag and battery drain.</Text>
+				<Text style={[uiStyles.muted, styles.centerText]}>At 100× or 1,000×, the screen updates once per frame to save battery. Calculations still use the full elapsed time.</Text>
 			</Card>}
 			{group === "appearance" && <Card>
-				<SectionTitle title="Secondary panel" detail="Choose how expanded resource details appear." />
-				<View style={uiStyles.wrap}>
+				<SectionTitle centered title="Secondary panel" detail="Choose how expanded resource details appear." />
+				<View style={styles.choices}>
 					<Chip label="Across" selected={app.secondaryPanelLayout === 'horizontal'} onPress={() => app.setSecondaryPanelLayout('horizontal')} />
 					<Chip label="Columns" selected={app.secondaryPanelLayout === 'vertical'} onPress={() => app.setSecondaryPanelLayout('vertical')} />
 				</View>
 			</Card>}
 			{group === "play" && <Card accent="crimson">
-				<SectionTitle title="Game modes" detail={`Current: ${selectedMode.label}. Titanomachy compounds the Heart and harvest buffs; the Heart also affects Chaos Energy.`} />
-				<View style={uiStyles.wrap}>{MODES.map(mode => <Chip key={mode.id} label={milestone < mode.milestone ? `🔒 ${mode.label} · M${mode.milestone}` : mode.label} disabled={milestone < mode.milestone} selected={world.gameMode === mode.id} onPress={() => chooseMode(mode.id)} />)}</View>
+				<SectionTitle centered title="Game modes" detail={`${selectedMode.label} is active. Titanomachy compounds the Heart and harvest buffs. The Heart also affects Chaos Energy.`} />
+				<View style={styles.choices}>{MODES.map(mode => <Chip key={mode.id} label={milestone < mode.milestone ? `${mode.label} · M${mode.milestone}` : mode.label} locked={milestone < mode.milestone} selected={world.gameMode === mode.id} onPress={() => chooseMode(mode.id)} />)}</View>
 				<Text style={styles.modeSummary}>{selectedMode.summary}</Text>
 				<Text style={styles.fieldLabel}>Mode time limit in days</Text>
-				<TextInput value={timerDays} onChangeText={setTimerDays} keyboardType="decimal-pad" placeholder="1" style={styles.input} />
-				<View style={uiStyles.wrap}>
+				<TextInput accessibilityLabel="Mode time limit in days" value={timerDays} onChangeText={setTimerDays} keyboardType="decimal-pad" placeholder="1" style={[styles.input, styles.daysInput]} />
+				<View style={styles.choices}>
 					<ActionButton label="Start time limit" onPress={() => startTimer(false)} />
 					<ActionButton tone="danger" label="Start nuclear limit" onPress={() => startTimer(true)} />
 					{world.gameModeEndsAt ? <ActionButton tone="quiet" disabled={world.gameModeTimerNuclear} label={world.gameModeTimerNuclear ? 'Nuclear timer locked' : 'Stop timer'} onPress={world.stopGameModeTimer} /> : null}
@@ -116,7 +122,7 @@ export function GeneralSettings() {
 			</Card>}
 			{__DEV__ ? <TemporaryCheats /> : null}
 			{group === "device" && <Card accent="crimson">
-				<SectionTitle title="Reset all data" detail="Wipes every local setting, statistic, account cache, and progression store." />
+				<SectionTitle centered title="Reset all data" detail="Wipes every local setting, statistic, account cache, and progression store." />
 				<ActionButton tone="danger" label="Reset everything" onPress={() => confirmFullReset(app.resetEverything)} />
 			</Card>}
 		</>
