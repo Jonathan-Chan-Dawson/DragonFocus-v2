@@ -1,7 +1,8 @@
-import { LivingEarth } from '@/components/pages/earth/living/LivingEarth';
+import { useFocusPlan } from '@/components/pages/earth/FocusPlan';
+import { pillars } from '@/components/pages/earth/living/pillars';
 import { SavedFocus } from '@/components/pages/earth/living/SavedFocus';
 import { localDay } from '@/store/store-productivity/focus-history';
-import { EarthGlobe } from '@/components/pages/earth/EarthGlobe';
+import { ShellIcon } from '@/components/app-shell/ShellIcon';
 import { CuePressable } from '@/components/ui/CuePressable';
 import { ActionButton, Card, Chip, EmptyState, PageIntro, ProgressBar, SectionTitle, TabStrip, uiStyles } from '@/components/ui/DragonUI';
 import { displayFuryStage } from '@/components/ui/fury-display';
@@ -23,47 +24,98 @@ import { useAppStore } from '@/store/useAppStore';
 import { useStatsStore } from '@/store/useStatsStore';
 import { formatDecimal } from '@/utils/decimal';
 import { Today } from '@/components/pages/earth/Today';
-import { Scenery } from '@/components/ui/Scenery';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState, type PropsWithChildren } from 'react';
 import { Text, View } from 'react-native';
-import Animated, { FadeOutUp, useAnimatedStyle, useSharedValue, withSequence, withSpring } from 'react-native-reanimated';
+import Animated, { FadeOutUp, useReducedMotion } from 'react-native-reanimated';
 import { useShallow } from 'zustand/react/shallow';
 
 const { colors } = dragonTheme;
-const feedbackLeft = (x: number, width: number, stageWidth: number) => stageWidth ? Math.max(8, Math.min(x - width / 2, stageWidth - width - 8)) : x - width / 2;
-const feedbackTop = (y: number) => Math.max(8, y - 10);
 
 export default function EarthRoute() {
-	const params = useLocalSearchParams<{ tab?: EarthTab }>();
-	const totalEnergy = useWorldStore(state => state.resourceStore.totalAllTime.energy);
-	const dragonSpawned = useWorldStore(state => state.dragonStore.dragonSpawned);
+	const params = useLocalSearchParams<{ tab?: EarthTab; pillar?: string }>();
+	const lockIn = useWorldStore(state => state.optionsStore.gameMode === 'lock-in');
+	const milestone = useWorldStore(state => state.dragonStore.dragonSpawned && !lockIn ? milestoneForEnergy(state.resourceStore.totalAllTime.energy) : 0);
 	const hasHarvestableGoals = useProductivityStore(state => state.goals.pendingHarvestIds.length > 0);
-	const milestone = milestoneForEnergy(totalEnergy);
-	const tab = EARTH_TABS.find(item => item.id === params.tab)?.id ?? 'today';
-	const setTab = (next: EarthTab) => router.setParams({ tab: next });
+	const command = EARTH_TABS.find(item => item.id === 'command')!;
+	const worldAvailable = milestone >= command.unlockMilestone;
+	// Command is a section of Today. Old bookmarks still reach the world controls.
+	const tabs = EARTH_TABS.filter(item => item.id !== 'command' && (!lockIn || item.id !== 'hoard')).map(item => {
+		if (item.id === 'today' && worldAvailable) return { ...item, noticeId: command.noticeId };
+		if (item.id !== 'finished') return item;
+		return lockIn ? { ...item, label: 'Completed goals', short: 'Done', icon: 'check' as const, noticeId: undefined }
+			: { ...item, actionWarning: hasHarvestableGoals };
+	});
+	const tab = tabs.find(item => item.id === params.tab)?.id ?? 'today';
+	const setTab = (next: EarthTab) => router.setParams({ tab: next, pillar: undefined });
+	const pillar = pillars.find(item => item.id === params.pillar)?.id;
 	const requiredMilestone = EARTH_TABS.find(candidate => candidate.id === tab)?.unlockMilestone ?? 0;
 	return (
-		<DragonAppScreen key={tab} title="Earth" scrollProps={{ automaticallyAdjustKeyboardInsets: true }} simple={tab !== 'command' && tab !== 'hoard'} panel={tab === 'active' || tab === 'finished' || tab === 'surveys' ? 'goals' : 'population'}>
-			<TabStrip tabs={EARTH_TABS.map(item => item.id === 'finished' ? { ...item, actionWarning: hasHarvestableGoals } : item)} value={tab} onChange={setTab} milestone={dragonSpawned ? milestone : 0} />
-			{tab === 'today' ? <Today open={setTab} worldAvailable={dragonSpawned && milestone >= EARTH_TABS.find(item => item.id === 'command')!.unlockMilestone} /> : (dragonSpawned ? milestone : 0) < requiredMilestone ?
+		<DragonAppScreen key={tab === 'focus' ? 'today' : tab} title={lockIn ? 'Today' : 'Earth'} scrollProps={{ automaticallyAdjustKeyboardInsets: true }} simple={tab !== 'hoard'} panel={tab === 'active' || tab === 'finished' || tab === 'surveys' ? 'goals' : 'population'}>
+			<TabStrip tabs={tabs} value={tab} onChange={setTab} milestone={milestone} />
+			{tab === 'today' || tab === 'focus' ?
+				<FocusTools key={pillar} tab={tab} open={setTab} pillar={pillar}>
+					{worldAvailable && <CommandCenter key={params.tab} initiallyOpen={params.tab === 'command'} />}
+				</FocusTools>
+			: milestone < requiredMilestone ?
 				<EmptyState icon="lock" title="Earth chamber sealed" description={`Unlocks at Milestone ${milestoneLabel(requiredMilestone)}.`} />
-			: tab === 'command' ?
-				<CommandCenter />
 			: tab === 'surveys' ?
 				<SurveyCenter />
 			: tab === 'active' ?
-				<GoalBoard completed={false} onReview={() => setTab('finished')} />
+				<GoalBoard key={String(lockIn)} completed={false} onReview={() => setTab('finished')} />
 			: tab === 'finished' ?
 				<GoalBoard completed />
-			: tab === 'focus' ?
-				<FocusCave />
 			:	<HoardCave />}
 		</DragonAppScreen>
 	);
 }
 
-function CommandCenter() {
+// Switching from the quick launcher to a different timer keeps the draft, goal and duration.
+function FocusTools({ tab, open, pillar, children }: PropsWithChildren<{
+	tab: 'today' | 'focus'; open: (tab: EarthTab) => void; pillar?: (typeof pillars)[number]['id'];
+}>) {
+	const plan = useFocusPlan(pillar);
+	return tab === 'today' ? <Today open={open} plan={plan}>{children}</Today> : <FocusCave plan={plan} />;
+}
+
+function CommandCenter({ initiallyOpen }: { initiallyOpen: boolean }) {
+	const [expanded, setExpanded] = useState(initiallyOpen);
+	const reduced = useReducedMotion();
+	const [gain, setGain] = useState<{ amount: string }>();
+	const population = useWorldStore(state => formatDecimal(state.resourceStore.resources.population, 2, 'short'));
+	const alive = useWorldStore(state => state.resourceStore.dragon.isAlive);
+	const clickWorld = useWorldStore(state => state.dragonStore.clickWorld);
+	useEffect(() => {
+		if (!gain) return;
+		const timeout = setTimeout(() => setGain(undefined), 500);
+		return () => clearTimeout(timeout);
+	}, [gain]);
+	return <>
+		<View style={styles.populationStrip}>
+			<CuePressable accessibilityRole="button" accessibilityState={{ expanded }} onPress={() => setExpanded(!expanded)} style={styles.command}>
+				<ShellIcon name="earth" color={colors.blue} />
+				<View style={{ flex: 1 }}>
+					<Text style={styles.commandLabel}>Command Center</Text>
+					<Text style={uiStyles.muted}>{population} people</Text>
+				</View>
+				<ShellIcon name={expanded ? 'up' : 'down'} color={colors.muted} size={16} />
+			</CuePressable>
+			<CuePressable accessibilityRole="button" accessibilityLabel="Grow the world" cue="gather" disabled={!alive}
+				style={({ pressed }) => [styles.grow, (pressed || !alive) && { opacity: 0.65 }]} onPress={() => {
+					const amount = clickWorld();
+					if (amount) setGain({ amount });
+					return !!amount;
+				}}>
+				<ShellIcon name="tap" color={colors.gold} size={18} />
+				<Text style={styles.growLabel}>Grow</Text>
+				{gain && <Animated.Text pointerEvents="none" exiting={reduced ? undefined : FadeOutUp.duration(300)} style={styles.clickFeedback}>+{formatDecimal(gain.amount, 2, 'short')}</Animated.Text>}
+			</CuePressable>
+		</View>
+		{expanded && <WorldDetails />}
+	</>;
+}
+
+function WorldDetails() {
 	const numberFormat = useAppStore(state => state.numberFormat);
 	const heroFormat = numberFormat === 'scientific' ? 'scientific' : 'long';
 	const resources = useWorldStore(state => state.resourceStore.resources);
@@ -74,49 +126,12 @@ function CommandCenter() {
 	const hostiles = useWorldStore(state => state.populationStore);
 	const heartCharge = useProductionSpecialStore(state => state.crimsonHeart.charge);
 	const progression = calculateProgressionPreview(heartCharge);
-	const clickWorld = useWorldStore(state => state.dragonStore.clickWorld);
 	const furyBand = getFuryBand();
 	const furyStage = displayFuryStage(furyBand, angerShields);
 	const furyThreshold = dragon.furyThreshold.toNumber();
-	const pulse = useSharedValue(1);
 	const [showFury, setShowFury] = useState(false);
-	const [stageWidth, setStageWidth] = useState(0);
-	const [clickFeedback, setClickFeedback] = useState<{ id: number; x: number; y: number; population: string }>();
-	const earthStyle = useAnimatedStyle(() => ({ transform: [{ scale: pulse.value }] }));
-	const tapEarth = (x: number, y: number) => {
-		// eslint-disable-next-line react-hooks/immutability
-		pulse.value = withSequence(withSpring(0.94), withSpring(1.03), withSpring(1));
-		const population = clickWorld();
-		if (population) {
-			const id = Date.now();
-			setClickFeedback({ id, x, y, population });
-			setTimeout(() => setClickFeedback(current => (current?.id === id ? undefined : current)), 16);
-		}
-		return Boolean(population);
-	};
 	return (
 		<>
-			<CuePressable
-				cue="gather"
-				accessibilityRole="button"
-				accessibilityLabel="Grow the world"
-				onLayout={event => setStageWidth(event.nativeEvent.layout.width)}
-				onPress={event => tapEarth(event.nativeEvent.locationX, event.nativeEvent.locationY)}
-				style={[styles.earthStage, { overflow: "hidden", borderRadius: 24 }]}>
-				<Scenery />
-				<View style={styles.orbitOuter}>
-					<View style={styles.orbitInner} />
-				</View>
-				<Animated.View style={[styles.earthGlow, earthStyle]}>
-					<EarthGlobe size={230} />
-				</Animated.View>
-				{clickFeedback ?
-					<Animated.Text key={clickFeedback.id} exiting={FadeOutUp.duration(700)} style={[styles.clickFeedback, { left: feedbackLeft(clickFeedback.x, 220, stageWidth), top: feedbackTop(clickFeedback.y) }]}>
-						+{formatDecimal(clickFeedback.population)} Population
-					</Animated.Text>
-				:	null}
-				<Text style={styles.tapHint}>Command Center · Tap Earth to grow</Text>
-			</CuePressable>
 			<Card style={styles.populationCard}>
 				<View style={styles.populationRow}>
 					<View>
@@ -128,7 +143,6 @@ function CommandCenter() {
 						<Text style={styles.deaths}>{formatDecimal(deaths, 2, heroFormat)}</Text>
 					</View>
 				</View>
-				<LivingEarth />
 				{hostiles.zombies.gt(0) || hostiles.cyborgs.gt(0) ?
 					<Text style={uiStyles.muted}>
 						Zombies {formatDecimal(hostiles.zombies, 2, heroFormat)} · Cyborgs {formatDecimal(hostiles.cyborgs, 2, heroFormat)}
@@ -172,19 +186,21 @@ function CommandCenter() {
 
 function SurveyCenter() {
 	const survey = useProductivityStore(state => state.surveys);
+	const mode = useWorldStore(state => state.optionsStore.gameMode);
+	const hard = mode === 'hard' || mode === 'hard-plus';
 	const requireCheckIn = useAppStore(state => state.requireDailyCheckIn);
-	const canCheckOut = !requireCheckIn || survey.checkOutAvailable;
+	const canCheckOut = !(requireCheckIn || hard) || survey.checkOutAvailable;
 	const pending = useProductivityStore(state => state.goals.pendingHarvestIds.length);
 	return (
 		<>
-			<PageIntro eyebrow="Daily rituals" title="Surveys" description="Choose your goals, then return to reflect on your day." />
+			<PageIntro eyebrow="Daily routine" title="Surveys" description={hard ? 'Check in and check out to open the Lair each day.' : 'Choose your goals, then return to reflect on your day.'} />
 			<Card accent="gold">
 				<SectionTitle title="Check in" detail={survey.checkInCompleted ? `Complete · ${survey.checkInStreak} day streak` : 'Set an intention and plan your day.'} />
 				{survey.activeSession.checkIn?.reflection ? <Text style={uiStyles.body}>{survey.activeSession.checkIn.reflection}</Text> : null}
 				<ActionButton tone={survey.checkInCompleted ? 'quiet' : 'primary'} label={survey.checkOutCompleted ? 'Start a new cycle' : survey.checkInCompleted ? 'Edit check-in' : 'Check in'} onPress={() => router.push('/check-in-survey')} />
 			</Card>
 			<Card accent="violet">
-				<SectionTitle title="Check out" detail={survey.checkOutCompleted ? `Complete · ${survey.checkOutStreak} day streak` : canCheckOut ? `Review goals and collect rewards · ${pending} ready` : 'Check in first to unlock your reflection.'} />
+				<SectionTitle title="Check out" detail={survey.checkOutCompleted ? `Complete · ${survey.checkOutStreak} day streak` : !canCheckOut ? 'Check in first to unlock your reflection.' : mode === 'lock-in' ? 'Review your goals and reflect on the day.' : `Review goals and collect rewards · ${pending} ready`} />
 				{survey.activeSession.checkOut?.reflection ? <Text style={uiStyles.body}>{survey.activeSession.checkOut.reflection}</Text> : null}
 				<ActionButton label={survey.checkOutCompleted ? 'Checked out' : 'Check out'} disabled={survey.checkOutCompleted || !canCheckOut} onPress={() => router.push('/check-out-survey')} />
 			</Card>
@@ -193,63 +209,49 @@ function SurveyCenter() {
 	);
 }
 
-function FocusCave() {
-	const pending = useProductivityStore(state => state.goals.pendingHarvestIds.length);
+function FocusCave({ plan }: { plan: ReturnType<typeof useFocusPlan> }) {
 	const pomodoro = useProductivityStore(state => state.pomodoro);
-	const goals = useProductivityStore(useShallow(state => [...state.goals.incompleteHabits, ...state.goals.incompleteTasks]));
-	const levels = useProductionStore(state => state.levels);
-	const offline = useOfflineProgressStore(
-		useShallow(state => ({
-			offAppSeconds: state.offAppSeconds,
-			allowedAppSeconds: state.allowedAppSeconds,
-			blockedAppSeconds: state.blockedAppSeconds,
-			offlineRewardSeconds: state.offlineRewardSeconds,
-			activeBoostIds: state.activeBoostIds,
-			unlockedOfflineBoostSlots: state.unlockedOfflineBoostSlots,
-			setOfflineBoosts: state.setOfflineBoosts,
-		})),
-	);
 	const mode = useWorldStore(state => state.optionsStore.gameMode);
 	const [focusTab, setFocusTab] = useState<'pomodoro' | 'stopwatch' | 'timer' | 'wall'>('pomodoro');
 	const [breakSettings, setBreakSettings] = useState(false);
-	const [focusMinutes, setFocusMinutes] = useState(25);
+	const { minutes: focusMinutes, setMinutes: setFocusMinutes } = plan;
 	const focusTabs = [
 		{ id: 'pomodoro', label: 'Pomodoro' },
 		{ id: 'stopwatch', label: 'Stopwatch' },
 		{ id: 'timer', label: 'Timer' },
-		{ id: 'wall', label: 'Stare at a Wall' },
+		{ id: 'wall', label: 'Quiet focus' },
 	] as const;
 	const startSession = (sessionMode: typeof focusTab, wallCountdown = false) => {
-		const started = sessionMode === 'stopwatch' || (sessionMode === 'wall' && !wallCountdown) ? pomodoro.startCountUp(sessionMode) : pomodoro.startCountdown(focusMinutes, sessionMode);
+		const ids = plan.resolve();
+		if (!ids) return false;
+		const pillar = ids.length ? undefined : plan.pillar;
+		const started = sessionMode === 'stopwatch' || (sessionMode === 'wall' && !wallCountdown)
+			? pomodoro.startCountUp(sessionMode, ids, pillar)
+			: pomodoro.startCountdown(focusMinutes, sessionMode, ids, pillar);
 		if (started) router.push({ pathname: '/focus-session', params: { mode: sessionMode, wallCountdown: wallCountdown ? 'true' : 'false' } });
 	};
-	const selectableBoosts = POMODORO_BOOST_UPGRADES.filter(boost => boost.id !== 'dual-boost' && boost.id !== 'trio-boost' && (levels[boost.id] ?? 0) > 0);
-	const toggleSessionBoost = (id: string) => pomodoro.setActiveBoosts(pomodoro.activeBoostIds.includes(id) ? pomodoro.activeBoostIds.filter(boostId => boostId !== id) : [...pomodoro.activeBoostIds, id]);
-	const toggleOfflineBoost = (id: string) => offline.setOfflineBoosts(offline.activeBoostIds.includes(id) ? offline.activeBoostIds.filter(boostId => boostId !== id) : [...offline.activeBoostIds, id]);
 	const activeSession = pomodoro.status !== 'idle';
+	if (activeSession) return <Card accent="crimson">
+		<SectionTitle title="Session in progress" detail={`${pomodoro.sessionMode} · ${pomodoro.isPaused ? 'paused' : 'running'} · ${formatDuration(pomodoro.elapsedSeconds)} elapsed`} />
+	</Card>;
 	return (
 		<>
-			<PageIntro eyebrow={formatDuration(pomodoro.dailyFocusDate === localDay(new Date()) ? pomodoro.dailyFocusedSeconds : 0) + " focused today"} title="Pomodoro Cave" />
-			{pomodoro.lastSessionReward && !activeSession ?
+			<PageIntro eyebrow={formatDuration(pomodoro.dailyFocusDate === localDay(new Date()) ? pomodoro.dailyFocusedSeconds : 0) + " focused today"} title="Focus" />
+			{pomodoro.lastSessionReward && !plan.initialPillar ?
 				<Card accent="gold">
 					<SectionTitle title={`${formatDuration(pomodoro.lastSessionReward.seconds)} focused`} detail="Last saved session" action={<ActionButton compact tone="quiet" label="Dismiss" onPress={pomodoro.clearLastSessionReward} />} />
 					<SavedFocus />
 					{pomodoro.lastSessionReward.mode === 'pomodoro' && <View style={styles.timerActions}>
 						{(['short', 'long'] as const).map(kind => <ActionButton cue={false} key={kind} compact tone="quiet" label={`Break · ${(kind === 'short' ? pomodoro.shortBreakSeconds : pomodoro.longBreakSeconds) / 60} min`} onPress={() => { if (pomodoro.startBreak(kind)) router.push('/focus-session'); }} />)}
 					</View>}
-					{mode !== "lock-in" && <Text style={uiStyles.body}>{formatSessionGains(pomodoro.lastSessionReward.gains)}</Text>}
-					{pomodoro.lastSessionReward.bonusGoals.length > 0 && <Text style={uiStyles.muted}>Rituals completed · {pomodoro.lastSessionReward.bonusGoals.join(', ')}</Text>}
-				</Card>
-			: null}
-			{pending > 0 && <ActionButton tone="secondary" label="Review completed goals" onPress={() => router.setParams({ tab: "finished" })} />}
-			{activeSession ?
-				<Card accent="crimson">
-					<SectionTitle title="Session in progress" detail={`${pomodoro.sessionMode} · ${pomodoro.isPaused ? 'paused' : 'running'} · ${formatDuration(pomodoro.elapsedSeconds)} elapsed`} />
+					{mode !== 'lock-in' && <Text style={uiStyles.body}>{formatSessionGains(pomodoro.lastSessionReward.gains)}</Text>}
+					{mode !== 'lock-in' && pomodoro.lastSessionReward.bonusGoals.length > 0 && <Text style={uiStyles.muted}>Rituals completed · {pomodoro.lastSessionReward.bonusGoals.join(', ')}</Text>}
 				</Card>
 			: null}
 			<TabStrip tabs={focusTabs} value={focusTab} onChange={setFocusTab} />
 			<Card accent={focusTab === 'pomodoro' || focusTab === 'timer' ? 'gold' : 'violet'}>
-				<SectionTitle title={focusTab === 'pomodoro' ? `${focusMinutes}-minute Pomodoro` : focusTab === 'stopwatch' ? 'Open stopwatch' : focusTab === 'timer' ? `${focusMinutes}-minute timer` : 'Quiet focus'} detail={focusTab === 'wall' ? 'Choose an untimed session or an optional hidden countdown.' : 'Hide the timer or adjust controls during your session.'} />
+				{plan.selector}
+				<SectionTitle title={focusTab === 'pomodoro' ? `${focusMinutes}-minute Pomodoro` : focusTab === 'stopwatch' ? 'Open stopwatch' : focusTab === 'timer' ? `${focusMinutes}-minute timer` : 'Quiet focus'} detail={focusTab === 'wall' ? 'Choose an untimed session or an optional hidden countdown.' : undefined} />
 				{focusTab !== 'stopwatch' ? <View style={styles.adjustments}>{[-10, -1, 1, 10].map(minutes => <Chip key={minutes} label={`${minutes > 0 ? '+' : ''}${minutes}m`} onPress={() => setFocusMinutes(current => Math.max(1, current + minutes))} />)}</View> : null}
 				{focusTab === 'pomodoro' ?
 					<>
@@ -264,28 +266,46 @@ function FocusCave() {
 				: null}
 				{focusTab === 'wall' ?
 					<View style={styles.timerActions}>
-						<ActionButton cue={false} label="Start without countdown" disabled={activeSession} onPress={() => startSession('wall', false)} />
-						<ActionButton cue={false} tone="secondary" label={`Start ${focusMinutes}-minute countdown`} disabled={activeSession} onPress={() => startSession('wall', true)} />
+						<ActionButton cue={false} label="Start without countdown" onPress={() => startSession('wall', false)} />
+						<ActionButton cue={false} tone="secondary" label={`Start ${focusMinutes}-minute countdown`} onPress={() => startSession('wall', true)} />
 					</View>
-				: <ActionButton cue={false} label={`Start ${focusTab}`} disabled={activeSession} onPress={() => startSession(focusTab)} />}
+				: <ActionButton cue={false} label={`${plan.drafting ? 'Add task & start' : 'Start'} ${focusTab}`} onPress={() => startSession(focusTab)} />}
 			</Card>
-			<Card>
-				<SectionTitle title="Session boosts" detail={mode === 'lock-in' ? 'Boosts are disabled during Lock-In.' : 'Choose up to 3 owned boosts. Selections lock when your session starts.'} />
-				<View style={uiStyles.wrap}>{selectableBoosts.length ? selectableBoosts.map(boost => <Chip key={boost.id} label={`${boost.name} Lv ${levels[boost.id]}`} selected={pomodoro.activeBoostIds.includes(boost.id)} onPress={() => toggleSessionBoost(boost.id)} disabled={activeSession || mode === 'lock-in'} />) : <Text style={uiStyles.muted}>Find Boost Upgrades in the Lair at Milestone 3. You’ll need Plasma to buy one.</Text>}</View>
-				{selectableBoosts.length > 0 && mode !== 'lock-in' && <Text style={uiStyles.muted}>Boosts start at 30 seconds. Dual needs two boosts and 15 minutes. Trio needs three and 30 minutes.</Text>}
-			</Card>
-			<Card accent="violet">
-				<SectionTitle title="Pinned session goals" detail={`${goals.filter(goal => pomodoro.pinnedGoalIds.includes(goal.id)).length} pinned · Complete these goals inside the timer.`} />
-				<View style={uiStyles.wrap}>{goals.length ? goals.map(goal => <Chip key={goal.id} label={goal.title} selected={pomodoro.pinnedGoalIds.includes(goal.id)} onPress={() => pomodoro.pinnedGoalIds.includes(goal.id) ? pomodoro.unpinGoal(goal.id) : pomodoro.pinGoal(goal.id)} />) : <Text style={uiStyles.muted}>Create an active habit or task to pin it here.</Text>}</View>
-			</Card>
-			<Card accent="gold">
-				<SectionTitle title="Offline rewards" detail={`${formatDuration(offline.offAppSeconds + offline.allowedAppSeconds + offline.blockedAppSeconds)} stored · weekly spell progress ${formatDuration(offline.offlineRewardSeconds)}`} />
-				<Text style={uiStyles.muted}>Off-phone and allowed-app time earn progress. Blocked-app time is tracked but does not earn production.</Text>
-				<SectionTitle title="Offline boosts" detail={`${offline.activeBoostIds.length}/${offline.unlockedOfflineBoostSlots} slots selected`} />
-				<View style={uiStyles.wrap}>{selectableBoosts.length ? selectableBoosts.map(boost => <Chip key={boost.id} label={boost.name} selected={offline.activeBoostIds.includes(boost.id)} onPress={() => toggleOfflineBoost(boost.id)} disabled={offline.unlockedOfflineBoostSlots === 0 || mode === 'lock-in'} />) : <Text style={uiStyles.muted}>Owned Pomodoro boosts also become available for offline slots.</Text>}</View>
-			</Card>
+			{mode !== 'lock-in' && <FocusBoosts />}
 		</>
 	);
+}
+
+function FocusBoosts() {
+	const pomodoro = useProductivityStore(state => state.pomodoro);
+	const levels = useProductionStore(state => state.levels);
+	const offline = useOfflineProgressStore(
+		useShallow(state => ({
+			offAppSeconds: state.offAppSeconds,
+			allowedAppSeconds: state.allowedAppSeconds,
+			blockedAppSeconds: state.blockedAppSeconds,
+			offlineRewardSeconds: state.offlineRewardSeconds,
+			activeBoostIds: state.activeBoostIds,
+			unlockedOfflineBoostSlots: state.unlockedOfflineBoostSlots,
+			setOfflineBoosts: state.setOfflineBoosts,
+		})),
+	);
+	const selectableBoosts = POMODORO_BOOST_UPGRADES.filter(boost => boost.id !== 'dual-boost' && boost.id !== 'trio-boost' && (levels[boost.id] ?? 0) > 0);
+	const toggleSessionBoost = (id: string) => pomodoro.setActiveBoosts(pomodoro.activeBoostIds.includes(id) ? pomodoro.activeBoostIds.filter(boostId => boostId !== id) : [...pomodoro.activeBoostIds, id]);
+	const toggleOfflineBoost = (id: string) => offline.setOfflineBoosts(offline.activeBoostIds.includes(id) ? offline.activeBoostIds.filter(boostId => boostId !== id) : [...offline.activeBoostIds, id]);
+	return <>
+		<Card>
+			<SectionTitle title="Session boosts" detail="Choose up to 3 owned boosts. Selections lock when your session starts." />
+			<View style={uiStyles.wrap}>{selectableBoosts.length ? selectableBoosts.map(boost => <Chip key={boost.id} label={`${boost.name} Lv ${levels[boost.id]}`} selected={pomodoro.activeBoostIds.includes(boost.id)} onPress={() => toggleSessionBoost(boost.id)} />) : <Text style={uiStyles.muted}>Find Boost Upgrades in the Lair at Milestone 3. You’ll need Plasma to buy one.</Text>}</View>
+			{selectableBoosts.length > 0 && <Text style={uiStyles.muted}>Boosts start at 30 seconds. Dual needs two boosts and 15 minutes. Trio needs three and 30 minutes.</Text>}
+		</Card>
+		<Card accent="gold">
+			<SectionTitle title="Offline rewards" detail={`${formatDuration(offline.offAppSeconds + offline.allowedAppSeconds + offline.blockedAppSeconds)} stored · weekly spell progress ${formatDuration(offline.offlineRewardSeconds)}`} />
+			<Text style={uiStyles.muted}>Off-phone and allowed-app time earn progress. Blocked-app time is tracked but does not earn production.</Text>
+			<SectionTitle title="Offline boosts" detail={`${offline.activeBoostIds.length}/${offline.unlockedOfflineBoostSlots} slots selected`} />
+			<View style={uiStyles.wrap}>{selectableBoosts.length ? selectableBoosts.map(boost => <Chip key={boost.id} label={boost.name} selected={offline.activeBoostIds.includes(boost.id)} onPress={() => toggleOfflineBoost(boost.id)} disabled={offline.unlockedOfflineBoostSlots === 0} />) : <Text style={uiStyles.muted}>Owned Pomodoro boosts also become available for offline slots.</Text>}</View>
+		</Card>
+	</>;
 }
 
 function HoardCave() {

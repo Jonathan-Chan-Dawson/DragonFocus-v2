@@ -33,6 +33,8 @@ export default function ArchivesRoute() {
 	const dragonSpawned = useWorldStore(state => state.dragonStore.dragonSpawned);
 	const milestone = milestoneForEnergy(totalEnergy);
 	const requiredMilestone = ARCHIVE_TABS.find(candidate => candidate.id === tab)?.unlockMilestone ?? 0;
+	const lockedIn = useWorldStore(state => state.optionsStore.gameMode === 'lock-in');
+	if (lockedIn) return <Redirect href="/(_tabs)/earth?tab=today" />;
 	if (!dragonSpawned || milestone < 1) return <Redirect href="/(_tabs)/lair?tab=nexus" />;
 	return (
 		<DragonAppScreen title="The Scrolls" simple panel={milestone >= 3 ? 'spells' : 'world'}>

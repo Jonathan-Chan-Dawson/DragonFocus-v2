@@ -6,6 +6,8 @@ import { appFonts, dragonTheme } from '@/constants/dragon-theme';
 import { DEFAULT_GOAL_CATEGORIES } from '@/store/store-productivity/createSurveyPreferencesSlice';
 import { useProductivityStore } from '@/store/store-productivity/_useProductivityStore';
 import { useProductionStore } from '@/store/store-production/_useProductionStore';
+import { useWorldStore } from '@/store/store-world/_useWorldStore';
+import { PillarPicker } from './FocusPlan';
 import { usePremiumStore } from '@/store/store-premium/_usePremiumStore';
 import type { Goal, GoalArchetype, GoalCategory, GoalDifficulty, GoalImportance, SubGoal, Weekday } from '@/types/goals.types';
 import { useMemo, useRef, useState } from 'react';
@@ -18,7 +20,6 @@ const { colors, radius, space } = dragonTheme;
 type EditableGoalType = 'habit' | 'task';
 export type EditorTarget = { kind: 'create'; type: EditableGoalType } | { kind: 'edit'; goal: Goal };
 
-const ARCHETYPES: readonly GoalArchetype[] = ['personal', 'scholar', 'athlete', 'entrepreneur', 'fellowship', 'balanced'];
 const DIFFICULTIES: readonly GoalDifficulty[] = ['trivial', 'easy', 'medium', 'hard', 'hard-plus'];
 const IMPORTANCE: readonly GoalImportance[] = ['important-plus', 'important', 'not-important'];
 const REPEATS = ['daily', 'weekdays', 'weekly', 'biweekly', 'custom'] as const;
@@ -38,6 +39,7 @@ export function GoalEditorModal({ target, customCategories, onClose, onSaved }: 
 	const type: EditableGoalType = target.kind === 'create' ? target.type : target.goal.type === 'task' ? 'task' : 'habit';
 	const actions = useProductivityStore(useShallow(state => ({ addGoal: state.goals.addGoal, updateGoal: state.goals.updateGoal, setGoalChallenge: state.goals.setGoalChallenge })));
 	const milestone = useProductionStore(state => state.unlockState.milestone);
+	const lockIn = useWorldStore(state => state.optionsStore.gameMode === 'lock-in');
 	const isPremium = usePremiumStore(state => state.isPremium);
 	const [title, setTitle] = useState(existing?.title ?? '');
 	const [description, setDescription] = useState(existing?.description ?? '');
@@ -119,7 +121,7 @@ export function GoalEditorModal({ target, customCategories, onClose, onSaved }: 
 			setSavedGoal(created);
 			goalId = created.id;
 		}
-		if (goalId && challenge !== (existing?.challenge ?? 'none') && !actions.setGoalChallenge(goalId, challenge)) {
+		if (!lockIn && goalId && challenge !== (existing?.challenge ?? 'none') && !actions.setGoalChallenge(goalId, challenge)) {
 			setSubgoals(items);
 			setSubgoalTitle('');
 			setAdvanced(true);
@@ -139,6 +141,7 @@ export function GoalEditorModal({ target, customCategories, onClose, onSaved }: 
 					</View>
 					<ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
 						<Field label={type === 'task' ? 'Task name' : 'Habit name'} value={title} onChangeText={setTitle} placeholder={type === 'task' ? 'Read one chapter' : 'Take a morning walk'} />
+						<PillarPicker value={archetype} onChange={setArchetype} />
 						{type === 'habit' ?
 							<Card>
 								<SectionTitle title="Repeat" detail={repeat === 'weekly' || repeat === 'biweekly' ? 'The interval starts each time you finish.' : undefined} />
@@ -177,7 +180,7 @@ export function GoalEditorModal({ target, customCategories, onClose, onSaved }: 
 						<CuePressable accessibilityRole="button" accessibilityState={{ expanded: advanced }} onPress={() => setAdvanced(!advanced)} style={styles.options}>
 							<View style={styles.step}>
 								<Text style={uiStyles.body}>More options</Text>
-								<Text style={uiStyles.muted}>Notes, category, difficulty, estimates and challenges</Text>
+								<Text style={uiStyles.muted}>{lockIn ? 'Notes, category, difficulty and estimates' : 'Notes, category, difficulty, estimates and challenges'}</Text>
 							</View>
 							<ShellIcon name={advanced ? 'up' : 'down'} size={18} color={colors.gold} />
 						</CuePressable>
@@ -192,8 +195,7 @@ export function GoalEditorModal({ target, customCategories, onClose, onSaved }: 
 							<ChoiceSection title="Difficulty" options={DIFFICULTIES} value={difficulty} onChange={setDifficulty} />
 							<ChoiceSection title="Importance" options={IMPORTANCE} value={importance} onChange={setImportance} />
 							<ChoiceSection title="Category" options={categories} value={category} onChange={setCategory} />
-							<ChoiceSection title="Archetype" options={ARCHETYPES} value={archetype} onChange={setArchetype} />
-							<Card accent="violet">
+							{!lockIn && <Card accent="violet">
 								<SectionTitle title="Challenge" detail="Premium challenges scale with difficulty. Harvest doubles non-Shard rewards and adds 1–3 extra Shards. Quantum adds 4–12 Quarks." />
 								<View style={uiStyles.wrap}>{CHALLENGES.map(item => {
 									const harvestUnavailable = (item === 'harvest' || item === 'both') && difficulty === 'trivial';
@@ -202,7 +204,7 @@ export function GoalEditorModal({ target, customCategories, onClose, onSaved }: 
 								})}</View>
 								{!isPremium ? <Text style={uiStyles.muted}>Dragon Pact Premium is required to enable challenges.</Text> : null}
 								{quantumLocked ? <Text style={uiStyles.muted}>Quantum Challenge unlocks at Milestone 6.</Text> : null}
-							</Card>
+							</Card>}
 						</>}
 					</ScrollView>
 					<View style={styles.footer}>

@@ -1,12 +1,16 @@
 import { WORLD_CONSTANTS } from '@/constants/world.constants';
 import { earthClickPopulationGain } from '@/data/calculations/formula-game';
+import { canPayToCalm } from '@/data/calculations/formula-resources';
 import { calculateProgressionPreview } from '@/data/calculations/progression-preview';
 import { DRAGON_QUOTES } from '@/data/statistics-data/dragon-quotes';
 import { milestoneForEnergy } from '@/data/world-data/milestones';
-import type { DragonFuryBand } from '@/types/world.types';
+import type { DragonFuryBand, DragonState } from '@/types/world.types';
 import { decimal } from '@/utils/decimal';
 import { useOnlineProgressStore } from '../store-online-progress/_useOnlineProgressStore';
-import { useProductionStore } from '../store-production/_useProductionStore';
+import { activeStreakCount } from '../store-online-progress/online-progress.formulas';
+import { usePrestigeStore } from '../store-prestige/_usePrestigeStore';
+import { getDeityLevels, useProductionStore } from '../store-production/_useProductionStore';
+import { useStatsStore } from '../useStatsStore';
 import { useProductionSpecialStore } from '../store-production-special/_useProductionSpecialStore';
 import { scopeNestedSlice } from '../nested-slice';
 import type { WorldSlice, WorldStoreState } from './_useWorldStore';
@@ -49,6 +53,27 @@ const initialState = () => ({
 	reviveGraceUntil: undefined as string | undefined,
 });
 
+/** Manual mode exits and simulation deaths have the same cost and history. */
+export const triggerDragonDeath = (world: WorldStoreState, reason: NonNullable<DragonState['deathReason']>) => {
+	const resources = world.resourceStore;
+	if (!resources.dragon.isAlive || !world.dragonStore.dragonSpawned) return false;
+	const production = useProductionStore.getState();
+	const prestige = usePrestigeStore.getState();
+	const levels = getDeityLevels(production.levels, activeStreakCount() > 0);
+	const titanomachy = prestige.titanomachyActive && production.isEffectActive('chaos-awakened') && !prestige.tartarusActive && levels.zeus > 0 && levels.kronos > 0;
+	const diedAt = new Date().toISOString();
+	const casualties = resources.resources.population.times(WORLD_CONSTANTS.dragon.supernovaPopulationLoss);
+	resources.addPopulation(casualties.neg(), casualties);
+	world.destructionStore.applyDragonMassDestruction(resources.dragon.ageDays, titanomachy ? 10 : 1);
+	resources.setResource('chaosEnergy', resources.resources.chaosEnergy.div(10));
+	resources.setDragon({ isAlive: false, deathReason: reason, lastDeathAt: diedAt });
+	world.dragonStore.clearReviveGrace();
+	prestige.setTitanomachyActive(false);
+	const cause = reason === 'manual' ? 'Manual mode exit' : reason === 'fury' ? 'Fury Supernova' : 'Population collapse';
+	useStatsStore.getState().recordDragonDeath({ name: resources.dragon.name, ageDays: resources.dragon.ageDays, stage: resources.dragon.stage, cause, diedAt, respawnAt: 'Manual revival required' });
+	return true;
+};
+
 /** Canonical owner for dragon lifecycle, Fury controls, shields, and age state. */
 export const createDragonSlice: WorldSlice<'dragonStore'> = (set, get) => {
 	const { setSlice, getSlice, getRoot } = scopeNestedSlice<WorldStoreState, 'dragonStore', DragonStoreState>('dragonStore', set, get);
@@ -78,6 +103,7 @@ export const createDragonSlice: WorldSlice<'dragonStore'> = (set, get) => {
 	},
 	getFuryBand: () => useOnlineProgressStore.getState().getFuryBand(),
 	buyAngerShields: (quantity = 1) => {
+		if (!canPayToCalm(getRoot().optionsStore.gameMode)) return false;
 		const amount = Math.max(1, Math.floor(quantity));
 		const resources = getRoot().resourceStore;
 		const maxShields = Math.floor(resources.dragon.furyThreshold.toNumber());
@@ -90,7 +116,7 @@ export const createDragonSlice: WorldSlice<'dragonStore'> = (set, get) => {
 	siphonFury: (amount = 1) => {
 		const resources = getRoot().resourceStore;
 		const mode = getRoot().optionsStore.gameMode;
-		if (!useProductionStore.getState().isEffectActive('typhon-siphon') || mode === 'hard' || mode === 'hard-plus') return false;
+		if (!useProductionStore.getState().isEffectActive('typhon-siphon') || !canPayToCalm(mode)) return false;
 		const reduction = decimal(Math.max(1, Math.floor(amount))).min(resources.resources.fury);
 		const cost = reduction.times(1 + Math.floor(resources.dragon.ageDays / 30));
 		if (reduction.lte(0) || !resources.spendResource('shards', cost)) return false;
@@ -106,11 +132,13 @@ export const createDragonSlice: WorldSlice<'dragonStore'> = (set, get) => {
 		return true;
 	},
 	clickDragon: () => {
+		const mode = getRoot().optionsStore.gameMode;
+		if (mode === 'lock-in') return undefined;
 		const resources = getRoot().resourceStore;
 		const levels = useProductionStore.getState().levels;
 		if (!getSlice().dragonSpawned || !resources.dragon.isAlive) return undefined;
 		const base = decimal(1 + (levels['bigger-clicks'] ?? 0)).times(decimal(2).pow(levels['double-clicks'] ?? 0));
-		const fury = decimal(Math.max(0.01, 0.1 - (levels['less-angry-clicks'] ?? 0) * 0.01));
+		const fury = decimal(Math.max(0.01, 0.1 - (levels['less-angry-clicks'] ?? 0) * 0.01)).times(WORLD_CONSTANTS.gameModes.furyMultiplier[mode]);
 		resources.addResources({ energy: base, fury });
 		const bonusTicks = 0.2 * (levels['true-dragon-clicks'] ?? 0);
 		const charge = useProductionSpecialStore.getState().crimsonHeart.charge;
@@ -130,6 +158,7 @@ export const createDragonSlice: WorldSlice<'dragonStore'> = (set, get) => {
 		return { energy: energy.toString(), fury: fury.toString(), quote };
 	},
 	clickWorld: () => {
+		if (getRoot().optionsStore.gameMode === 'lock-in') return undefined;
 		const resources = getRoot().resourceStore;
 		if (!getSlice().dragonSpawned || !resources.dragon.isAlive) return undefined;
 		const levels = useProductionStore.getState().levels;

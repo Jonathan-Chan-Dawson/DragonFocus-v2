@@ -10,7 +10,7 @@ import { DRAGON_PACT_BENEFITS } from '@/data/premium-data/premium-catalog';
 import { usePremiumStore } from '../store-premium/_usePremiumStore';
 import { scopeNestedSlice } from '../nested-slice';
 import type { ProductivitySlice, ProductivityStoreState } from './_useProductivityStore';
-import { calculateSpellMultiplier, calculateTitanomachyMultiplier } from '@/data/calculations/formula-resources';
+import { calculateSpellMultiplier, calculateTitanomachyMultiplier, isFuryPaused } from '@/data/calculations/formula-resources';
 import { WORLD_CONSTANTS } from '@/constants/world.constants';
 import { usePrestigeStore } from '../store-prestige/_usePrestigeStore';
 import { canUndoCompletion, nextHabitDate, nextOccurrence, scheduleHabit } from './habit-schedule';
@@ -39,13 +39,16 @@ const allGoals = (state: GoalStoreState) => [...state.incompleteHabits, ...state
 const today = () => new Date().toISOString().slice(0, 10);
 
 const difficultyXp = { trivial: 1, easy: 2, medium: 3, hard: 4, 'hard-plus': 5 } as const;
-const harvestMultiplier: Record<GameMode, number> = { invincible: 0.5, 'lock-in': 4, easy: 1, medium: 2, hard: 4, 'hard-plus': 6 };
 const FREE_SHARD_HARVEST_CAP = 50;
 const PREMIUM_SHARD_HARVEST_CAP = FREE_SHARD_HARVEST_CAP * DRAGON_PACT_BENEFITS.goalShardCapMultiplier;
 const isLate = (goal: Goal, at = goal.completedAt) => Boolean(goal.dueAt && at && Date.parse(at) > Date.parse(goal.dueAt));
 const hasHarvestChallenge = (goal: Goal) => goal.challenge === 'harvest' || goal.challenge === 'both';
 const hasQuantumChallenge = (goal: Goal) => goal.challenge === 'quantum' || goal.challenge === 'both';
 const challengeFailureFury = (goal: Goal) => (hasHarvestChallenge(goal) ? 5 : 0) + (hasQuantumChallenge(goal) ? 10 : 0);
+const applyChallengeFury = (amount: number) => {
+	const world = useWorldStore.getState();
+	world.resourceStore.addResource('fury', amount * WORLD_CONSTANTS.gameModes.furyMultiplier[world.optionsStore.gameMode]);
+};
 
 const specialHabitDetails: Record<SpecialHabitKind, { title: string; description: string; minimumPomodoroSeconds?: number }> = {
 	'survey-check-in': { title: 'Complete Check-In Survey', description: 'Complete today’s check-in survey.' },
@@ -115,6 +118,7 @@ const calculateGoalReward = (
 	if (goal.rewardBlocked) return { xp: '0', darkEnergy: '0', shards: '0', furyReduction: '0', quarks: '0' };
 
 	const difficulty = difficultyXp[goal.difficulty];
+	const harvestMultiplier = WORLD_CONSTANTS.gameModes.harvestMultiplier[goal.completedInLockIn ? 'lock-in' : mode];
 	const streak = goal.type === 'task' ? 0 : (goal.streakBeforeCompletion ?? Math.max(0, goal.streak - 1));
 	if (goal.type === 'special-habit') {
 		const completedStreak = streak;
@@ -124,7 +128,7 @@ const calculateGoalReward = (
 		const baseShards = isCheckIn || isCheckOut ? 1 + 2 * completedStreak : 1 + completedStreak;
 		return {
 			xp: '0',
-			darkEnergy: decimal(baseDarkEnergy).times(harvestMultiplier[mode]).times(titanomachyHarvestMultiplier).times(goalMultiplier).times(darkEnergyEffectMultiplier).times(premiumMultipliers.darkEnergy).toString(),
+			darkEnergy: decimal(baseDarkEnergy).times(harvestMultiplier).times(titanomachyHarvestMultiplier).times(goalMultiplier).times(darkEnergyEffectMultiplier).times(premiumMultipliers.darkEnergy).toString(),
 			shards: decimal(baseShards).toString(),
 			furyReduction: '0',
 			quarks: '0',
@@ -143,7 +147,7 @@ const calculateGoalReward = (
 	const totalXp = decimal(baseXp)
 		.times(challengeMultiplier)
 		.times(artemisMultiplier)
-		.times(harvestMultiplier[mode])
+		.times(harvestMultiplier)
 		.times(titanomachyHarvestMultiplier)
 		.times(premiumMultipliers.xp);
 	const darkEnergy = totalXp.times(goalMultiplier).times(darkEnergyEffectMultiplier).times(premiumMultipliers.darkEnergy);
@@ -156,7 +160,7 @@ const calculateGoalReward = (
 		xp: totalXp.toString(),
 		darkEnergy: darkEnergy.toString(),
 		shards: decimal(baseShards + bonusShards).toString(),
-		furyReduction: decimal(baseXp)
+		furyReduction: isFuryPaused(mode) ? '0' : decimal(baseXp)
 			.times(challengeMultiplier)
 			.times(1 + aphroditeLevel * 0.1)
 			.times(premiumMultipliers.furyReduction)
@@ -196,6 +200,7 @@ export interface GoalStoreState {
 	maxTasks: number;
 	lastMidnightDate?: string;
 	lastWarning?: string;
+	clearWarning: () => void;
 	specialRewardNotifications: SpecialRewardNotification[];
 	harvestRewardNotifications: HarvestRewardNotification[];
 	addGoal: (input: GoalInput) => Goal | undefined;
@@ -307,6 +312,9 @@ export const createGoalSlice: ProductivitySlice<'goals'> = (set, get) => {
 	return {
 		goals: {
 			...initialState(),
+			clearWarning: () => {
+				if (getSlice().lastWarning) setSlice({ lastWarning: undefined });
+			},
 			addGoal: input => {
 				if (input.type === 'special-habit') {
 					setSlice({ lastWarning: 'Special habits are permanent and are created automatically.' });
@@ -314,7 +322,12 @@ export const createGoalSlice: ProductivitySlice<'goals'> = (set, get) => {
 				}
 				const state = getSlice();
 				const open = input.type === 'habit' ? [...state.incompleteHabits, ...state.scheduledHabits] : state.incompleteTasks;
-				const createdToday = [...state.completed, ...state.archived].filter(goal => goal.type === input.type && goal.createdAt.slice(0, 10) === today());
+				// Lock-In cannot clear a backlog by harvesting. Only open work
+				// occupies slots there, and deferred rewards never consume slots.
+				const lockedIn = useWorldStore.getState().optionsStore.gameMode === 'lock-in';
+				const createdToday = lockedIn ? [] : [...state.completed, ...state.archived].filter(goal =>
+					!goal.completedInLockIn && goal.type === input.type && goal.createdAt.slice(0, 10) === today(),
+				);
 				const activeOfType = new Set([...open, ...createdToday].map(goal => goal.type === 'habit' ? goal.seriesId ?? goal.id : goal.id)).size;
 				const limit =
 					usePremiumStore.getState().isPremium ? DRAGON_PACT_BENEFITS.goalLimit
@@ -322,7 +335,8 @@ export const createGoalSlice: ProductivitySlice<'goals'> = (set, get) => {
 					: state.maxTasks;
 
 				if (activeOfType >= limit) {
-					setSlice({ lastWarning: `You can keep up to ${limit} incomplete ${input.type}s. Harvest or remove one first.` });
+					const tip = lockedIn && input.type === 'task' ? 'Complete or remove a task first.' : 'Remove one first.';
+					setSlice({ lastWarning: `You’ve reached the limit of ${limit} ${input.type}s. ${tip}` });
 					return undefined;
 				}
 				const common = {
@@ -468,6 +482,7 @@ export const createGoalSlice: ProductivitySlice<'goals'> = (set, get) => {
 				if (!goal) return false;
 				if (goal.subgoals.some(item => !item.completedAt)) return false;
 				if (goal.type === 'special-habit') {
+					if (goal.lastRewardedOn === now.toISOString().slice(0, 10)) return false;
 					if (!automaticSpecial) {
 						setSlice({ lastWarning: 'This special goal is checked off automatically by its linked survey or Pomodoro session.' });
 						return false;
@@ -489,12 +504,14 @@ export const createGoalSlice: ProductivitySlice<'goals'> = (set, get) => {
 				const rewardBlocked = goal.rewardBlocked || (completedQuickly && emergencyCount >= 3);
 				const failedChallengeFury = goal.type !== 'special-habit' && isLate(goal, now.toISOString()) ? challengeFailureFury(goal) : 0;
 				const failedChallengeState = failedChallengeFury ? { challenge: 'none' as const, challengeFailed: true } : {};
+				const completedInLockIn = useWorldStore.getState().optionsStore.gameMode === 'lock-in';
 				const completed: Goal =
 					goal.type === 'task' ?
 						{
 							...goal,
 							...failedChallengeState,
 							status: 'completed',
+							completedInLockIn,
 							completedAt: now.toISOString(),
 							rewardBlocked,
 						}
@@ -503,6 +520,7 @@ export const createGoalSlice: ProductivitySlice<'goals'> = (set, get) => {
 							...goal,
 							...failedChallengeState,
 							status: 'completed',
+							completedInLockIn,
 							completedAt: now.toISOString(),
 							rewardBlocked,
 							streak: goal.streakState === 'cracked' ? goal.streak : goal.streak + 1,
@@ -516,6 +534,7 @@ export const createGoalSlice: ProductivitySlice<'goals'> = (set, get) => {
 							...goal,
 							...failedChallengeState,
 							status: 'completed',
+							completedInLockIn,
 							completedAt: now.toISOString(),
 							rewardBlocked,
 							streak: goal.streak + 1,
@@ -528,19 +547,27 @@ export const createGoalSlice: ProductivitySlice<'goals'> = (set, get) => {
 
 				// Keep this occurrence's reward independent from the next check-in, even during Lock-In.
 				const next = completed.type === 'habit' ? nextOccurrence(completed, goalId(), now) : undefined;
+				// A ritual has a permanent ID. Queue a separate occurrence so tomorrow's
+				// survey or focus session can still earn its own deferred harvest.
+				const deferred = completed.type === 'special-habit' && completedInLockIn;
+				const pending = deferred ? { ...completed, id: goalId() } : completed;
+				const ritual = deferred ? {
+					...completed, status: 'incomplete' as const, completedAt: undefined, completedInLockIn: undefined,
+					streakBeforeCompletion: undefined, streakDueAt: nextDayEnd(now), lastRewardedOn: day,
+				} : completed;
 				setSlice(current => ({
 					incompleteHabits: withoutGoal(current.incompleteHabits, id) as HabitGoal[],
 					scheduledHabits: next ? [...current.scheduledHabits, next] : current.scheduledHabits,
 					incompleteTasks: withoutGoal(current.incompleteTasks, id) as TaskGoal[],
-					specialHabits: goal.type === 'special-habit' ? current.specialHabits.map(habit => (habit.id === id ? (completed as SpecialHabitGoal) : habit)) : current.specialHabits,
-					completed: goal.type === 'special-habit' ? current.completed : [...current.completed, completed],
-					pendingHarvestIds: [...new Set([...current.pendingHarvestIds, id])],
+					specialHabits: ritual.type === 'special-habit' ? current.specialHabits.map(habit => habit.id === id ? ritual : habit) : current.specialHabits,
+					completed: goal.type === 'special-habit' && !deferred ? current.completed : [...current.completed, pending],
+					pendingHarvestIds: [...new Set([...current.pendingHarvestIds, pending.id])],
 					recentCompletionTimes: [...recent, time],
 					emergencyCompletionsToday: emergencyCount + (completedQuickly ? 1 : 0),
 					emergencyDate: day,
-					lastWarning: rewardBlocked ? 'This Emergency Directive completion is recorded but has no reward.' : undefined,
+					lastWarning: rewardBlocked && !completedInLockIn ? 'This Emergency Directive completion is recorded but has no reward.' : undefined,
 				}));
-				if (failedChallengeFury) useWorldStore.getState().resourceStore.addResource('fury', failedChallengeFury);
+				if (failedChallengeFury) applyChallengeFury(failedChallengeFury);
 				useProductionStore.getState().updateUnlockState({ completedGoals: useProductionStore.getState().unlockState.completedGoals + 1 });
 				return true;
 			},
@@ -548,6 +575,7 @@ export const createGoalSlice: ProductivitySlice<'goals'> = (set, get) => {
 				const specialHabit = getSlice().specialHabits.find(goal => goal.specialKind === kind && goal.status === 'incomplete');
 				if (!specialHabit || specialHabit.lastRewardedOn === now.toISOString().slice(0, 10)) return false;
 				if (!getSlice().completeGoal(specialHabit.id, now, true)) return false;
+				if (useWorldStore.getState().optionsStore.gameMode === 'lock-in') return true;
 				const completed = getSlice().specialHabits.find(goal => goal.id === specialHabit.id);
 				if (!completed || completed.status !== 'completed') return false;
 				const reward = getSlice().harvestGoal(completed.id, useWorldStore.getState().optionsStore.gameMode);
@@ -600,12 +628,10 @@ export const createGoalSlice: ProductivitySlice<'goals'> = (set, get) => {
 				const specialHabit = getSlice().specialHabits.find(candidate => candidate.id === id && candidate.status === 'completed');
 				const goal = specialHabit ?? getSlice().completed.find(candidate => candidate.id === id);
 				if (!goal) return undefined;
-				if (mode === 'lock-in' && goal.type !== 'special-habit') {
-					setSlice({ lastWarning: 'Harvesting is unavailable while Lock-In is active.' });
-					return undefined;
-				}
+				const activeMode = useWorldStore.getState().optionsStore.gameMode;
+				if (activeMode === 'lock-in' || mode === 'lock-in') return undefined;
 
-				const rawReward = rewardForGoal(goal, mode);
+				const rawReward = rewardForGoal(goal, activeMode);
 				const { reward: harvestedReward, cappedShards, shardsHarvestedToday } = capRewardShards(goal, rawReward);
 				const grantedCappedShards = cappedShards.min(decimal(harvestedReward.shards));
 				useProductionStore.getState().goalMultiplierStore.recordXp(goal.archetype, decimal(harvestedReward.xp).toNumber());
@@ -623,7 +649,7 @@ export const createGoalSlice: ProductivitySlice<'goals'> = (set, get) => {
 				useStatsStore.getState().recordGoal(goal);
 				useStatsStore.getState().recordResources(useWorldStore.getState().resourceStore.resources);
 				useStatsStore.getState().refreshAchievements();
-				if (goal.type === 'special-habit') {
+				if (specialHabit) {
 					setSlice(state => ({
 						specialHabits: state.specialHabits.map(habit => (habit.id === id ? { ...habit, status: 'incomplete', completedAt: undefined, streakBeforeCompletion: undefined, rewardBlocked: false, streakDueAt: nextDayEnd(), lastRewardedOn: today() } : habit)),
 						pendingHarvestIds: state.pendingHarvestIds.filter(goalId => goalId !== id),
@@ -636,10 +662,14 @@ export const createGoalSlice: ProductivitySlice<'goals'> = (set, get) => {
 			},
 			previewGoalReward: (id, mode) => {
 				const goal = getSlice().specialHabits.find(candidate => candidate.id === id && candidate.status === 'completed') ?? getSlice().completed.find(candidate => candidate.id === id);
-				if (!goal || mode === 'lock-in') return undefined;
-				return capRewardShards(goal, rewardForGoal(goal, mode)).reward;
+				const activeMode = useWorldStore.getState().optionsStore.gameMode;
+				if (!goal || mode === 'lock-in' || activeMode === 'lock-in') return undefined;
+				return capRewardShards(goal, rewardForGoal(goal, activeMode)).reward;
 			},
-			harvestAllPending: mode => [...getSlice().pendingHarvestIds].map(id => getSlice().harvestGoal(id, mode)).filter((reward): reward is GoalReward => Boolean(reward)),
+			harvestAllPending: mode => {
+				if (mode === 'lock-in' || useWorldStore.getState().optionsStore.gameMode === 'lock-in') return [];
+				return getSlice().pendingHarvestIds.map(id => getSlice().harvestGoal(id, mode)).filter((reward): reward is GoalReward => Boolean(reward));
+			},
 			setAutoHarvest: enabled => setSlice({ autoHarvestEnabled: enabled }),
 			getGoal: id => allGoals(getSlice()).find(goal => goal.id === id),
 			getPomodoroGoals: () => [...getSlice().incompleteHabits, ...getSlice().incompleteTasks, ...getSlice().specialHabits].filter(goal => goal.pomodoroPinned),
@@ -660,7 +690,7 @@ export const createGoalSlice: ProductivitySlice<'goals'> = (set, get) => {
 				if (expiredChallengeTasks.length) {
 					const expiredIds = new Set(expiredChallengeTasks.map(task => task.id));
 					setSlice(state => ({ incompleteTasks: state.incompleteTasks.map(task => (expiredIds.has(task.id) ? { ...task, challenge: 'none' as const, challengeFailed: true } : task)) }));
-					useWorldStore.getState().resourceStore.addResource('fury', expiredChallengeTasks.reduce((sum, task) => sum + challengeFailureFury(task), 0));
+					applyChallengeFury(expiredChallengeTasks.reduce((sum, task) => sum + challengeFailureFury(task), 0));
 				}
 				if (previousMidnightDate === midnightDate) return;
 				if (previousMidnightDate && getSlice().autoHarvestEnabled && useWorldStore.getState().optionsStore.gameMode !== 'lock-in') {
@@ -699,7 +729,7 @@ export const createGoalSlice: ProductivitySlice<'goals'> = (set, get) => {
 					shardHarvestDate: midnightDate,
 					shardsHarvestedToday: 0,
 				}));
-				if (challengeFuryPenalty) useWorldStore.getState().resourceStore.addResource('fury', challengeFuryPenalty);
+				if (challengeFuryPenalty) applyChallengeFury(challengeFuryPenalty);
 				if (previousMidnightDate) getRoot().surveys.resetDaily();
 			},
 			repairHabitStreak: id => {
@@ -734,6 +764,7 @@ const migrateGoalChallenge = <GoalType extends Goal>(goal: GoalType): GoalType =
 /** Keeps pre-Harvest-Challenge saves compatible with the current goal model. */
 export const migrateGoalStore = (goals: GoalStoreState): GoalStoreState => ({
 	...goals,
+	lastWarning: undefined,
 	incompleteHabits: goals.incompleteHabits.map(migrateGoalChallenge),
 	incompleteTasks: goals.incompleteTasks.map(migrateGoalChallenge),
 	specialHabits: goals.specialHabits.map(migrateGoalChallenge),

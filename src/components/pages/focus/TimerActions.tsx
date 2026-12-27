@@ -16,7 +16,9 @@ function Tool({ icon, label, onPress, expanded }: { icon: ShellIconName; label: 
 	);
 }
 
-export function TimerActions({ showStats, onToggleStats }: { showStats: boolean; onToggleStats: () => void }) {
+export type TimerPanel = 'capture' | 'options';
+
+export function TimerActions({ panel, onToggle }: { panel?: TimerPanel; onToggle: (panel: TimerPanel) => void }) {
 	const timer = useProductivityStore(state => state.pomodoro);
 	const label = timer.isPaused ? 'Resume' : 'Pause';
 	return (
@@ -28,11 +30,10 @@ export function TimerActions({ showStats, onToggleStats }: { showStats: boolean;
 				<Text style={[styles.primaryText, timer.isPaused && styles.dark]}>{label}</Text>
 			</CuePressable>
 			<View style={styles.bar}>
-				{timer.sessionMode !== 'wall' && <>
-					<Tool icon="timer" label={timer.timerHidden ? 'Show timer' : 'Hide timer'} onPress={() => timer.setTimerHidden(!timer.timerHidden)} />
-					<Tool icon="heart" label={showStats ? 'Hide stats' : 'Show stats'} expanded={showStats} onPress={onToggleStats} />
-				</>}
-				<Tool icon="minimal" label="Hide controls" onPress={() => timer.setControlsHidden(true)} />
+				{timer.sessionMode !== 'wall' && <Tool icon="timer" label={timer.timerHidden ? 'Show timer' : 'Hide timer'} onPress={() => timer.setTimerHidden(!timer.timerHidden)} />}
+				{timer.sessionMode !== 'wall' && timer.sessionMode !== 'break' &&
+					<Tool icon="edit" label="Capture" expanded={panel === 'capture'} onPress={() => onToggle('capture')} />}
+				<Tool icon="sliders" label="Options" expanded={panel === 'options'} onPress={() => onToggle('options')} />
 			</View>
 		</>
 	);

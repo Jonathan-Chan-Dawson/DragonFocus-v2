@@ -50,7 +50,8 @@ export const createGoalMultiplierSlice: ProductionSlice<'goalMultiplierStore'> =
 			recordXp: (archetype, amount) => {
 		if (!Number.isFinite(amount) || amount <= 0 || archetype === 'balanced') return;
 		setSlice(state => {
-			const xp = { ...state.xp, [archetype]: state.xp[archetype] + Math.floor(amount) };
+			// Half-rate harvests can award fractional XP. Only levels round down.
+			const xp = { ...state.xp, [archetype]: state.xp[archetype] + amount };
 			xp.balanced = balancedXp(xp);
 			const completedGoals = { ...state.completedGoals, [archetype]: state.completedGoals[archetype] + 1 };
 			completedGoals.balanced = Math.min(completedGoals.personal, completedGoals.scholar, completedGoals.athlete, completedGoals.entrepreneur, completedGoals.fellowship);

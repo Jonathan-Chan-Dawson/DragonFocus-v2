@@ -1,4 +1,5 @@
 import { calculateExponentialGrowth } from '@/data/calculations/formula-production';
+import { canPayToCalm } from '@/data/calculations/formula-resources';
 import { createSpell } from '@/data/world-data/spells';
 import type { SpendableResourceId } from '@/types/resources.types';
 import type { Spell, SpellSize, SpellType } from '@/types/world.types';
@@ -95,6 +96,7 @@ export const createConvertorSlice: ProductionSpecialSlice<'convertor'> = (set, g
 				return true;
 			},
 			convertPlasmaToFury: () => {
+				if (!canPayToCalm(useWorldStore.getState().optionsStore.gameMode)) return false;
 				const state = getSlice();
 				const conversionDate = today();
 				const timesUsed = state.erosConversionDate === conversionDate ? state.erosConversionsToday : 0;

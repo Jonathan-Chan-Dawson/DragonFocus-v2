@@ -34,11 +34,11 @@ export function SettingSlider({ label, value, onChange }: { label: string; value
 	);
 }
 
-export function ToggleRow({ label, detail, value, onChange }: { label: string; detail?: string; value: boolean; onChange: (value: boolean) => void }) {
+export function ToggleRow({ label, detail, value, onChange, disabled }: { label: string; detail?: string; value: boolean; onChange: (value: boolean) => void; disabled?: boolean }) {
 	return (
 		<View style={styles.toggleRow}>
 			<View style={styles.copy}><Text style={styles.label}>{label}</Text>{detail ? <Text style={styles.detail}>{detail}</Text> : null}</View>
-			<Switch accessibilityLabel={label} value={value} onValueChange={onChange} trackColor={{ true: colors.crimson, false: colors.lineStrong }} />
+			<Switch accessibilityLabel={label} accessibilityHint={detail} disabled={disabled} value={value} onValueChange={onChange} trackColor={{ true: colors.crimson, false: colors.lineStrong }} />
 		</View>
 	);
 }

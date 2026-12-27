@@ -88,10 +88,11 @@ export function Chip({ label, selected = false, onPress, disabled = false, locke
 }
 
 
-export function TabStrip<T extends string>({ tabs, value, onChange, milestone = Number.POSITIVE_INFINITY }: { tabs: readonly { id: T; label: string; icon?: ShellIconName; short?: string; unlockMilestone?: number; noticeId?: string; childNoticeIds?: readonly string[]; actionWarning?: boolean }[]; value: T; onChange: (tab: T) => void; milestone?: number }) {
+export function TabStrip<T extends string>({ tabs: allTabs, value, onChange, milestone = Number.POSITIVE_INFINITY }: { tabs: readonly { id: T; label: string; icon?: ShellIconName; short?: string; unlockMilestone?: number; noticeId?: string; childNoticeIds?: readonly string[]; actionWarning?: boolean }[]; value: T; onChange: (tab: T) => void; milestone?: number }) {
 	const noticesInitialized = useAppStore(state => state.pageUnlockNoticesInitialized);
 	const seenNoticeIds = useAppStore(state => state.seenPageUnlockNoticeIds);
 	const dismissNotice = useAppStore(state => state.dismissPageUnlockNotice);
+	const tabs = allTabs.filter(tab => milestone >= (tab.unlockMilestone ?? 0));
 	const currentTab = tabs.find(tab => tab.id === value);
 	const currentUnlocked = milestone >= (currentTab?.unlockMilestone ?? 0);
 	const currentNoticeId = currentTab?.noticeId;
@@ -130,6 +131,7 @@ export function TabStrip<T extends string>({ tabs, value, onChange, milestone = 
 		const noticeIds = [tab.noticeId, ...(tab.childNoticeIds ?? [])].filter((id): id is string => Boolean(id));
 		return !locked && (Boolean(tab.actionWarning) || noticesInitialized && noticeIds.some(id => milestone >= (PAGE_UNLOCK_NOTICE_BY_ID[id]?.milestone ?? Number.POSITIVE_INFINITY) && !seenNoticeIds.includes(id)));
 	};
+	if (tabs.length < 2 && currentTab) return null;
 	if (tabs[0]?.icon) return <SectionTabs value={value} onChange={onChange} tabs={tabs.map(tab => ({
 		id: tab.id, label: tab.label, short: tab.short ?? tab.label, icon: tab.icon ?? 'grid', warning: hasNotice(tab),
 		lock: milestone < (tab.unlockMilestone ?? 0) ? milestoneLabel(tab.unlockMilestone ?? 0) : undefined,

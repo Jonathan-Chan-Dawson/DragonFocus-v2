@@ -6,6 +6,7 @@ import { useStatsStore } from '../useStatsStore';
 import { scopeNestedSlice } from '../nested-slice';
 import type { ProductivitySlice } from './_useProductivityStore';
 import type { AppActivity } from '@/types/world.types';
+import type { GoalArchetype } from '@/types/goals.types';
 import { finishFocus, FOCUS_HISTORY_LIMIT, localDay, startFocus, type ActiveFocus, type FocusRecord } from './focus-history';
 
 export type PomodoroStatus = 'idle' | 'countdown-active' | 'countdown-break' | 'count-up' | 'crimson-heart';
@@ -53,8 +54,8 @@ export interface PomodoroStoreState {
 	dailyFocusDate: string;
 	sessionStartResources: SessionResourceGains;
 	lastSessionReward?: CompletedPomodoroSession;
-	startCountdown: (minutes: number, mode?: Extract<FocusSessionMode, 'pomodoro' | 'timer' | 'wall'>, goalIds?: string[]) => boolean;
-	startCountUp: (mode?: Extract<FocusSessionMode, 'stopwatch' | 'wall'>, goalIds?: string[]) => boolean;
+	startCountdown: (minutes: number, mode?: Extract<FocusSessionMode, 'pomodoro' | 'timer' | 'wall'>, goalIds?: string[], pillar?: GoalArchetype) => boolean;
+	startCountUp: (mode?: Extract<FocusSessionMode, 'stopwatch' | 'wall'>, goalIds?: string[], pillar?: GoalArchetype) => boolean;
 	pause: () => void;
 	resume: () => void;
 	tick: (seconds?: number) => CompletedPomodoroSession | undefined;
@@ -138,17 +139,17 @@ export const createPomodoroSlice: ProductivitySlice<'pomodoro'> = (set, get) => 
 	return {
 		pomodoro: {
 			...initialState(),
-			startCountdown: (minutes, mode = 'pomodoro', goalIds = getSlice().pinnedGoalIds) => {
+			startCountdown: (minutes, mode = 'pomodoro', goalIds = getSlice().pinnedGoalIds, pillar) => {
 				if (!Number.isFinite(minutes) || minutes <= 0 || getSlice().status !== 'idle') return false;
 				const seconds = Math.round(minutes * 60);
 				if (!Number.isSafeInteger(seconds) || seconds < 1) return false;
-				const activeFocus = startFocus(goalIds, getRoot().goals, seconds);
+				const activeFocus = startFocus(goalIds, getRoot().goals, seconds, pillar);
 				setSlice({ activeFocus, status: 'countdown-active', sessionMode: mode, isPaused: false, timerHidden: mode === 'wall', controlsHidden: false, secondsRemaining: seconds, elapsedSeconds: 0, activeDurationSeconds: seconds, sessionStartResources: resourceSnapshot() });
 				return true;
 			},
-			startCountUp: (mode = 'stopwatch', goalIds = getSlice().pinnedGoalIds) => {
+			startCountUp: (mode = 'stopwatch', goalIds = getSlice().pinnedGoalIds, pillar) => {
 				if (getSlice().status !== 'idle') return false;
-				const activeFocus = startFocus(goalIds, getRoot().goals);
+				const activeFocus = startFocus(goalIds, getRoot().goals, undefined, pillar);
 				setSlice({ activeFocus, status: 'count-up', sessionMode: mode, isPaused: false, timerHidden: mode === 'wall', controlsHidden: false, secondsRemaining: 0, elapsedSeconds: 0, sessionStartResources: resourceSnapshot() });
 				return true;
 			},

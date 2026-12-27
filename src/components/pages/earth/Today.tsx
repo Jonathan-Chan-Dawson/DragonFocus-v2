@@ -1,22 +1,21 @@
 import { LivingEarth } from './living/LivingEarth';
-import { focusTime, nextStep } from './living/week';
-import { deadlineLabel, plannerSection, rankGoals } from './planner';
+import { focusTime } from './living/week';
+import { deadlineLabel, plannerSection } from './planner';
 import { localDay } from '@/store/store-productivity/focus-history';
 import { ShellIcon, type ShellIconName } from '@/components/app-shell/ShellIcon';
 import { EarthGlobe } from './EarthGlobe';
 import { GoalChecklist } from './GoalChecklist';
 import { CuePressable } from '@/components/ui/CuePressable';
 import { router } from 'expo-router';
-import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
-import Animated, { FadeIn } from 'react-native-reanimated';
+import { useState, type PropsWithChildren } from 'react';
+import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useProductivityStore } from '@/store/store-productivity/_useProductivityStore';
 import { useWorldStore } from '@/store/store-world/_useWorldStore';
-import { useAppStore } from '@/store/useAppStore';
 import { ActionButton, Card, SectionTitle } from '@/components/ui/DragonUI';
-import { Scenery } from '@/components/ui/Scenery';
+import { Scenery, useMinimalArtwork } from '@/components/ui/Scenery';
 import { appFonts, dragonTheme } from '@/constants/dragon-theme';
-import { QuickTask } from './QuickTask';
+import { DailySheet } from './DailySheet';
+import type { useFocusPlan } from './FocusPlan';
 import type { EarthTab } from './earth-tabs';
 
 const { colors, radius, space } = dragonTheme;
@@ -30,50 +29,51 @@ function Shortcut({ name, label, onPress }: { name: ShellIconName; label: string
 	</CuePressable>;
 }
 
-export function Today({ open, worldAvailable }: { worldAvailable: boolean; open: (tab: EarthTab) => void }) {
-	const [minutes, setMinutes] = useState(25);
+export function Today({ open, children, plan }: PropsWithChildren<{ open: (tab: EarthTab) => void; plan: ReturnType<typeof useFocusPlan> }>) {
+	const [overview, setOverview] = useState(false);
+	const { height, width } = useWindowDimensions();
+	const globeSize = Math.min(width - 64, Math.max(128, Math.min(208, height - 632)));
+	const minimal = useMinimalArtwork();
 	const goals = useProductivityStore(state => state.goals);
 	const survey = useProductivityStore(state => state.surveys);
 	const timer = useProductivityStore(state => state.pomodoro);
-	const openingBonus = useWorldStore(state => state.resourceStore.totalAllTime.energy.lt(50) && state.optionsStore.gameMode !== 'lock-in');
-	const requireCheckIn = useAppStore(state => state.requireDailyCheckIn);
+	const lockIn = useWorldStore(state => state.optionsStore.gameMode === 'lock-in');
+	const openingBonus = useWorldStore(state => state.dragonStore.dragonSpawned && state.resourceStore.dragon.isAlive && state.resourceStore.totalAllTime.energy.lt(50));
+	const { minutes, setMinutes, ordered, pinned } = plan;
 	const today = new Date();
-	const active = [...goals.incompleteTasks, ...goals.incompleteHabits];
-	const ordered = rankGoals(active, timer.pinnedGoalIds, today).filter(goal =>
-		timer.pinnedGoalIds.includes(goal.id) || plannerSection(goal, today) !== 'Upcoming');
-	const pinned = ordered.filter(goal => timer.pinnedGoalIds.includes(goal.id));
-	const recent = ordered.find(goal => timer.focusHistory[0]?.goalIds.includes(goal.id));
-	const primary = pinned[0] ?? recent;
-	const pending = goals.pendingHarvestIds.length;
+	const pending = lockIn ? goals.completed.filter(goal => goal.type !== 'special-habit').length : goals.pendingHarvestIds.length;
 	const running = timer.status !== 'idle';
 	const seconds = timer.dailyFocusDate === localDay(today) ? timer.dailyFocusedSeconds : 0;
-	const checkOut = survey.checkInCompleted && !survey.checkOutCompleted;
+	const surveyLabel = survey.checkOutCompleted ? 'Review day' : survey.checkInCompleted ? 'Check out' : 'Check in';
 	return <>
-		<Animated.View entering={FadeIn.duration(320)} style={styles.hero}>
+		<View style={styles.hero}>
 			<View style={styles.landscape}>
-				<Scenery />
-				<View style={styles.tint} />
+				{!minimal && <><Scenery /><View pointerEvents="none" style={styles.tint} /></>}
 				<View style={styles.summary}>
-					<Text style={styles.date}>{today.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}</Text>
-					<Text style={styles.time}>{focusTime(seconds)}</Text>
-					<Text style={styles.caption}>focused today</Text>
+					<View>
+						<Text style={styles.date}>{today.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}</Text>
+						<Text style={styles.caption}>{focusTime(seconds)} focused</Text>
+					</View>
 					<LivingEarth compact />
 				</View>
-				{worldAvailable ? <CuePressable accessibilityRole="button" accessibilityLabel="Open Command Center" onPress={() => open('command')}>
-					<EarthGlobe size={148} />
-					<View style={styles.worldLink}>
-						<Text style={styles.worldLabel}>Command Center</Text>
-						<ShellIcon name="right" size={13} color={colors.gold} />
+				<CuePressable accessibilityRole="button" accessibilityLabel={'Open daily survey and shortcuts. ' + surveyLabel}
+					onPress={() => setOverview(true)} style={({ pressed }) => [styles.planet, pressed && styles.pressed]}>
+					{!minimal && <EarthGlobe size={globeSize} />}
+					<View style={[styles.hint, !minimal && styles.overlay]}>
+						<ShellIcon name={survey.checkOutCompleted ? 'check' : survey.checkInCompleted ? 'moon' : 'sun'} color={colors.gold} size={17} />
+						<Text style={[styles.highlight, { flexShrink: 1 }]}>{surveyLabel} & shortcuts</Text>
+						<ShellIcon name="up" color={colors.gold} size={14} />
 					</View>
-				</CuePressable> : <EarthGlobe size={148} />}
+				</CuePressable>
 			</View>
-			<View style={styles.launcher}>
-				<SectionTitle title={running ? (timer.isPaused ? 'Session paused' : 'Session in progress') : primary?.title || 'Focus session'}
-					detail={running ? undefined : pinned.length > 1 ? `+${pinned.length - 1} more pinned` : primary ? nextStep(primary) ?? (pinned.length ? 'Pinned for focus' : 'Continue your last session') : undefined}
-					action={<CuePressable accessibilityRole="button" accessibilityLabel="Timer modes and boosts" onPress={() => open('focus')} style={styles.touch}>
+			{!running && <View style={styles.launcher}>
+				<View style={styles.row}>
+					<View style={styles.copy}>{plan.selector}</View>
+					<CuePressable accessibilityRole="button" accessibilityLabel="More timer modes" onPress={() => open('focus')} style={styles.touch}>
 						<ShellIcon name="sliders" color={colors.gold} />
-					</CuePressable>} />
-				{!running && <View style={styles.presets}>
+					</CuePressable>
+				</View>
+				<View style={styles.presets}>
 					{[5, 15, 25, 45].map(value => (
 						<CuePressable cue="select" key={value} accessibilityRole="button" accessibilityState={{ selected: minutes === value }}
 							accessibilityLabel={value + ' minutes'} onPress={() => setMinutes(value)}
@@ -81,19 +81,19 @@ export function Today({ open, worldAvailable }: { worldAvailable: boolean; open:
 							<Text style={[styles.duration, minutes === value && styles.highlight]}>{value} min</Text>
 						</CuePressable>
 					))}
-				</View>}
-				{running && <ActionButton label="Return to session" onPress={() => router.push('/focus-session')} />}
-				{!running && <ActionButton cue={false} label={`Focus for ${minutes} minutes`} onPress={() => {
-					if (timer.startCountdown(minutes, 'pomodoro', pinned.length || !recent ? undefined : [recent.id])) router.push('/focus-session');
-				}} />}
-				{openingBonus && <Text style={styles.bonus}>Earn 10 Energy per full minute until you reach 50 lifetime Energy.</Text>}
-			</View>
-		</Animated.View>
+				</View>
+				<ActionButton cue={false} label={plan.drafting ? `Add task & focus · ${minutes} min` : `Focus for ${minutes} minutes`} onPress={() => {
+					const ids = plan.resolve();
+					if (ids && timer.startCountdown(minutes, 'pomodoro', ids, ids.length ? undefined : plan.pillar)) router.push('/focus-session');
+				}} />
+				{!lockIn && openingBonus && <Text style={styles.bonus}>Earn 10 Energy per full minute until you reach 50 lifetime Energy.</Text>}
+			</View>}
+		</View>
+		{children}
 		<Card>
-			<SectionTitle title="Tasks & habits" detail={`${pinned.length} pinned · ${ordered.length} available`} action={<CuePressable accessibilityRole="button" accessibilityLabel="Open planner" style={styles.planner} onPress={() => open('active')}>
+			<SectionTitle title="Tasks & habits" detail={ordered.length ? `${pinned.length} pinned · ${ordered.length} available` : 'Add tasks and recurring habits in Planner.'} action={<CuePressable accessibilityRole="button" accessibilityLabel="Open planner" style={styles.planner} onPress={() => open('active')}>
 				<Text style={styles.highlight}>Planner</Text><ShellIcon name="right" color={colors.gold} size={15} />
 			</CuePressable>} />
-			<QuickTask minutes={minutes} />
 			{ordered.slice(0, 4).map(goal => {
 				const selected = pinned.includes(goal);
 				const blocked = goal.subgoals.some(step => !step.completedAt);
@@ -111,7 +111,7 @@ export function Today({ open, worldAvailable }: { worldAvailable: boolean; open:
 						</View>
 						<CuePressable accessibilityRole="button" accessibilityState={{ selected }} style={styles.touch}
 							accessibilityLabel={(selected ? 'Unpin ' : 'Pin to focus session, ') + goal.title}
-							onPress={() => selected ? timer.unpinGoal(goal.id) : timer.pinGoal(goal.id)}>
+							onPress={() => { plan.select(); if (selected) timer.unpinGoal(goal.id); else timer.pinGoal(goal.id); }}>
 							<ShellIcon name="pin" color={selected ? colors.gold : colors.muted} />
 						</CuePressable>
 					</View>
@@ -119,13 +119,9 @@ export function Today({ open, worldAvailable }: { worldAvailable: boolean; open:
 				</View>;
 			})}
 			{ordered.length > 4 && <Shortcut name="tasks" label={'View all ' + ordered.length + ' in Planner'} onPress={() => open('active')} />}
-			{pending > 0 && <Shortcut name="gem" label={`Review rewards (${pending})`} onPress={() => open('finished')} />}
+			{pending > 0 && <Shortcut name={lockIn ? 'check' : 'gem'} label={`Review ${lockIn ? 'completed goals' : 'rewards'} (${pending})`} onPress={() => open('finished')} />}
 		</Card>
-		<Card>
-			<SectionTitle title="Daily rituals" detail={survey.checkOutCompleted ? 'Day complete. A new check-in starts another cycle.' : checkOut ? 'Check in complete. Reflect when you finish.' : 'Set an intention and choose your goals.'} />
-			<Shortcut name="sun" label={survey.checkOutCompleted ? 'Start a new cycle' : checkOut ? 'Edit check-in' : 'Check in'} onPress={() => router.push('/check-in-survey')} />
-			{!survey.checkOutCompleted && (!requireCheckIn || survey.checkOutAvailable) && <Shortcut name="moon" label="Check out" onPress={() => router.push('/check-out-survey')} />}
-		</Card>
+		{overview && <DailySheet seconds={seconds} available={ordered.length} pending={pending} close={() => setOverview(false)} open={open} />}
 	</>;
 }
 
@@ -140,13 +136,15 @@ const styles = StyleSheet.create({
 	kind: { fontFamily: appFonts.medium, color: colors.muted, fontSize: 12 },
 	title: { fontFamily: appFonts.semibold, color: colors.ink, fontSize: 15 },
 	hero: { borderRadius: radius.large, overflow: 'hidden', backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.lineStrong },
-	landscape: { minHeight: 160, flexDirection: 'row', alignItems: 'center', paddingLeft: space.lg, paddingRight: space.xs, backgroundColor: colors.canvasRaised },
-	tint: { ...StyleSheet.absoluteFill, backgroundColor: '#180C264F' },
-	summary: { flex: 1, paddingVertical: space.md },
-	date: { color: colors.gold, fontFamily: appFonts.bold, fontSize: 11, textTransform: 'uppercase', letterSpacing: 1.3, textShadowColor: '#10091F', textShadowRadius: 5 },
-	time: { color: colors.ink, fontFamily: appFonts.bold, fontSize: 31, letterSpacing: -1, textShadowColor: '#10091F', textShadowRadius: 8 },
-	caption: { color: colors.ink, fontFamily: appFonts.medium, fontSize: 13, textShadowColor: '#10091F', textShadowRadius: 4 },
-	launcher: { paddingHorizontal: space.lg, paddingTop: space.lg, paddingBottom: space.lg, gap: space.sm },
+	landscape: { alignItems: 'center', backgroundColor: colors.canvasRaised, paddingBottom: space.md },
+	tint: { ...StyleSheet.absoluteFill, backgroundColor: '#100C184D' },
+	summary: { width: '100%', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 4, paddingHorizontal: space.lg, paddingTop: space.sm, paddingBottom: 4, backgroundColor: '#100C1890' },
+	date: { color: colors.gold, fontFamily: appFonts.bold, fontSize: 11, textTransform: 'uppercase', letterSpacing: 1.3 },
+	caption: { color: colors.ink, fontFamily: appFonts.semibold, fontSize: 14 },
+	planet: { alignItems: 'center' },
+	hint: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#10091FF2', borderWidth: 1, borderColor: '#936F49', borderRadius: radius.pill, paddingVertical: 8, paddingHorizontal: space.md, minHeight: 44 },
+	overlay: { marginTop: -26 },
+	launcher: { paddingHorizontal: space.lg, paddingVertical: space.md, gap: space.sm },
 	presets: { flexDirection: 'row', backgroundColor: colors.canvas, padding: 3, borderRadius: radius.medium },
 	preset: { flex: 1, minHeight: 44, paddingVertical: 6, justifyContent: 'center', alignItems: 'center', borderRadius: radius.small },
 	selected: { backgroundColor: colors.goldSoft },
@@ -155,7 +153,5 @@ const styles = StyleSheet.create({
 	bonus: { color: colors.muted, fontFamily: appFonts.regular, fontSize: 12, textAlign: 'center', lineHeight: 18 },
 	shortcut: { minHeight: 48, flexDirection: 'row', gap: 12, alignItems: 'center', borderTopWidth: 1, borderColor: colors.line },
 	planner: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 4 },
-	worldLink: { position: 'absolute', bottom: 4, alignSelf: 'center', flexDirection: 'row', alignItems: 'center', borderRadius: 20, backgroundColor: '#10091FED', paddingVertical: 6, paddingHorizontal: 10, gap: 3 },
-	worldLabel: { color: colors.gold, fontFamily: appFonts.semibold, fontSize: 11 },
 	highlight: { color: colors.gold, fontFamily: appFonts.semibold, fontSize: 13 },
 });

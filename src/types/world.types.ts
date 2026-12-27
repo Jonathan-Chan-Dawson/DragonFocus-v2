@@ -18,7 +18,7 @@ export interface DragonState {
 	maxFury: Decimal;
 	isAlive: boolean;
 	lastDeathAt?: string;
-	deathReason?: 'fury' | 'population';
+	deathReason?: 'fury' | 'population' | 'manual';
 }
 
 export interface SpellEffect {

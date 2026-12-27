@@ -24,7 +24,8 @@ export default function TabLayout() {
 		dismissNotice: state.dismissPageUnlockNotice,
 	})));
 	const milestone = milestoneForEnergy(totalEnergy);
-	const scrollsUnlocked = dragonSpawned && milestone >= 1;
+	const lockedIn = useWorldStore(state => state.optionsStore.gameMode === 'lock-in');
+	const scrollsUnlocked = !lockedIn && dragonSpawned && milestone >= 1;
 	const earthWarning = (hasHarvestableGoals || noticesInitialized && hasUnvisitedPageInSection('earth', milestone, dragonSpawned, seenNoticeIds));
 	const lairWarning = noticesInitialized && hasUnvisitedPageInSection('lair', milestone, dragonSpawned, seenNoticeIds);
 	const scrollsWarning = noticesInitialized && hasUnvisitedPageInSection('archives', milestone, dragonSpawned, seenNoticeIds);
@@ -44,9 +45,9 @@ export default function TabLayout() {
 				sceneStyle: { backgroundColor: dragonTheme.colors.canvas },
 				tabBarStyle: { display: focusSessionActive ? 'none' : 'flex', position: 'absolute', height: 70 + insets.bottom, paddingTop: 6, paddingBottom: 6 + insets.bottom, paddingHorizontal: Math.max(0, (width - 820) / 2), backgroundColor: '#191123FC', borderTopColor: dragonTheme.colors.line, borderTopWidth: 1, elevation: 0 },
 			}}>
-			<Tabs.Screen name="earth" listeners={{ focus: () => { dismissNotice('earth'); } }} options={{ title: 'The Earth', tabBarIcon: ({ focused }) => <BottomTabIcon symbol="earth" label="Earth" focused={focused} warning={earthWarning} /> }} />
-			<Tabs.Screen name="lair" options={{ title: "Dragon's Lair", tabBarIcon: ({ focused }) => <BottomTabIcon symbol="lair" label="Lair" focused={focused} warning={lairWarning} /> }} />
-			<Tabs.Screen name="archives" listeners={{ tabPress: event => { if (!scrollsUnlocked) event.preventDefault(); else dismissNotice('scrolls'); }, focus: () => { if (scrollsUnlocked) dismissNotice('scrolls'); } }} options={{ title: scrollsUnlocked ? 'The Scrolls' : 'Scrolls locked until milestone 1', tabBarIcon: ({ focused }) => <BottomTabIcon symbol={scrollsUnlocked ? 'scrolls' : 'lock'} label={scrollsUnlocked ? 'Scrolls' : 'Scrolls M1'} focused={focused && scrollsUnlocked} warning={scrollsWarning} /> }} />
+			<Tabs.Screen name="earth" listeners={{ focus: () => { dismissNotice('earth'); } }} options={{ title: lockedIn ? 'Today' : 'The Earth', tabBarIcon: ({ focused }) => <BottomTabIcon symbol={lockedIn ? 'sun' : 'earth'} label={lockedIn ? 'Today' : 'Earth'} focused={focused} warning={!lockedIn && earthWarning} /> }} />
+			<Tabs.Screen name="lair" options={{ href: lockedIn ? null : undefined, title: "Dragon's Lair", tabBarIcon: ({ focused }) => <BottomTabIcon symbol="lair" label="Lair" focused={focused} warning={lairWarning} /> }} />
+			<Tabs.Screen name="archives" listeners={{ tabPress: event => { if (!scrollsUnlocked) event.preventDefault(); else dismissNotice('scrolls'); }, focus: () => { if (scrollsUnlocked) dismissNotice('scrolls'); } }} options={{ href: scrollsUnlocked ? undefined : null, title: 'The Scrolls', tabBarIcon: ({ focused }) => <BottomTabIcon symbol="scrolls" label="Scrolls"  focused={focused && scrollsUnlocked} warning={scrollsWarning} /> }} />
 			<Tabs.Screen name="options" options={{ title: 'Settings', tabBarIcon: ({ focused }) => <BottomTabIcon symbol="settings" label="Settings" focused={focused} /> }} />
 		</Tabs>
 	);

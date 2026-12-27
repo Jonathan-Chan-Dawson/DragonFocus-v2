@@ -8,6 +8,9 @@ import { uiStyles } from '@/components/ui/DragonUI';
 import { appFonts, dragonTheme } from '@/constants/dragon-theme';
 import { useProductivityStore } from '@/store/store-productivity/_useProductivityStore';
 import { useAppStore } from '@/store/useAppStore';
+import { useWorldStore } from '@/store/store-world/_useWorldStore';
+import { useMinimalArtwork } from '@/components/ui/Scenery';
+import { PillarReview } from './PillarReview';
 import { localDay } from '@/store/store-productivity/focus-history';
 import { Observatory } from './Observatory';
 import { focusTime, focusWeek, lights } from './week';
@@ -19,10 +22,10 @@ const modes = { timer: 'Timer', wall: 'Quiet focus', pomodoro: 'Pomodoro', stopw
 export function LivingEarth({ compact = false }: { compact?: boolean }) {
 	const [open, setOpen] = useState(false);
 	return <>
-		<CuePressable accessibilityRole="button" accessibilityLabel="Open Living Earth weekly review"
+		<CuePressable accessibilityRole="button" accessibilityLabel="Open weekly review and pillars"
 			style={({ pressed }) => [styles.trigger, pressed && styles.pressed]} onPress={() => setOpen(true)}>
-			<ShellIcon name="star" color={colors.gold} size={15} />
-			<Text style={styles.link}>{compact ? 'My week' : 'Living Earth'}</Text>
+			<ShellIcon name="growth" color={colors.gold} size={15} />
+			<Text style={styles.link}>{compact ? 'Week & pillars' : 'Review week & pillars'}</Text>
 			<ShellIcon name="right" color={colors.gold} size={14} />
 		</CuePressable>
 		{open && <Review onClose={() => setOpen(false)} />}
@@ -37,7 +40,9 @@ function Review({ onClose }: { onClose: () => void }) {
 	const prior = useProductivityStore(state => state.pomodoro.priorFocus);
 	const count = useProductivityStore(state => state.pomodoro.completedSessionCount);
 	const goals = useProductivityStore(state => state.goals);
-	const painted = useAppStore(state => state.showScenery && !state.noSpritesMode);
+	const minimal = useMinimalArtwork();
+	const lockIn = useWorldStore(state => state.optionsStore.gameMode === 'lock-in');
+	const painted = useAppStore(state => state.showScenery) && !minimal && !lockIn;
 	const done = [...goals.completed, ...goals.archived].filter(goal => goal.type !== 'special-habit');
 	const days = focusWeek(today, offset, records, done, prior);
 	const day = days[selected];
@@ -57,18 +62,17 @@ function Review({ onClose }: { onClose: () => void }) {
 	return <Modal visible animationType="slide" onRequestClose={onClose}>
 		<SafeAreaView style={styles.safe}>
 			<View style={styles.header}>
-				<Text style={styles.heading}>Living Earth</Text>
+				<Text style={styles.heading}>{lockIn ? 'Weekly review' : 'Living Earth'}</Text>
 				<CuePressable accessibilityRole="button" accessibilityLabel="Close weekly review" onPress={onClose} style={styles.touch}>
 					<ShellIcon name="close" size={22} color={colors.ink} />
 				</CuePressable>
 			</View>
 			<ScrollView contentContainerStyle={styles.content}>
-				<Observatory count={count} days={stars} />
+				{painted && <Observatory count={count} days={stars} />}
 				{painted && <View style={styles.legend}>
 					<Text style={styles.name}>{lights.filter(light => count >= light.at).length} of {lights.length} landmarks lit</Text>
 					<Text style={uiStyles.muted}>{next ? remaining + ' more ' + (remaining === 1 ? 'session lights ' : 'sessions light ') + next.name + '.' : 'All landmarks lit.'} Each focus day adds a star to this week’s sky.</Text>
 				</View>}
-				{!offset && <Expedition onStart={onClose} />}
 				<View style={styles.nav}>
 					<CuePressable accessibilityRole="button" accessibilityLabel="Previous week" disabled={!previous} onPress={() => turn(1)} style={styles.touch}>
 						<ShellIcon name="left" color={previous ? colors.gold : colors.line} />
@@ -82,6 +86,7 @@ function Review({ onClose }: { onClose: () => void }) {
 					{[[focusTime(duration), 'Focus'], [finished.length - habits, 'Tasks'], [habits, 'Habit checks']].map(([value, label]) =>
 						<View key={label} style={styles.stat}><Text style={styles.value}>{value}</Text><Text style={styles.muted}>{label}</Text></View>)}
 				</View>
+				<PillarReview days={days} onClose={onClose} />
 				<View style={styles.days}>
 					{days.map((d, index) => <CuePressable key={d.key} cue="select" accessibilityRole="button" accessibilityState={{ selected: selected === index }}
 						accessibilityLabel={short(d.date) + ', ' + focusTime(d.seconds) + ' focused, ' + d.finished.length + ' completed'}
@@ -110,7 +115,8 @@ function Review({ onClose }: { onClose: () => void }) {
 				</View>)}
 				{day.priorSeconds > 0 && <Text style={styles.muted}>{focusTime(day.priorSeconds)} saved before detailed tracking began.</Text>}
 				{!day.seconds && !day.finished.length && <Text style={uiStyles.muted}>No recorded activity for this day.</Text>}
-				{count > records.length && <Text style={styles.muted}>Landmarks include all {count} saved {count === 1 ? 'session' : 'sessions'}. {records.length ? 'Showing details for the latest ' + records.length + '.' : 'New sessions will appear here.'}</Text>}
+				{count > records.length && <Text style={styles.muted}>{count} saved sessions. {records.length ? 'Showing details for the latest ' + records.length + '.' : 'New sessions will appear here.'}</Text>}
+				{!lockIn && !offset && <Expedition onStart={onClose} />}
 			</ScrollView>
 		</SafeAreaView>
 	</Modal>;

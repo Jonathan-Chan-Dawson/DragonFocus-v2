@@ -4,7 +4,8 @@ export const WEEKDAYS: readonly Weekday[] = ['monday', 'tuesday', 'wednesday', '
 
 // A new cycle may already have its own check-ins. Undo must never clone it.
 export const canUndoCompletion = (goal: Goal, scheduled: HabitGoal[]) =>
-	goal.status === 'completed' && (goal.type !== 'habit' || !goal.seriesId || scheduled.some(item => item.previousId === goal.id));
+	goal.status === 'completed' && !(goal.type === 'special-habit' && goal.completedInLockIn) &&
+	(goal.type !== 'habit' || !goal.seriesId || scheduled.some(item => item.previousId === goal.id));
 
 // Local calendar arithmetic keeps the same weekday and clock time across DST changes.
 export function nextHabitDate(habit: Pick<HabitGoal, 'repeat' | 'daysOfWeek'>, from: Date, includeToday = false) {
@@ -38,7 +39,7 @@ export function scheduleHabit(habit: HabitGoal, date: Date): HabitGoal {
 export function nextOccurrence(completed: HabitGoal, id: string, now: Date): HabitGoal {
 	return scheduleHabit({
 		...completed, id, seriesId: completed.seriesId ?? completed.id, previousId: completed.id,
-		status: 'incomplete', completedAt: undefined, streakBeforeCompletion: undefined,
+		status: 'incomplete', completedAt: undefined, completedInLockIn: undefined, streakBeforeCompletion: undefined,
 		rewardBlocked: false, challenge: 'none', challengeFailed: false,
 		subgoals: completed.subgoals.map(item => ({ ...item, completedAt: undefined })),
 	}, nextHabitDate(completed, now));

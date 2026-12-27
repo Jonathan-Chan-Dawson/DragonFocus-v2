@@ -5,7 +5,7 @@ import { DragonSprite } from '@/components/ui/Scenery';
 import { useOfflineProgressStore } from '@/store/store-offline-progress/_useOfflineProgressStore';
 import { useOnlineProgressStore } from '@/store/store-online-progress/_useOnlineProgressStore';
 import { useWorldStore } from '@/store/store-world/_useWorldStore';
-import { useAppStore } from '@/store/useAppStore';
+import { appStoreSlices, useAppStore } from '@/store/useAppStore';
 import { useProductivityStore } from '@/store/store-productivity/_useProductivityStore';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { AppState, type AppStateStatus } from 'react-native';
@@ -16,22 +16,13 @@ import { MILESTONES, milestoneForEnergy, milestoneLabel } from '@/data/world-dat
 import { dragonTheme } from '@/constants/dragon-theme';
 import { unlockedPageNoticeIds } from '@/data/world-data/page-unlocks';
 
-const subscribeAppHydration = (notify: () => void) => {
-	const stopStart = useAppStore.persist.onHydrate(notify);
-	const stopFinish = useAppStore.persist.onFinishHydration(notify);
-	return () => { stopStart(); stopFinish(); };
+// A foreground tick must never overwrite a partially restored timer or world.
+const stores = [useAppStore, ...Object.values(appStoreSlices)];
+const hydrated = () => stores.every(store => store.persist.hasHydrated());
+const subscribeHydration = (notify: () => void) => {
+	const unsubscribe = stores.flatMap(store => [store.persist.onHydrate(notify), store.persist.onFinishHydration(notify)]);
+	return () => unsubscribe.forEach(stop => stop());
 };
-const subscribeWorldHydration = (notify: () => void) => {
-	const stopStart = useWorldStore.persist.onHydrate(notify);
-	const stopFinish = useWorldStore.persist.onFinishHydration(notify);
-	return () => { stopStart(); stopFinish(); };
-};
-
-function useUnlockStoresHydrated() {
-	const appHydrated = useSyncExternalStore(subscribeAppHydration, useAppStore.persist.hasHydrated, () => true);
-	const worldHydrated = useSyncExternalStore(subscribeWorldHydration, useWorldStore.persist.hasHydrated, () => true);
-	return appHydrated && worldHydrated;
-}
 
 /** One global clock owns online progress. Screens never create competing intervals. */
 function NewGameManager() {
@@ -51,7 +42,6 @@ function NewGameManager() {
 				previousCommit = now;
 				const intervalsElapsed = Math.max(1, Math.floor((now - nextCommit) / requestedIntervalMs) + 1);
 				nextCommit += intervalsElapsed * requestedIntervalMs;
-				useWorldStore.getState().optionsStore.processGameModeTimer(new Date(now));
 				useOnlineProgressStore.getState().tickWorld(seconds);
 			}
 			frame = requestAnimationFrame(runFrame);
@@ -104,7 +94,8 @@ export function AppManagers() {
 	const dragon = useWorldStore(state => state.resourceStore.dragon);
 	const totalEnergy = useWorldStore(state => state.resourceStore.totalAllTime.energy);
 	const milestone = milestoneForEnergy(totalEnergy);
-	const unlockStoresHydrated = useUnlockStoresHydrated();
+	const unlockStoresHydrated = useSyncExternalStore(subscribeHydration, hydrated, () => false);
+	const lockedIn = useWorldStore(state => state.optionsStore.gameMode === 'lock-in');
 	const specialReward = useProductivityStore(state => state.goals.specialRewardNotifications[0]);
 	const harvestReward = useProductivityStore(state => state.goals.harvestRewardNotifications[0]);
 	const [companionName, setCompanionName] = useState('');
@@ -136,7 +127,7 @@ export function AppManagers() {
 	} : lifecyclePhase === 'bury' ? {
 		eyebrow: 'DRAGON FALLEN',
 		title: `Bury ${dragon.name}`,
-		body: `${dragon.name} fell at age ${dragon.ageDays.toFixed(1)} days${dragon.deathReason ? ` after ${dragon.deathReason === 'fury' ? 'a Supernova' : 'the population collapsed'}` : ''}. Their name lives on in the Dragon Graveyard.`,
+		body: `${dragon.name} fell at age ${dragon.ageDays.toFixed(1)} days${dragon.deathReason === 'manual' ? ' when you ended your commitment' : dragon.deathReason ? ` after ${dragon.deathReason === 'fury' ? 'a Supernova' : 'the population collapsed'}` : ''}. Their name lives on in the Dragon Graveyard.`,
 		button: 'Bury Dragon',
 	} : lifecyclePhase === 'respawn' ? {
 		eyebrow: 'THE NEXUS ANSWERS',
@@ -154,8 +145,7 @@ export function AppManagers() {
 	};
 	return (
 		<>
-			<NewGameManager />
-			<NewOfflineManager />
+			{unlockStoresHydrated && <><NewGameManager /><NewOfflineManager /></>}
 			<Modal visible={Boolean(lifecycleCopy)} transparent animationType="fade" onRequestClose={() => undefined}>
 				<ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[managerStyles.scrim, { flex: undefined, flexGrow: 1 }]}>
 					<View style={[managerStyles.card, lifecyclePhase !== 'spawn' && managerStyles.deathCard]}>
@@ -170,7 +160,7 @@ export function AppManagers() {
 					</View>
 				</ScrollView>
 			</Modal>
-			<Modal visible={!focusing && !lifecycleCopy && Boolean(log)} transparent animationType="fade" onRequestClose={closeReport}>
+			<Modal visible={unlockStoresHydrated && !lockedIn && !focusing && !lifecycleCopy && Boolean(log)} transparent animationType="fade" onRequestClose={closeReport}>
 				<ScrollView contentContainerStyle={[managerStyles.scrim, { flex: undefined, flexGrow: 1 }]}>
 					<View style={managerStyles.card}>
 						<Text style={managerStyles.eyebrow}>SECRET LOG · MILESTONE {log ? milestoneLabel(log.milestone) : ''}</Text>
@@ -184,7 +174,7 @@ export function AppManagers() {
 					</View>
 				</ScrollView>
 			</Modal>
-			<Modal visible={!focusing && !lifecycleCopy && Boolean(specialReward) && !log} transparent animationType="fade" onRequestClose={() => useProductivityStore.getState().goals.dismissSpecialRewardNotification()}>
+			<Modal visible={unlockStoresHydrated && !lockedIn && !focusing && !lifecycleCopy && Boolean(specialReward) && !log} transparent animationType="fade" onRequestClose={() => useProductivityStore.getState().goals.dismissSpecialRewardNotification()}>
 				<View style={managerStyles.scrim}>
 					<View style={managerStyles.card}>
 						<Text style={managerStyles.eyebrow}>SPECIAL REWARD HARVESTED</Text>
@@ -195,7 +185,7 @@ export function AppManagers() {
 					</View>
 				</View>
 			</Modal>
-			<Modal visible={!focusing && !lifecycleCopy && !specialReward && Boolean(harvestReward) && !log} transparent animationType="fade" onRequestClose={() => useProductivityStore.getState().goals.dismissHarvestRewardNotification()}>
+			<Modal visible={unlockStoresHydrated && !lockedIn && !focusing && !lifecycleCopy && !specialReward && Boolean(harvestReward) && !log} transparent animationType="fade" onRequestClose={() => useProductivityStore.getState().goals.dismissHarvestRewardNotification()}>
 				<View style={managerStyles.scrim}>
 					<View style={managerStyles.card}>
 						<Text style={managerStyles.eyebrow}>GOAL REWARDS HARVESTED</Text>

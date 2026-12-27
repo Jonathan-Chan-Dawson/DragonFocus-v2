@@ -109,6 +109,7 @@ export const createArmageddonSlice: PrestigeSlice<'setSelectedApocalypse' | 'unl
 	},
 	commitArmageddon: () => {
 		const world = useWorldStore.getState();
+		if (world.optionsStore.gameMode === 'lock-in') return false;
 		const resources = world.resourceStore;
 		const { actual, casualties, level, apocalypse, enabled } = previewArmageddon(get());
 		if (!armageddonGate(resources, actual).ready) return false;

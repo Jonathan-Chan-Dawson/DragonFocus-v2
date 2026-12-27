@@ -1,11 +1,13 @@
 import { ShellIcon } from '@/components/app-shell/ShellIcon';
 import { CuePressable } from '@/components/ui/CuePressable';
 import { dragonTheme } from '@/constants/dragon-theme';
+import { isHardMode } from '@/data/calculations/formula-resources';
 import { ToggleRow } from '@/components/pages/options/SettingsControls';
 import { ActionButton, Card, Chip, PageIntro, SectionTitle } from '@/components/ui/DragonUI';
 import { DEFAULT_GOAL_CATEGORIES, type SurveyQuestionId } from '@/store/store-productivity/createSurveyPreferencesSlice';
 import { useProductivityStore } from '@/store/store-productivity/_useProductivityStore';
 import { useAppStore } from '@/store/useAppStore';
+import { useWorldStore } from '@/store/store-world/_useWorldStore';
 import { useState } from 'react';
 import { Switch, Text, TextInput, View } from 'react-native';
 import { styles } from './options.styles';
@@ -20,6 +22,7 @@ const QUESTION_LABELS: Record<SurveyQuestionId, string> = {
 };
 
 export function SurveySettings() {
+	const required = useWorldStore(state => isHardMode(state.optionsStore.gameMode));
 	const requireCheckIn = useAppStore(state => state.requireDailyCheckIn);
 	const setRequireCheckIn = useAppStore(state => state.setRequireDailyCheckIn);
 	const requireCheckOut = useAppStore(state => state.requireDailyCheckOut);
@@ -29,9 +32,9 @@ export function SurveySettings() {
 		<>
 			<PageIntro centered title="Your surveys" description="Choose which prompts appear and in what order." />
 			<Card accent="gold">
-				<SectionTitle centered title="Check-in requirements" />
-				<ToggleRow label="Require daily check-in" detail="Locks check-in-dependent Lair systems until today’s check-in is complete." value={requireCheckIn} onChange={setRequireCheckIn} />
-				<ToggleRow label="Require daily check-out" detail="Keeps reward-focused systems gated until today’s debriefing is complete." value={requireCheckOut} onChange={setRequireCheckOut} />
+				<SectionTitle centered title="Daily requirements" detail={required ? 'Hard and Hard+ require both surveys. Your choices for other modes are saved.' : undefined} />
+				<ToggleRow label="Require daily check-in" detail="Complete today’s check-in to unlock Lair features." value={required || requireCheckIn} disabled={required} onChange={setRequireCheckIn} />
+				<ToggleRow label="Require daily check-out" detail="Complete today’s check-out to unlock rewards." value={required || requireCheckOut} disabled={required} onChange={setRequireCheckOut} />
 			</Card>
 			<Card>
 				<SectionTitle centered title="Questions" detail="Check-In creation prompts and the full goal editor are separate. The first survey skips creation prompts." />

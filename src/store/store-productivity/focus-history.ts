@@ -1,3 +1,4 @@
+import type { GoalArchetype } from '@/types/goals.types';
 import type { GoalStoreState } from './createGoalSlice';
 import type { FocusSessionMode } from './createPomodoroSlice';
 
@@ -11,12 +12,16 @@ export interface FocusRecord {
 	seconds: number;
 	mode: FocusSessionMode;
 	goalIds: string[];
+	/** Snapshot at start so later edits and deletions never rewrite time spent. */
+	pillars?: GoalArchetype[];
 	completedSteps?: number;
 }
 
 export interface ActiveFocus {
 	id: string;
 	goalIds: string[];
+	/** Snapshot at start so later edits and deletions never rewrite time spent. */
+	pillars?: GoalArchetype[];
 	checkedAtStart: Record<string, string[]>;
 	deadlineMs?: number;
 }
@@ -28,13 +33,14 @@ export const localDay = (date: Date) =>
 const checkedSteps = (getGoal: GoalStoreState['getGoal'], id: string) =>
 	getGoal(id)?.subgoals.filter(step => step.completedAt).map(step => step.id) ?? [];
 
-export function startFocus(ids: string[], goals: GoalStoreState, seconds?: number): ActiveFocus {
+export function startFocus(ids: string[], goals: GoalStoreState, seconds?: number, pillar?: GoalArchetype): ActiveFocus {
 	const active = new Set([...goals.incompleteHabits, ...goals.incompleteTasks].map(goal => goal.id));
 	const goalIds = [...new Set(ids)].filter(id => active.has(id));
 	const now = Date.now();
 	return {
 		id: `focus-${now}-${Math.random().toString(36).slice(2, 10)}`,
 		goalIds,
+		pillars: !goalIds.length && pillar && pillar !== 'balanced' ? [pillar] : goalIds.flatMap(id => goals.getGoal(id)?.archetype ?? []),
 		checkedAtStart: Object.fromEntries(goalIds.map(id => [id, checkedSteps(goals.getGoal, id)])),
 		deadlineMs: seconds === undefined ? undefined : now + seconds * 1000,
 	};
@@ -52,6 +58,7 @@ export function finishFocus(active: ActiveFocus, getGoal: GoalStoreState['getGoa
 		seconds,
 		mode,
 		goalIds: active.goalIds,
+		pillars: active.pillars,
 		completedSteps,
 	};
 }

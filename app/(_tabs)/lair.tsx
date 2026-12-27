@@ -1,16 +1,14 @@
 import { shopBoosts } from '@/data/production-data/special-production';
 import { armageddonGate, transcensionGate } from '@/store/store-prestige/progression';
 import { ResetProgress } from '@/components/pages/lair/ResetProgress';
-import { localDay } from '@/store/store-productivity/focus-history';
+import { Nexus } from '@/components/pages/lair/Nexus';
 import { producerDiscovery } from '@/components/pages/lair/producer-discovery';
 import { ShellIcon } from '@/components/app-shell/ShellIcon';
 import { ItemIcon } from '@/components/pages/lair/icons/ItemIcon';
 import { playCue } from '@/audio/cues';
 import { CuePressable } from '@/components/ui/CuePressable';
 import { DragonAppScreen } from '@/components/app-shell/DragonAppScreen';
-import { ClickerList } from '@/components/pages/lair/ClickerList';
-import { DragonInsight } from '@/components/pages/lair/companion/DragonInsight';
-import { useCompanionName, useNexusLine } from '@/components/pages/lair/companion/useCompanion';
+import { useCompanionName } from '@/components/pages/lair/companion/useCompanion';
 import { heartLine } from '@/components/pages/lair/companion/voice';
 import { LairPurchaseButton, formatPurchaseCosts, missingPurchaseCosts } from '@/components/pages/lair/LairPurchaseButton';
 import { LAIR_TABS, PRESTIGE_TABS, PRODUCTION_TABS, SPECIAL_PRODUCTION_TABS, UPGRADE_TABS, type LairTab, type PrestigeTab, type ProductionTab, type SpecialProductionTab, type UpgradeTab } from '@/components/pages/lair/lair-tabs';
@@ -18,13 +16,13 @@ import { styles } from '@/components/pages/lair/lair.styles';
 import { ActionButton, Card, Chip, EmptyState, PageIntro, ProgressBar, SectionTitle, Stat, TabStrip, uiStyles } from '@/components/ui/DragonUI';
 import { dragonTheme } from '@/constants/dragon-theme';
 import { WORLD_CONSTANTS } from '@/constants/world.constants';
-import { calculateProgressionPreview, currentAppActivity } from '@/data/calculations/progression-preview';
+import { canPayToCalm } from '@/data/calculations/formula-resources';
+import { currentAppActivity } from '@/data/calculations/progression-preview';
 import { goalMultiplierValue, goalMultiplierXpRequirement } from '@/data/calculations/formula-goal-multipliers';
-import { AMPLIFIERS, AMPLIFIER_EFFICIENCY_UPGRADES, AMPLIFIER_UNLOCK_LEVEL, ARMAGEDDON_MONUMENTS, CRIMSON_HEART_UPGRADES, DEITIES, DRAGON_CLICKERS, FORGES, PRODUCERS, PRODUCER_GLOBAL_UPGRADES, PRODUCER_UPGRADES, RESPEC_POWERS, SPECIAL_GENERATORS, TITANS, TRANSCENSION_MONUMENTS } from '@/data/production-data';
-import { MILESTONES, milestoneForEnergy, milestoneLabel } from '@/data/world-data/milestones';
+import { AMPLIFIERS, AMPLIFIER_EFFICIENCY_UPGRADES, AMPLIFIER_UNLOCK_LEVEL, ARMAGEDDON_MONUMENTS, CRIMSON_HEART_UPGRADES, DEITIES, FORGES, PRODUCERS, PRODUCER_GLOBAL_UPGRADES, PRODUCER_UPGRADES, RESPEC_POWERS, SPECIAL_GENERATORS, TITANS, TRANSCENSION_MONUMENTS } from '@/data/production-data';
+import { milestoneForEnergy, milestoneLabel } from '@/data/world-data/milestones';
 import { fleetContributions } from '@/store/store-online-progress/createEnergyOnlineSlice';
 import { FleetSummary, FleetMetrics } from '@/components/pages/lair/FleetMetrics';
-import { MilestonePreview } from '@/components/pages/lair/MilestonePreview';
 import { usePrestigeStore } from '@/store/store-prestige/_usePrestigeStore';
 import { APOCALYPSE_GOAL_REQUIREMENTS, apocalypseUnlockCost, previewArmageddon } from '@/store/store-prestige/createArmageddonSlice';
 import { calculateTranscensionRewards } from '@/store/store-prestige/createTrascensionSlice';
@@ -42,18 +40,15 @@ import { GOAL_MULTIPLIER_ARCHETYPES, type GoalMultiplierArchetype } from '@/type
 import type { ResourceAmounts } from '@/types/resources.types';
 import { decimal, formatDecimal } from '@/utils/decimal';
 import { SPELL_SIZES } from '@/data/world-data/spells';
-import { router, useLocalSearchParams } from 'expo-router';
+import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { DragonSprite, Scenery } from '@/components/ui/Scenery';
+import { DragonSprite } from '@/components/ui/Scenery';
 import { confirmAction } from '@/components/ui/confirmAction';
 import { Text, TextInput, View } from 'react-native';
-import Animated, { FadeInDown, FadeOutUp, useAnimatedStyle, useReducedMotion, useSharedValue, withSequence, withSpring } from 'react-native-reanimated';
+import Animated, { FadeInDown, useAnimatedStyle, useReducedMotion, useSharedValue, withSequence, withSpring } from 'react-native-reanimated';
 import { useShallow } from 'zustand/react/shallow';
 
 const { colors } = dragonTheme;
-const COSMETIC_GLOWS = { classic: colors.crimsonSoft, ember: '#7A2D16', astral: '#40276B' } as const;
-const feedbackLeft = (x: number, width: number, stageWidth: number) => stageWidth ? Math.max(8, Math.min(x - width / 2, stageWidth - width - 8)) : x - width / 2;
-const feedbackTop = (y: number) => Math.max(8, y - 10);
 export default function LairRoute() {
 	const params = useLocalSearchParams<{ tab?: LairTab }>();
 	const milestone = milestoneForEnergy(useWorldStore(state => state.resourceStore.totalAllTime.energy));
@@ -66,19 +61,25 @@ export default function LairRoute() {
 	const checkedOut = useProductivityStore(state => state.surveys.checkOutCompleted);
 	const mode = useWorldStore(state => state.optionsStore.gameMode);
 	const panel = tab === 'nexus' ? 'world' : 'resources';
-	const surveyGateAvailable = milestone >= 0.5;
-	const needsCheckIn = (checkInRequired || mode === 'hard' || mode === 'hard-plus') && !checkedIn;
-	const gated = surveyGateAvailable && tab !== 'nexus' && tab !== 'heart' && (needsCheckIn || checkOutRequired && !checkedOut);
+	if (mode === 'lock-in') return <Redirect href="/(_tabs)/earth?tab=today" />;
+	const strict = mode === 'hard' || mode === 'hard-plus';
+	const needsCheckIn = (checkInRequired || strict) && !checkedIn;
+	if (needsCheckIn || (checkOutRequired || strict) && !checkedOut) {
+		return <DragonAppScreen title="Dragon's Lair" simple panel="world">
+			<Card accent="gold">
+				<ShellIcon name={needsCheckIn ? 'sun' : 'moon'} size={34} color={colors.gold} />
+				<SectionTitle title={needsCheckIn ? 'Plan your day' : 'Review your day'}
+					detail={strict ? 'Both daily surveys open the Lair in ' + (mode === 'hard' ? 'Hard' : 'Hard+') + '. Your planner and timer are always available.' : 'Complete today’s ' + (needsCheckIn ? 'check-in' : 'check-out') + ' to open the Lair. You can change this in Settings.'} />
+				<ActionButton label={needsCheckIn ? 'Begin check-in' : 'Begin check-out'} onPress={() => router.push(needsCheckIn ? '/check-in-survey' : '/check-out-survey')} />
+				<ActionButton tone="quiet" label="Go to Focus" onPress={() => router.navigate('/(_tabs)/earth?tab=focus')} />
+			</Card>
+		</DragonAppScreen>;
+	}
 	return (
-		<DragonAppScreen title="Dragon's Lair" simple={tab === "nexus" || tab === "production"} panel={panel}>
+		<DragonAppScreen title="Dragon's Lair" simple panel={panel}>
 			<TabStrip tabs={LAIR_TABS} value={tab} onChange={setTab} milestone={milestone} />
 			{milestone < requiredMilestone ?
 				<EmptyState icon="lock" title="Lair chamber sealed" description={`Unlocks at Milestone ${milestoneLabel(requiredMilestone)}.`} />
-			: gated ?
-				<Card accent="gold">
-					<SectionTitle title="The Lair is sleeping" detail={needsCheckIn ? "Check in to open production and prestige." : "Check out to open production and prestige."} />
-					<ActionButton label={needsCheckIn ? "Begin check-in" : "Begin check-out"} onPress={() => router.push(needsCheckIn ? "/check-in-survey" : "/check-out-survey")} />
-				</Card>
 			: tab === 'nexus' ?
 				<Nexus />
 			: tab === 'heart' ?
@@ -94,115 +95,6 @@ export default function LairRoute() {
 	);
 }
 
-
-function Nexus() {
-	const focused = useProductivityStore(state => state.pomodoro.dailyFocusDate === localDay(new Date()) ? state.pomodoro.dailyFocusedSeconds : 0);
-	const target = [30, 900, 1800, 2700, 3600].find(seconds => seconds > focused);
-	const numberFormat = useAppStore(state => state.numberFormat);
-	const noSpritesMode = useAppStore(state => state.noSpritesMode);
-	const cosmetic = useAppStore(state => state.dragonCosmetic);
-	const heroFormat = numberFormat === 'scientific' ? 'scientific' : 'long';
-	const resources = useWorldStore(state => state.resourceStore.resources);
-	const heartCharge = useProductionSpecialStore(state => state.crimsonHeart.charge);
-	const totalAllTimeEnergy = useWorldStore(state => state.resourceStore.totalAllTime.energy);
-	const dragon = useWorldStore(state => state.resourceStore.dragon);
-	const worldDragon = useWorldStore(state => state.dragonStore);
-	const currentMilestone = milestoneForEnergy(totalAllTimeEnergy);
-	const nextMilestone = MILESTONES.find(candidate => candidate.id > currentMilestone);
-	const progression = calculateProgressionPreview(heartCharge);
-	const stage = WORLD_CONSTANTS.dragonStages.find(item => item.id === dragon.stage) ?? WORLD_CONSTANTS.dragonStages[0];
-	const nextStage = WORLD_CONSTANTS.dragonStages.find(item => item.minimumAgeDays > dragon.ageDays);
-	const minutesLeft = nextStage ? Math.ceil((nextStage.minimumAgeDays - dragon.ageDays) * 1440) : 0;
-	const timeLeft = minutesLeft < 60 ? minutesLeft + ' min' : minutesLeft < 1440 ? Math.ceil(minutesLeft / 60) + ' hr' : Math.ceil(minutesLeft / 1440) + ' days';
-	const tap = useSharedValue(1);
-	const reduced = useReducedMotion();
-	const line = useNexusLine(dragon.stage, focused);
-	const [stageWidth, setStageWidth] = useState(0);
-	const [clickFeedback, setClickFeedback] = useState<{ id: number; x: number; y: number; energy: string; fury: string }>();
-	const animated = useAnimatedStyle(() => ({ transform: [{ scale: tap.value }] }));
-	return (
-		<>
-			<CuePressable
-				cue="gather"
-				accessibilityRole="button"
-				accessibilityLabel={`Gather Energy from ${dragon.name}, ${stage.label}. ${line ?? ''}`}
-				style={styles.dragonStage}
-				onLayout={event => setStageWidth(event.nativeEvent.layout.width)}
-				onPress={event => {
-					const reward = worldDragon.clickDragon();
-					if (reward) {
-						if (!reduced) tap.set(withSequence(withSpring(0.94), withSpring(1.03), withSpring(1)));
-						const id = Date.now();
-						setClickFeedback({ id, x: event.nativeEvent.locationX, y: event.nativeEvent.locationY, energy: reward.energy, fury: reward.fury });
-						setTimeout(() => setClickFeedback(current => (current?.id === id ? undefined : current)), reduced ? 900 : 16);
-					}
-					return Boolean(reward);
-				}}>
-				<Scenery />
-				<View pointerEvents="none" style={styles.energyBadge}>
-					<Text numberOfLines={1} adjustsFontSizeToFit style={styles.badgeText}>{formatDecimal(resources.energy, 2, heroFormat)} Energy</Text>
-				</View>
-				<View style={[styles.dragonHalo, { backgroundColor: COSMETIC_GLOWS[cosmetic] }]} />
-				<Animated.View style={[styles.dragonWrap, { alignItems: 'center', justifyContent: 'center' }, animated]}>
-					{noSpritesMode ?
-						<ShellIcon name="lair" size={94} color={colors.gold} />
-					:	<DragonSprite stage={dragon.stage} size={218} />}
-				</Animated.View>
-				{clickFeedback ?
-					<Animated.Text key={clickFeedback.id} exiting={reduced ? undefined : FadeOutUp.duration(900)} style={[styles.clickFeedback, { left: feedbackLeft(clickFeedback.x, 220, stageWidth), top: feedbackTop(clickFeedback.y) }]}>
-						+{formatDecimal(clickFeedback.energy)} Energy{currentMilestone >= 0.25 ? ` · +${formatDecimal(clickFeedback.fury, 3)} Fury` : ''}
-					</Animated.Text>
-				:	null}
-				<View pointerEvents="none" style={styles.dragonCaption}>
-					<Text style={styles.dragonName} numberOfLines={1} adjustsFontSizeToFit>{dragon.name}</Text>
-					<Text style={styles.dragonMeta}>{stage.label}  ·  Tap to gather Energy</Text>
-					{line && <Text style={styles.dragonQuote}>“{line}”</Text>}
-				</View>
-			</CuePressable>
-			<DragonInsight />
-			<Card style={styles.energyHero}>
-				<MilestonePreview next={nextMilestone} energy={totalAllTimeEnergy} />
-				{currentMilestone < 0.25 ?
-					<Text style={uiStyles.muted}>Unlock production and the Crimson Heart at 50 Energy. Tap your dragon or save a focus session for 10 Energy per full minute.</Text>
-				: progression.heartTicksPerSecond <= 0 ?
-					<View style={styles.heartWarning}>
-						<Text style={styles.heartWarningTitle}>Heart at rest</Text>
-						<Text style={styles.heartWarningText}>Start a focus session to power your buildings.</Text>
-					</View>
-				: 		<View style={styles.generationStats}>
-						<View style={styles.generationStat}>
-							<Text style={styles.generationLabel}>Energy / tick</Text>
-							<Text style={styles.generationValue}>{formatDecimal(progression.energyPerTick, 2, heroFormat)}</Text>
-						</View>
-						<View style={styles.generationStat}>
-							<Text style={styles.generationLabel}>Heart ticks / second</Text>
-							<Text style={styles.generationValue}>{formatDecimal(progression.heartTicksPerSecond, 3, heroFormat)}</Text>
-						</View>
-					</View>}
-			</Card>
-			<Card>
-				<SectionTitle title={nextStage ? "Next form · " + nextStage.label : stage.label} detail={nextStage ? timeLeft + " of dragon age to go" : "Your companion has reached its final form."} action={<DragonSprite stage={nextStage?.id ?? stage.id} size={64} />} />
-				{nextStage && <ProgressBar value={dragon.ageDays - stage.minimumAgeDays} max={nextStage.minimumAgeDays - stage.minimumAgeDays} color={colors.violet} />}
-				<ActionButton tone="secondary" label={currentMilestone < 0.25 ? "Choose a focus session" : "Visit production"} onPress={() => currentMilestone < 0.25 ? router.navigate("/(_tabs)/earth?tab=today") : router.setParams({tab: "production"})} />
-			</Card>
-			{currentMilestone >= 0.25 ?
-				<>
-					<Card accent="gold">
-						<SectionTitle title="Dragon Clickers" detail="These upgrades survive Armageddon and Transcension." />
-						<Text style={uiStyles.muted}>Each tap starts at 1 Energy and +0.1 Fury. Less Angry Clicks can lower Fury to 0.01.</Text>
-						<Text style={uiStyles.muted}>Buy the last visible clicker to reveal the next one.</Text>
-					</Card>
-					<ClickerList items={DRAGON_CLICKERS} />
-				</>
-			: null}
-			<Card>
-				<SectionTitle title="Daily focus rituals" detail={target ? "Earn your next ritual by banking more focused time today." : "All five focus milestones reached today."} />
-				{target && <ProgressBar value={focused} max={target} color={colors.gold} label={[Math.floor(focused), target].join(" / ") + " seconds focused"} />}
-				<ActionButton tone="secondary" label="Plan and focus" onPress={() => router.navigate("/(_tabs)/earth?tab=today")} />
-			</Card>
-		</>
-	);
-}
 
 function Production() {
 	const milestone = milestoneForEnergy(useWorldStore(state => state.resourceStore.totalAllTime.energy));
@@ -631,6 +523,7 @@ function Ability({ title, unlocked, onUnlock, onUse }: { title: string; unlocked
 }
 
 function Convertor() {
+	const canReduceFury = useWorldStore(state => canPayToCalm(state.optionsStore.gameMode));
 	const { converter, spellInventory } = useProductionSpecialStore(useShallow(state => ({ converter: state.convertor, spellInventory: state.spells.spellInventory })));
 	const { ageDays, bestDragonAge } = useWorldStore(useShallow(state => ({ ageDays: state.resourceStore.dragon.ageDays, bestDragonAge: state.dragonStore.bestDragonAge })));
 	const [darkPlasmaAmount, setDarkPlasmaAmount] = useState('1');
@@ -678,8 +571,8 @@ function Convertor() {
 			</Card>
 			<Card accent="gold">
 				<SectionTitle title="Eros Conversion" detail="Requires Eros · 5 Quarks + Plasma → -1 Fury. The Plasma cost quadruples with each use today." />
-				<View style={styles.ability}><Text style={styles.itemName}>Cost this day: {formatDecimal(erosPlasmaCost)} Plasma</Text><ActionButton compact label="Reduce Fury" onPress={converter.convertPlasmaToFury} /></View>
-				<Text style={uiStyles.muted}>Used today: {erosUses}. Fury cannot be restored into shields through this conversion.</Text>
+				<View style={styles.ability}><Text style={styles.itemName}>Cost this day: {formatDecimal(erosPlasmaCost)} Plasma</Text><ActionButton compact disabled={!canReduceFury} label="Reduce Fury" onPress={converter.convertPlasmaToFury} /></View>
+				<Text style={uiStyles.muted}>{canReduceFury ? 'Used today · ' + erosUses + '. Conversion cannot create shields.' : 'Paid Fury reduction is unavailable in this mode.'}</Text>
 			</Card>
 			<Card accent="blue">
 				<SectionTitle title="Chronos Conversion" detail="With Chronos, spend 10 Quarks and Plasma to gain a day, up to your best age. The Plasma cost quadruples each day of age." />

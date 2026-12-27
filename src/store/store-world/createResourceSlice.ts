@@ -5,6 +5,7 @@ import type { DragonState } from '@/types/world.types';
 import { decimal, deserializeDecimal, serializeDecimal, type DecimalSource } from '@/utils/decimal';
 import { scopeNestedSlice } from '../nested-slice';
 import type { WorldSlice, WorldStoreState } from './_useWorldStore';
+import { afterDragonDeath } from './createWorldOptionsSlice';
 
 const resourceIds: readonly ResourceId[] = RESOURCE_IDS;
 
@@ -125,9 +126,12 @@ export const createResourceSlice: WorldSlice<'resourceStore'> = (set, get) => {
 				}),
 			getNonGeneratedThisTranscension: resource => decimal(0).max(getSlice().totalThisTranscension[resource].minus(getSlice().generatedThisTranscension[resource])),
 			setDragon: changes =>
-				setSlice(state => {
+				set(({ resourceStore: state, optionsStore }) => {
 					const dragon = { ...state.dragon, ...changes };
-					return { dragon, resources: { ...state.resources, fury: dragon.fury } };
+					return {
+						resourceStore: { ...state, dragon, resources: { ...state.resources, fury: dragon.fury } },
+						optionsStore: changes.isAlive === false ? afterDragonDeath(optionsStore) : optionsStore,
+					};
 				}),
 			addPopulation: (alive, dead = 0) =>
 				setSlice(state => ({

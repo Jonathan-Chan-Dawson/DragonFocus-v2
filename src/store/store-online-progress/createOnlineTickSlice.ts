@@ -1,6 +1,6 @@
 import { WORLD_CONSTANTS } from '@/constants/world.constants';
 import { armageddonPower, naturalPopulationScale } from '@/data/calculations/formula-game';
-import { calculateAverageCrimsonHeartCharge, calculateFuryChange, calculateShieldAbsorption, calculateTimedSpellMultiplier, calculateTitanomachyMultiplier } from '@/data/calculations/formula-resources';
+import { calculateAverageCrimsonHeartCharge, calculateFuryChange, calculateShieldAbsorption, calculateTimedSpellMultiplier, calculateTitanomachyMultiplier, isFuryPaused } from '@/data/calculations/formula-resources';
 import { SPECIAL_GENERATORS } from '@/data/production-data';
 import { milestoneForEnergy } from '@/data/world-data/milestones';
 import type { ActiveSpell, AppActivity, Spell } from '@/types/world.types';
@@ -12,6 +12,7 @@ import { useProductionSpecialStore } from '../store-production-special/_useProdu
 import { useProductivityStore } from '../store-productivity/_useProductivityStore';
 import { pomodoroActivity } from '../store-productivity/createPomodoroSlice';
 import { useWorldStore } from '../store-world/_useWorldStore';
+import { triggerDragonDeath } from '../store-world/createDragonSlice';
 import { useStatsStore } from '../useStatsStore';
 import { activeStreakCount, onlineLog10, pomodoroMultiplier } from './online-progress.formulas';
 import { dragonStageForAge, furyBandFor } from './createPopulationOnlineSlice';
@@ -44,22 +45,6 @@ const offlineSpell = (index: number): Spell => {
 	};
 };
 
-const triggerDragonDeath = (reason: 'fury' | 'population') => {
-	const world = useWorldStore.getState();
-	const resources = world.resourceStore;
-	const production = useProductionStore.getState();
-	const prestige = usePrestigeStore.getState();
-	const levels = getDeityLevels(production.levels, activeStreakCount() > 0);
-	const titanomachy = prestige.titanomachyActive && production.isEffectActive('chaos-awakened') && !prestige.tartarusActive && levels.zeus > 0 && levels.kronos > 0;
-	const diedAt = new Date().toISOString();
-	const casualties = resources.resources.population.times(WORLD_CONSTANTS.dragon.supernovaPopulationLoss);
-	resources.addPopulation(casualties.neg(), casualties);
-	world.destructionStore.applyDragonMassDestruction(resources.dragon.ageDays, titanomachy ? 10 : 1);
-	resources.setDragon({ isAlive: false, deathReason: reason, lastDeathAt: diedAt });
-	usePrestigeStore.getState().setTitanomachyActive(false);
-	useStatsStore.getState().recordDragonDeath({ name: resources.dragon.name, ageDays: resources.dragon.ageDays, stage: resources.dragon.stage, cause: reason === 'fury' ? 'Fury Supernova' : 'Population collapse', diedAt, respawnAt: 'Manual revival required' });
-};
-
 // Read fresh snapshots after income, age changes and any focus rewards for this interval.
 const refreshUnlockState = () => {
 	const { resourceStore: resources } = useWorldStore.getState();
@@ -86,21 +71,14 @@ const refreshUnlockState = () => {
 };
 
 /** Coordinates one closed-form online or offline progression interval. */
-export const createOnlineTickSlice: OnlineProgressSlice<'tickWorld' | 'giveOfflineProgress' | 'reset'> = (set, get) => ({
-	tickWorld: (seconds = 1) => {
-		if (!Number.isFinite(seconds) || seconds <= 0) return;
-		const world = useWorldStore.getState();
-		const options = world.optionsStore;
-		const mode = options.gameMode;
-		const resources = world.resourceStore;
-		const dragon = world.dragonStore;
+export const createOnlineTickSlice: OnlineProgressSlice<'tickWorld' | 'giveOfflineProgress' | 'reset'> = (set, get) => {
+	const advance = (seconds: number, endMs: number) => {
 		const special = useProductionSpecialStore.getState();
 		special.blackMarket.refreshRewardedShardAdStacks();
 		const monuments = special.monuments;
 		const production = useProductionStore.getState();
 		const prestige = usePrestigeStore.getState();
-		const productivity = useProductivityStore.getState();
-		const pomodoro = productivity.pomodoro;
+		const pomodoro = useProductivityStore.getState().pomodoro;
 		const pomodoroBoundary =
 			!pomodoro.isPaused && (pomodoro.status === 'countdown-active' || pomodoro.status === 'countdown-break') ? pomodoro.secondsRemaining : 0;
 		const heartDelayBoundary = !pomodoro.isPaused && pomodoro.status !== 'idle' && pomodoro.elapsedSeconds < 5 ? 5 - pomodoro.elapsedSeconds : 0;
@@ -108,14 +86,20 @@ export const createOnlineTickSlice: OnlineProgressSlice<'tickWorld' | 'giveOffli
 		const timedBoundaries = [...Object.values(monuments.fuelSeconds), special.incinerator.fuelSeconds, pomodoroBoundary, heartDelayBoundary, breakHeartBoundary].filter(boundary => boundary > 0 && boundary < seconds);
 		if (timedBoundaries.length) {
 			const boundary = Math.min(...timedBoundaries);
-			get().tickWorld(boundary);
-			get().tickWorld(seconds - boundary);
+			advance(boundary, endMs - (seconds - boundary) * 1000);
+			advance(seconds - boundary, endMs);
 			return;
 		}
 
+		useProductivityStore.getState().goals.processMidnight(new Date(endMs));
+		const world = useWorldStore.getState();
+		const options = world.optionsStore;
+		const mode = options.gameMode;
+		const resources = world.resourceStore;
+		const dragon = world.dragonStore;
+		const productivity = useProductivityStore.getState();
 		const activity = pomodoroActivity(pomodoro, options.activity);
 
-		productivity.goals.processMidnight();
 		const goals = productivity.goals;
 		const stats = useStatsStore.getState();
 
@@ -132,8 +116,7 @@ export const createOnlineTickSlice: OnlineProgressSlice<'tickWorld' | 'giveOffli
 			return;
 		}
 		if (resources.resources.population.lte(0)) {
-			triggerDragonDeath('population');
-			dragon.clearReviveGrace();
+			triggerDragonDeath(world, 'population');
 			special.spells.tickSpells(seconds);
 			special.incinerator.tick(seconds);
 			monuments.tickMonuments(seconds);
@@ -150,8 +133,9 @@ export const createOnlineTickSlice: OnlineProgressSlice<'tickWorld' | 'giveOffli
 		const furyThreshold = decimal(WORLD_CONSTANTS.dragon.baseFuryThreshold)
 			.plus((deityLevels.aphrodite ?? 0) * 25)
 			.plus(onlineLog10(decimalMax(resources.resources.chaosEnergy, 1)) * (deityLevels.theia ?? 0) * 20);
-		const maxFury = furyThreshold.times(WORLD_CONSTANTS.dragon.furyDeathMultiplier).times(WORLD_CONSTANTS.gameModes.maxFuryMultiplier[mode]);
-		const heartAtStart = special.crimsonHeart.charge;
+		const paused = isFuryPaused(mode);
+		const maxFury = paused ? resources.dragon.maxFury : furyThreshold.times(WORLD_CONSTANTS.dragon.furyDeathMultiplier).times(WORLD_CONSTANTS.gameModes.maxFuryMultiplier[mode]);
+		const heartAtStart = Math.min(special.crimsonHeart.charge, special.crimsonHeart.getMaximumCharge());
 		const heartTarget = special.crimsonHeart.getTargetCharge(activity);
 		const heartRate = heartTarget < heartAtStart ? special.crimsonHeart.getDischargeRate(activity) : special.crimsonHeart.getChargeRate();
 		const nextHeart = special.crimsonHeart.tick(activity, seconds);
@@ -171,10 +155,10 @@ export const createOnlineTickSlice: OnlineProgressSlice<'tickWorld' | 'giveOffli
 		const shieldAbsorption = calculateShieldAbsorption(furyDelta, dragon.angerShields);
 		const furyAfterShields = resources.resources.fury.plus(furyDelta.minus(shieldAbsorption));
 		const excessCalm = decimalMax(furyAfterShields.neg(), 0);
-		const nextFury = decimalMin(decimalMax(furyAfterShields, 0), maxFury.plus(1));
+		const nextFury = paused ? resources.resources.fury : decimalMin(decimalMax(furyAfterShields, 0), maxFury.plus(1));
 		const shieldCap = Math.floor(furyThreshold.toNumber());
 		const nextShields = Math.min(shieldCap, Math.max(0, dragon.angerShields - shieldAbsorption.toNumber() + excessCalm.times(WORLD_CONSTANTS.dragon.angerShieldGainFromExcessCalm).toNumber()));
-		const furyBand = furyBandFor(nextFury, furyThreshold, maxFury);
+		const furyBand = paused ? 'calm' : furyBandFor(nextFury, furyThreshold, maxFury);
 		const productionBlocked = furyBand === 'angry' || furyBand === 'critical' || furyBand === 'supernova' || mode === 'lock-in' || activity === 'blocked-app';
 		const heartMultiplier = productionBlocked ? 0 : averageHeart * titanomachyMultiplier;
 		const producerOutput = get().calculateProducerEnergy(seconds, heartMultiplier, activity);
@@ -210,7 +194,7 @@ export const createOnlineTickSlice: OnlineProgressSlice<'tickWorld' | 'giveOffli
 			.times(heartMultiplier)
 			.times(goalMultiplier);
 		const shardBoostActive = activity === 'pomodoro' || ((activity === 'off-app' || activity === 'allowed-app') && useOfflineProgressStore.getState().activeBoostIds.includes('shard-boost'));
-		const shardBoost = shardBoostActive ? decimal(production.levels['shard-boost'] ?? 0).times(seconds / 3600) : decimal(0);
+		const shardBoost = mode !== 'lock-in' && shardBoostActive ? decimal(production.levels['shard-boost'] ?? 0).times(seconds / 3600) : decimal(0);
 		const kronos = prestige.tartarusActive ? 0 : (deityLevels.kronos ?? 0);
 		const goalMultipliers = production.goalMultiplierStore;
 		const themisMultiplier = (deityLevels.themis ?? 0) > 0 ? decimal(production.forgingStore.gildedGoalArchetypes.reduce((product, archetype) => product * goalMultipliers.getDarkEnergyMultiplier(archetype), 1)).sqrt() : decimal(1);
@@ -270,10 +254,7 @@ export const createOnlineTickSlice: OnlineProgressSlice<'tickWorld' | 'giveOffli
 		const ageDays = previousAge + (seconds * ageMultiplier * pomodoroMultiplier(production.levels, activity, 'age-boost').toNumber()) / WORLD_CONSTANTS.secondsPerDay;
 		const dragonDead = furyBand === 'supernova' || useWorldStore.getState().resourceStore.resources.population.lte(0);
 		resources.setDragon({ ageDays, stage: dragonStageForAge(ageDays), furyThreshold, maxFury });
-		if (dragonDead) {
-			triggerDragonDeath(furyBand === 'supernova' ? 'fury' : 'population');
-			resources.setResource('chaosEnergy', resources.resources.chaosEnergy.div(10));
-		}
+		if (dragonDead) triggerDragonDeath(useWorldStore.getState(), furyBand === 'supernova' ? 'fury' : 'population');
 		productivity.pomodoro.tick(seconds);
 
 		special.spells.tickSpells(seconds);
@@ -283,28 +264,47 @@ export const createOnlineTickSlice: OnlineProgressSlice<'tickWorld' | 'giveOffli
 		stats.refreshAchievements();
 		if (!reviveGraceActive) dragon.clearReviveGrace();
 		dragon.recordDragonAge(ageDays);
-		dragon.setAngerShields(nextShields);
+		if (!paused) dragon.setAngerShields(nextShields);
 		if (!titanomachy || dragonDead) usePrestigeStore.getState().setTitanomachyActive(false);
 		refreshUnlockState();
 		set({ lastTickAt: new Date().toISOString() });
-	},
-	giveOfflineProgress: () => {
+	};
+
+	// Split at the absolute deadline before evaluating focus/fuel boundaries. A
+	// suspended app may have spent only part of its offline interval in Lock-In.
+	const tickWorld = (seconds = 1, endMs = Date.now()) => {
+		if (!Number.isFinite(seconds) || seconds <= 0) return;
+		const options = useWorldStore.getState().optionsStore;
+		const expiry = options.gameModeEndsAt && Date.parse(options.gameModeEndsAt);
+		if (!expiry || expiry > endMs) return advance(seconds, endMs);
+		const afterExpiry = Math.min(seconds, (endMs - expiry) / 1000);
+		if (afterExpiry < seconds) advance(seconds - afterExpiry, expiry);
+		options.processGameModeTimer(new Date(endMs));
+		if (afterExpiry > 0) advance(afterExpiry, endMs);
+	};
+
+	const giveOfflineProgress = () => {
 		const offline = useOfflineProgressStore.getState();
 		const progress = offline.consumeProgress();
-		if (!progress.totalSeconds) return 0;
+		const options = useWorldStore.getState().optionsStore;
+		if (!progress.totalSeconds) {
+			options.processGameModeTimer();
+			return 0;
+		}
 		if (progress.rewardSpellCount) {
 			const spells = useProductionSpecialStore.getState().spells;
 			const inventorySize = spells.spellInventory.length;
 			for (let index = 0; index < progress.rewardSpellCount; index += 1) spells.addSpell(offlineSpell(inventorySize + index));
 		}
-		const options = useWorldStore.getState().optionsStore;
 		const currentActivity = options.activity;
+		let endMs = Date.now() - progress.totalSeconds * 1000;
 		for (const segment of offline.getEnergyOfflineSegments(progress)) {
 			options.setActivity(segment.activity);
-			get().tickWorld(segment.seconds);
+			endMs += segment.seconds * 1000;
+			tickWorld(segment.seconds, endMs);
 		}
 		options.setActivity(currentActivity);
 		return progress.totalSeconds;
-	},
-	reset: () => set(initialOnlineProgressState()),
-});
+	};
+	return { tickWorld, giveOfflineProgress, reset: () => set(initialOnlineProgressState()) };
+};

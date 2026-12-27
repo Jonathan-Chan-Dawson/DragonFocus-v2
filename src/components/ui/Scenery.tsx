@@ -1,3 +1,4 @@
+import { useWorldStore } from '@/store/store-world/_useWorldStore';
 import { dragonArt } from '@/constants/dragon-art';
 import { useAppStore } from '@/store/useAppStore';
 import { useEffect } from 'react';
@@ -31,6 +32,11 @@ function Ember({ offset, phase }: { offset: number; phase: number }) {
 	return <Animated.View style={[styles.ember, { left: `${offset}%` }, motion]} />;
 }
 
+export function useMinimalArtwork() {
+	const normal = useAppStore(state => state.noSpritesMode);
+	return useWorldStore(state => state.optionsStore.gameMode === 'lock-in' ? state.optionsStore.lockInMinimalist : normal);
+}
+
 export function Scenery({ dim = false }: { dim?: boolean }) {
 	const landscape = useAppStore(state => state.backgroundStyle);
 	const visible = useAppStore(state => state.showScenery);
@@ -47,7 +53,7 @@ export function Scenery({ dim = false }: { dim?: boolean }) {
 }
 
 export function DragonSprite({ stage, size }: { stage: string; size: number }) {
-	const hidden = useAppStore(state => state.noSpritesMode);
+	const hidden = useMinimalArtwork();
 	const reduceMotion = useReducedMotion();
 	if (hidden) return null;
 	const [sheet, x, y, w, h] = dragonArt[stage as keyof typeof dragonArt] ?? dragonArt.egg;

@@ -1,4 +1,5 @@
 import { FUN_FACTS } from '@/data/productivity-data/funFact';
+import { isFuryPaused, isHardMode } from '@/data/calculations/formula-resources';
 import { GOAL_SUGGESTIONS, type GoalSuggestion } from '@/data/productivity-data/goalSuggestion';
 import { QUOTES } from '@/data/productivity-data/quotes';
 import type { GoalType } from '@/types/goals.types';
@@ -23,6 +24,7 @@ const surveyAdvice = ['Name the next action before making the plan.', 'Choose a 
 
 export interface SurveyResponse {
 	mood?: string;
+	moodFuryApplied?: number;
 	goalsAdded: number;
 	goalsHarvested: number;
 	reflection?: string;
@@ -90,14 +92,18 @@ export const createSurveySlice: ProductivitySlice<'surveys'> = (set, get) => {
 				const startsNewCycle = current.checkOutCompleted;
 				const completedAt = new Date().toISOString();
 				const mood = response?.mood;
-				if (previousCheckIn?.mood) useWorldStore.getState().resourceStore.addResource('fury', moodFuryReduction(previousCheckIn.mood));
-				if (mood) useWorldStore.getState().resourceStore.addResource('fury', -moodFuryReduction(mood));
+				const world = useWorldStore.getState();
+				const paused = isFuryPaused(world.optionsStore.gameMode);
+				const previousReduction = !startsNewCycle && previousCheckIn?.mood ? previousCheckIn.moodFuryApplied ?? moodFuryReduction(previousCheckIn.mood) : 0;
+				const reduction = paused ? previousReduction : mood ? moodFuryReduction(mood) : 0;
+				if (!paused) world.resourceStore.addResource('fury', previousReduction - reduction);
 				if (!previousCheckIn || startsNewCycle) {
 					useProductionStore.getState().updateUnlockState({ checkInCompleted: true });
 					useStatsStore.getState().recordSurvey('check-in');
 				}
 				const checkIn: SurveyResponse = {
 					mood,
+					moodFuryApplied: reduction,
 					goalsAdded: response?.goalsAdded ?? previousCheckIn?.goalsAdded ?? 0,
 					goalsHarvested: 0,
 					reflection: response?.reflection,
@@ -113,10 +119,12 @@ export const createSurveySlice: ProductivitySlice<'surveys'> = (set, get) => {
 				getRoot().goals.completeSpecialHabit('survey-check-in');
 			},
 			completeCheckOut: (response, allowWithoutCheckIn = false) => {
+				const world = useWorldStore.getState();
+				if (isHardMode(world.optionsStore.gameMode) && !getSlice().checkInCompleted) return false;
 				if ((!getSlice().checkOutAvailable && !allowWithoutCheckIn) || getSlice().checkOutCompleted) return false;
 				const completedAt = new Date().toISOString();
 				const mood = response?.mood;
-				if (mood) useWorldStore.getState().resourceStore.addResource('fury', -moodFuryReduction(mood));
+				if (mood && !isFuryPaused(world.optionsStore.gameMode)) world.resourceStore.addResource('fury', -moodFuryReduction(mood));
 				useProductionStore.getState().updateUnlockState({ checkOutCompleted: true });
 				useStatsStore.getState().recordSurvey('check-out');
 				setSlice(state => {

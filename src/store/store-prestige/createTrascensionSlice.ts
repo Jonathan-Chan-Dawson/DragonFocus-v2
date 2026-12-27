@@ -21,6 +21,7 @@ export const calculateTranscensionRewards = (plasmaAllTime: ReturnType<typeof de
 export const createTrascensionSlice: PrestigeSlice<'commitTranscension' | 'recordTranscension'> = (set, get) => ({
 	commitTranscension: () => {
 		const world = useWorldStore.getState();
+		if (world.optionsStore.gameMode === 'lock-in') return false;
 		const resources = world.resourceStore;
 		if (!transcensionGate(resources, get()).ready) return false;
 

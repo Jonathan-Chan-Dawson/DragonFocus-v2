@@ -5,7 +5,7 @@ import { nexusLine } from './voice';
 
 export function useCompanionName() {
 	return useWorldStore(({ dragonStore, optionsStore, resourceStore }) =>
-		dragonStore.dragonSpawned && resourceStore.dragon.isAlive && optionsStore.nexusSettings.showDragonQuotes
+		optionsStore.gameMode !== 'lock-in' && dragonStore.dragonSpawned && resourceStore.dragon.isAlive && optionsStore.nexusSettings.showDragonQuotes
 			? resourceStore.dragon.name : undefined);
 }
 

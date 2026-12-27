@@ -6,7 +6,7 @@ import { createDestructionSlice, type DestructionStoreState } from './createDest
 import { createDragonSlice, type DragonStoreState } from './createDragonSlice';
 import { createPopulationSlice, hydratePopulationState, serializePopulationState, type PopulationStoreState } from './createPopulationSlice';
 import { createResourceSlice, hydrateResourceState, serializeResourceState, type ResourceStoreState } from './createResourceSlice';
-import { createWorldOptionsSlice, type WorldOptionsStoreState } from './createWorldOptionsSlice';
+import { createWorldOptionsSlice, hydrateWorldOptions, type WorldOptionsStoreState } from './createWorldOptionsSlice';
 
 export interface WorldStoreState {
 	resourceStore: ResourceStoreState;
@@ -73,14 +73,15 @@ export const useWorldStore = create<WorldStoreState>()(
 			merge: (persisted, current) => {
 				if (persisted == null) return current;
 				const stored = persisted as Partial<WorldStoreState>;
+				const resourceStore = hydrateResourceState(stored.resourceStore, current.resourceStore);
 				return {
 					...current,
 					claimedMilestones: Array.isArray(stored.claimedMilestones) ? [...new Set(stored.claimedMilestones.filter(Number.isFinite))] : current.claimedMilestones,
-					resourceStore: hydrateResourceState(stored.resourceStore, current.resourceStore),
+					resourceStore,
 					populationStore: hydratePopulationState(stored.populationStore, current.populationStore),
 					destructionStore: { ...current.destructionStore, ...stored.destructionStore },
 					dragonStore: hydrateDragonState(stored.dragonStore, current.dragonStore),
-					optionsStore: { ...current.optionsStore, ...stored.optionsStore },
+					optionsStore: hydrateWorldOptions(stored.optionsStore, current.optionsStore, resourceStore.dragon.isAlive),
 				};
 			},
 		},

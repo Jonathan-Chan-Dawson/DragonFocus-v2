@@ -114,6 +114,9 @@ export const useStatsStore = create<StatsStoreState>()(
 			recordDragonDeath: entry => set(state => ({ dragonGraveyard: [entry, ...state.dragonGraveyard] })),
 			metricValue: metric => achievementMetric(get(), metric),
 			refreshAchievements: () => {
+				// Focus and survey history still progress. Resume evaluating their
+				// achievements (and paying Shards) on the first tick outside Lock-In.
+				if (useWorldStore.getState().optionsStore.gameMode === 'lock-in') return [];
 				const state = get();
 				const unlocked = unlockedAchievements(ACHIEVEMENTS, state.unlockedAchievementIds, metric => achievementMetric(state, metric));
 				const additions = unlocked.map(achievement => achievement.id);

@@ -79,8 +79,9 @@ export function SurveyPage({ kind }: { kind: SurveyKind }) {
 		quotePosition: state.surveyPreferences.quotePosition,
 	})));
 	const surveyHistory = useStatsStore(useShallow(state => ({ checkIns: state.checkIns, checkOuts: state.checkOuts })));
-	const requireCheckIn = useAppStore(state => state.requireDailyCheckIn);
 	const gameMode = useWorldStore(state => state.optionsStore.gameMode);
+	const checkInPreference = useAppStore(state => state.requireDailyCheckIn);
+	const requireCheckIn = checkInPreference || gameMode === 'hard' || gameMode === 'hard-plus';
 	const { getAdvice, getQuote } = survey;
 	const [step, setStep] = useState(0);
 	const previous = kind === 'check-in' && !survey.checkOutCompleted ? survey.previous : undefined;
@@ -246,7 +247,7 @@ export function SurveyPage({ kind }: { kind: SurveyKind }) {
 							<Text style={styles.questionTitle}>{isCheckIn ? 'Set your intention' : 'Leave a final note'}</Text>
 							<Text style={styles.questionDescription}>{isCheckIn ? 'What would make today feel worthwhile?' : 'What should tomorrow remember?'}</Text>
 							<TextInput accessibilityLabel="Reflection" multiline value={reflection} onChangeText={setReflection} placeholder="Write a brief reflection…" placeholderTextColor={colors.muted} style={[styles.input, styles.journal]} />
-							<Card accent={isCheckIn ? 'gold' : 'crimson'}><SectionTitle title={isCheckIn ? 'The dragon is listening' : 'The archive is ready'} detail={isCheckIn ? `${goals.incompleteHabits.length + goals.incompleteTasks.length} active goals will enter the day.` : `${goals.pendingHarvestIds.length} rewards can be collected from Rewards.`} /></Card>
+							<Card accent={isCheckIn ? 'gold' : 'crimson'}><SectionTitle title={isCheckIn ? 'The dragon is listening' : 'The archive is ready'} detail={isCheckIn ? `${goals.incompleteHabits.length + goals.incompleteTasks.length} active goals will enter the day.` : gameMode === 'lock-in' ? 'Your reflection will be saved with today’s plan.' : `${goals.pendingHarvestIds.length} rewards can be collected from Rewards.`} /></Card>
 						</>
 					: 	<><Text style={styles.questionTitle}>Ready when you are</Text><Text style={styles.questionDescription}>No optional questions are enabled. Complete the survey to continue.</Text></>}
 					{!isResultsStep && preferences.quotePosition === 'end' && step === questions.length - 1 ? <QuoteCards quotes={quotes} /> : null}
@@ -256,9 +257,9 @@ export function SurveyPage({ kind }: { kind: SurveyKind }) {
 				{step > 0 ? <ActionButton tone="quiet" label="Back" onPress={() => moveStep(-1)} /> : <View />}
 				{step < totalSteps - 1 ?
 					<ActionButton label={hasDraft ? "Add and continue" : isHarvestStep ? "Review" : question === "mood" && !mood ? "Skip" : "Continue"} disabled={isHarvestStep && goals.pendingHarvestIds.length > 0 && gameMode !== 'lock-in'} onPress={() => moveStep(1)} />
-				:	<ActionButton cue="reward" label={isCheckIn ? 'Complete check-in' : 'Complete check-out'} onPress={finish} />}
+				:	<ActionButton cue={gameMode === 'lock-in' ? 'select' : 'reward'} label={isCheckIn ? 'Complete check-in' : 'Complete check-out'} onPress={finish} />}
 			</View>
-			<RewardPopup visible={isResultsStep && showRewards} isCheckIn={isCheckIn} mood={mood} rewards={rewardSummary} onClose={() => setShowRewards(false)} />
+			<RewardPopup visible={gameMode !== 'lock-in' && isResultsStep && showRewards} isCheckIn={isCheckIn} mood={mood} rewards={rewardSummary} onClose={() => setShowRewards(false)} />
 		</SafeAreaView>
 	);
 }
@@ -287,6 +288,11 @@ function HarvestReview({ goals, pendingCount, gameMode, harvested, onRestore, on
 }
 
 function SurveyResults({ isCheckIn, mood, goalsAdded, pendingGoalCount, harvestedGoalCount, rewards, onOpenRewards }: { isCheckIn: boolean; mood: string; goalsAdded: number; pendingGoalCount: number; harvestedGoalCount: number; rewards: SurveyRewardSummary; onOpenRewards: () => void }) {
+	const lockedIn = useWorldStore(state => state.optionsStore.gameMode === 'lock-in');
+	if (lockedIn) return <View style={styles.results}>
+		<Text style={styles.questionTitle}>{isCheckIn ? 'Ready for today?' : 'Ready to wrap up?'}</Text>
+		<Text style={styles.questionDescription}>{isCheckIn ? 'Save your plan and choose a task to focus on.' : 'Save your reflection. Your work will be here when you return.'}</Text>
+	</View>;
 	return (
 		<View style={styles.results}>
 			<DragonSprite stage={isCheckIn ? "hatchling" : "elder-dragon"} size={106} />

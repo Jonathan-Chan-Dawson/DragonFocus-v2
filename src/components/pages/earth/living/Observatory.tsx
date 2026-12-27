@@ -3,7 +3,6 @@ import { fromByteArray } from 'base64-js';
 import { memo, useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, useReducedMotion } from 'react-native-reanimated';
-import { useAppStore } from '@/store/useAppStore';
 import { lights } from './week';
 
 // Normalized coordinates keep the glow aligned with windows in the 2:1 panorama.
@@ -22,11 +21,8 @@ function sky(count: number, days: boolean[]) {
 }
 
 export const Observatory = memo(function Observatory({ count, days }: { count: number; days: boolean[] }) {
-	const painted = useAppStore(state => state.showScenery);
-	const minimal = useAppStore(state => state.noSpritesMode);
 	const reduced = useReducedMotion();
 	const uri = useMemo(() => sky(count, days), [count, days]);
-	if (!painted || minimal) return null;
 	return <View style={styles.scene} accessible={false} pointerEvents="none">
 		<Image source={require('@/assets/images/world/observatory.png')} style={StyleSheet.absoluteFill} />
 		<View style={[StyleSheet.absoluteFill, { backgroundColor: count ? '#0A082730' : '#100E3650' }]} />

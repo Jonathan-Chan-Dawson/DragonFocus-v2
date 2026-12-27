@@ -37,15 +37,19 @@ export const calculateGreatSacrificeMultiplier = (iapetusLevel: number, chaosEne
 	return Math.max(1, Math.floor(Math.min(2, 1 + Math.max(0, iapetusLevel) * 0.05 * chaosLog)));
 };
 
-export const calculateFuryChange = (baseRate: number, gameModeMultiplier: number, seconds: number, extraGoalPressure: number, titanomachyMultiplier: number) =>
-	decimal(baseRate + (Math.max(0, extraGoalPressure) * 0.05) / 3600)
-		.times(gameModeMultiplier)
+export const calculateFuryChange = (baseRate: number, gameModeMultiplier: number, seconds: number, extraGoalPressure: number, titanomachyMultiplier: number) => {
+	const rate = baseRate + (Math.max(0, extraGoalPressure) * 0.05) / 3600;
+	return decimal(rate)
+		.times(rate < 0 && gameModeMultiplier > 0 ? 1 : gameModeMultiplier)
 		.times(titanomachyMultiplier)
 		.times(Math.max(0, seconds));
+};
 
 export const calculateShieldAbsorption = (furyIncrease: DecimalSource, shields: number) => decimal(furyIncrease).max(0).min(Math.max(0, shields));
 
 export const isFuryPaused = (mode: GameMode) => mode === 'invincible' || mode === 'lock-in';
+export const isHardMode = (mode: GameMode) => mode === 'hard' || mode === 'hard-plus';
+export const canPayToCalm = (mode: GameMode) => !isHardMode(mode) && !isFuryPaused(mode);
 
 export const activityTargetHeart: Record<AppActivity, number> = {
 	pomodoro: 100,

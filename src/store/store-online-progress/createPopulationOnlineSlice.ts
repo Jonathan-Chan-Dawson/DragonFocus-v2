@@ -1,4 +1,5 @@
 import { progressPopulation } from '@/data/calculations/formula-game';
+import { isFuryPaused } from '@/data/calculations/formula-resources';
 import type { DragonStage } from '@/types/world.types';
 import { WORLD_CONSTANTS } from '@/constants/world.constants';
 import { useWorldStore } from '../store-world/_useWorldStore';
@@ -16,6 +17,7 @@ export const furyBandFor = (fury: ReturnType<typeof decimal>, threshold: ReturnT
 
 export const createPopulationOnlineSlice: OnlineProgressSlice<'getFuryBand' | 'calculatePopulationProgress'> = () => ({
 	getFuryBand: () => {
+		if (isFuryPaused(useWorldStore.getState().optionsStore.gameMode)) return 'calm';
 		const { fury, furyThreshold, maxFury } = useWorldStore.getState().resourceStore.dragon;
 		return furyBandFor(fury, furyThreshold, maxFury);
 	},

@@ -33,6 +33,8 @@ export interface GoalBase {
 	status: GoalStatus;
 	createdAt: string;
 	completedAt?: string;
+	/** Retain the promised harvest rate when collection has to wait. */
+	completedInLockIn?: boolean;
 	streakBeforeCompletion?: number;
 	archivedAt?: string;
 	dueAt?: string;

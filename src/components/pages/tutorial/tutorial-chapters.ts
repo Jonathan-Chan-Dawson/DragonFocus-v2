@@ -13,9 +13,9 @@ export const TUTORIAL_CHAPTERS: readonly Chapter[] = [
 	{
 		id: 'start', icon: 'sun', label: 'First steps', title: 'Your first 50 Energy',
 		steps: [
-			['Pick one task', 'On Earth, open Today. Add a task like “Read two pages” and pin it for focus.'],
+			['Pick one task', 'On Earth, enter one task like “Read two pages”. Choose a pillar to see where your time goes.'],
 			['Focus for five minutes', 'Start a timer and save your time. Each full minute earns 10 Energy until you reach 50.'],
-			['Build a Solar Panel', 'Open Build in the Lair. Spend 10 Energy on a panel, then focus again to power it.'],
+			['Build a Solar Panel', 'Check in, then open Build in the Lair. Spend 10 Energy on a panel and focus again to power it.'],
 		],
 		detail: ['When does my dragon hatch?', 'The egg hatches after 25 minutes of active play. You can already tap the egg in the Nexus for Energy.'],
 	},
@@ -36,6 +36,23 @@ export const TUTORIAL_CHAPTERS: readonly Chapter[] = [
 			['Step away', 'Hide keeps your session running. Pause stops the timer. Save your time before ending early.'],
 		],
 		detail: ['When do boosts start?', 'Buy boosts in the Lair under Upgrades. Select them before starting. They kick in at 30 seconds, Dual at 15 minutes with two selected and Trio at 30 minutes with three.'],
+	},
+	{
+		id: 'pillars', icon: 'book', label: 'Pillars', title: 'Where did your week go?',
+		steps: [
+			['Give the work a home', 'Choose a pillar for your task. Try Scholar for reading or Fellowship for calling a friend.'],
+			['Stay on track', 'Use Capture during focus to save a new thought in Planner without switching tasks.'],
+			['Make room for what matters', 'On Today, open Week & pillars. Tap any pillar to plan a session. A shared session splits its time evenly across linked goals.'],
+		],
+	},
+	{
+		id: 'modes', icon: 'sliders', label: 'Game modes', title: 'Choose your commitment',
+		steps: [
+			['Change the pace', 'Open Game modes in Settings. Normal and Invincible open at M1. Hard and Lock-In open at M2. Hard+ opens at M3.'],
+			['Check in and out', 'Hard and Hard+ need both surveys to open the Lair. Hard+ only lets you switch to Lock-In and back until your dragon dies.'],
+			['Set an end date', 'A standard timer can be stopped. A Nuclear timer locks the mode for up to seven days. Lock-In with a Nuclear timer is Lock-In+.'],
+		],
+		detail: ['Where do I return?', 'Timers return you to Normal or to Hard+ if committed. Ending a Nuclear timer early requires losing your dragon.'],
 	},
 	{
 		id: 'heart', icon: 'heart', label: 'Crimson Heart', title: 'Power your buildings',
@@ -67,11 +84,11 @@ export const TUTORIAL_CHAPTERS: readonly Chapter[] = [
 	{
 		id: 'fury', icon: 'shield', label: 'Fury & Population', title: 'Calm your dragon',
 		steps: [
-			['Check the warning', 'Open World on Earth. Focus lowers Fury. Dragon taps and missed goals can raise it.'],
+			['Check the warning', 'On Today, open the world details under Earth. Focus lowers Fury. Dragon taps and missed goals can raise it.'],
 			['Protect the city', 'Shields absorb Fury. Without them, Angry stops Energy and costs lives. Critical doubles that loss.'],
 			['Return to the Nexus', 'Supernova or a lost population can kill your dragon. Bury it, then call it back with Fury cleared.'],
 		],
-		detail: ['What changes in Lock-In?', 'Lock-In pauses Fury, production, population changes and game rewards. You can still use the planner and timer.'],
+		detail: ['What changes in Lock-In?', 'Lock-In pauses Fury, production and population. Your planner and timer stay available. Harvest eligible goals at ×4 after you leave.'],
 	},
 	{
 		id: 'records', icon: 'book', label: 'The Scrolls', title: 'Revisit your progress',

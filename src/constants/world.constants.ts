@@ -1,3 +1,5 @@
+const difficulty = { easy: 1, medium: 2, hard: 4, 'hard-plus': 6 } as const;
+
 /** Shared world rules so balancing values do not leak into stores or UI. */
 export const WORLD_CONSTANTS = {
 	secondsPerDay: 86_400,
@@ -39,9 +41,11 @@ export const WORLD_CONSTANTS = {
 		offlineSpellIntervalSeconds: 7 * 86_400,
 	},
 	gameModes: {
-		energyMultiplier: { invincible: 0.5, 'lock-in': 0, easy: 1, medium: 2, hard: 4, 'hard-plus': 6 },
-		furyMultiplier: { invincible: 0, 'lock-in': 0, easy: 1, medium: 2, hard: 4, 'hard-plus': 6 },
-		maxFuryMultiplier: { invincible: 1, 'lock-in': 1, easy: 1, medium: 2, hard: 4, 'hard-plus': 6 },
+		milestone: { easy: 0, medium: 1, invincible: 1, hard: 2, 'lock-in': 2, 'hard-plus': 3 },
+		energyMultiplier: { ...difficulty, invincible: 0.5, 'lock-in': 0 },
+		harvestMultiplier: { ...difficulty, invincible: 0.5, 'lock-in': 4 },
+		furyMultiplier: { ...difficulty, invincible: 0, 'lock-in': 0 },
+		maxFuryMultiplier: { ...difficulty, invincible: 1, 'lock-in': 1 },
 	},
 	dragonStages: [
 		{ id: 'egg', minimumAgeDays: 0, label: 'Egg' },

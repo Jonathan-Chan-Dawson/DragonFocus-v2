@@ -1,0 +1,56 @@
+import { router } from 'expo-router';
+import { StyleSheet, Text, View } from 'react-native';
+import { ShellIcon } from '@/components/app-shell/ShellIcon';
+import { CuePressable } from '@/components/ui/CuePressable';
+import { appFonts, dragonTheme } from '@/constants/dragon-theme';
+import { useProductivityStore } from '@/store/store-productivity/_useProductivityStore';
+import { focusTime, type focusWeek } from './week';
+import { reviewPillars } from './pillars';
+
+const { colors } = dragonTheme;
+
+export function PillarReview({ days, onClose }: { days: ReturnType<typeof focusWeek>; onClose?: () => void }) {
+	const goals = useProductivityStore(state => state.goals);
+	const { rows, unassigned, shared } = reviewPillars(days, [...goals.incompleteHabits, ...goals.incompleteTasks, ...goals.completed, ...goals.archived]);
+	const total = days.reduce((sum, day) => sum + day.seconds, 0);
+	return <View style={styles.wrap}>
+		<Text accessibilityRole="header" style={styles.title}>Focus by pillar</Text>
+		<Text style={styles.caption}>Choose a pillar to plan your next session.</Text>
+		{rows.map(row => {
+			const time = focusTime(row.seconds);
+			return <CuePressable key={row.id} accessibilityRole="button"
+				accessibilityLabel={row.name + ', ' + time + ', ' + row.completed + ' done. Plan focus'}
+				onPress={() => {
+					onClose?.();
+					router.navigate({ pathname: '/(_tabs)/earth', params: { tab: 'focus', pillar: row.id } });
+				}}
+				style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
+				<ShellIcon name={row.icon} color={row.tint} size={19} />
+				<View style={styles.column}>
+					<View style={styles.labels}>
+						<Text style={styles.name}>{row.name}</Text>
+						<Text style={styles.caption}>{time}{row.completed > 0 ? ' · ' + row.completed + ' done' : ''}</Text>
+					</View>
+					<View style={styles.track}>
+						<View style={{ height: 4, borderRadius: 2, backgroundColor: row.tint, width: total ? `${Math.min(100, row.seconds / total * 100)}%` : 0 }} />
+					</View>
+				</View>
+				<ShellIcon name="right" size={14} color={colors.muted} />
+			</CuePressable>;
+		})}
+		{unassigned > 0 && <Text style={styles.caption}>{focusTime(unassigned)} without a linked pillar</Text>}
+		{shared && <Text style={styles.caption}>Time is split evenly across linked goals.</Text>}
+	</View>;
+}
+
+const styles = StyleSheet.create({
+	wrap: { gap: 4, marginVertical: 8 },
+	title: { fontFamily: appFonts.bold, fontSize: 17, color: colors.ink },
+	row: { flexDirection: 'row', alignItems: 'center', minHeight: 50, gap: 12, paddingVertical: 6 },
+	column: { flex: 1, gap: 6 },
+	labels: { flexDirection: 'row', flexWrap: 'wrap', gap: 4, justifyContent: 'space-between', alignItems: 'baseline' },
+	name: { fontFamily: appFonts.medium, fontSize: 14, color: colors.ink },
+	caption: { fontFamily: appFonts.regular, fontSize: 13, color: colors.muted },
+	track: { height: 4, borderRadius: 2, backgroundColor: colors.line },
+	pressed: { opacity: 0.68 },
+});

@@ -1,3 +1,5 @@
+import { focusTime } from '@/components/pages/earth/living/week';
+import { localDay } from '@/store/store-productivity/focus-history';
 import { CuePressable } from '@/components/ui/CuePressable';
 import { ShellIcon } from './ShellIcon';
 import { formatDecimal } from '@/utils/decimal';
@@ -26,7 +28,7 @@ const menuItems = [
 	{ label: 'Check-out survey', href: '/check-out-survey', milestone: 0 },
 	{ label: 'View goals', href: '/(_tabs)/earth?tab=active', milestone: 0 },
 	{ label: 'View account', href: '/(_tabs)/archives?tab=pact', milestone: 2 },
-	{ label: 'Game modes', href: '/(_tabs)/options?tab=general', milestone: 0 },
+	{ label: 'Game modes', href: '/(_tabs)/options?tab=modes', milestone: 0 },
 	{ label: 'Tutorial', href: '/tutorial', milestone: 0 },
 	{ label: 'Snackbox market', href: '/(_tabs)/archives?tab=market', milestone: 3 },
 ] as const;
@@ -76,7 +78,8 @@ export function DragonAppScreen({ title, panel, children, scrollProps, simple }:
 	const [panelOpen, setPanelOpen] = useState(false);
 	const [chosenMode, setPanelMode] = useState<PanelMode>();
 	const [expanded, setExpanded] = useState<boolean>();
-	const shown = expanded ?? !simple;
+	const lockedIn = useWorldStore(state => state.optionsStore.gameMode === 'lock-in');
+	const shown = !lockedIn && (expanded ?? !simple);
 	const available = panelChoices.filter(choice => milestone >= choice.milestone);
 	const panelMode = available.find(choice => choice.id === (chosenMode ?? panel))?.id ?? 'world';
 	return (
@@ -105,7 +108,7 @@ export function DragonAppScreen({ title, panel, children, scrollProps, simple }:
 			</ScrollView>
 			<MenuModal visible={menuOpen} title="Dragon Focus" onClose={() => setMenuOpen(false)}>
 				<Text style={styles.maker}>Made by Organization J</Text>
-				{menuItems.filter(item => milestone >= item.milestone).map(({ label, href }) => (
+				{menuItems.filter(item => milestone >= item.milestone && (!lockedIn || !item.href.includes('archives'))).map(({ label, href }) => (
 					<CuePressable
 						key={label}
 						accessibilityRole="button"
@@ -119,7 +122,7 @@ export function DragonAppScreen({ title, panel, children, scrollProps, simple }:
 					</CuePressable>
 				))}
 			</MenuModal>
-			<MenuModal visible={panelOpen} title="Information panel" onClose={() => setPanelOpen(false)}>
+			<MenuModal visible={panelOpen && !lockedIn} title="Information panel" onClose={() => setPanelOpen(false)}>
 				{available.map(choice => (
 					<CuePressable
 						cue="select"
@@ -147,6 +150,7 @@ function DashboardHeader({ title, milestone, expanded, onMenu, onToggle }: {
 }) {
 	const { width, fontScale } = useWindowDimensions();
 	const { left, right } = useSafeAreaInsets();
+	const lockedIn = useWorldStore(state => state.optionsStore.gameMode === 'lock-in');
 	const compact = Math.min(width - left - right, 820) < 408 * Math.max(1, fontScale);
 	const energy = useWorldStore(state => formatDecimal(state.resourceStore.resources.energy, 2, 'short'));
 	const shards = useWorldStore(state => formatDecimal(state.resourceStore.resources.shards, 2, 'short'));
@@ -161,9 +165,9 @@ function DashboardHeader({ title, milestone, expanded, onMenu, onToggle }: {
 				</CuePressable>
 				<View style={styles.heading}>
 					<Text numberOfLines={compact && fontScale > 1.15 ? 2 : 1} adjustsFontSizeToFit style={[styles.headerTitle, compact && styles.compactTitle]}>{title}</Text>
-					<Text numberOfLines={1} adjustsFontSizeToFit style={styles.level}>MILESTONE {milestoneLabel(milestone)}</Text>
+					<Text numberOfLines={1} adjustsFontSizeToFit style={styles.level}>{lockedIn ? 'LOCK-IN' : 'MILESTONE ' + milestoneLabel(milestone)}</Text>
 				</View>
-				<CuePressable accessibilityRole="button" accessibilityState={{ expanded }}
+				{lockedIn ? <FocusBalance /> : <CuePressable accessibilityRole="button" accessibilityState={{ expanded }}
 					accessibilityLabel={`${energy} Energy, ${shards} Shards. ${expanded ? 'Collapse' : 'Expand'} information panel`}
 					onPress={onToggle} style={({ pressed }) => [styles.wallet, compact && styles.compactWallet, (expanded || pressed) && styles.walletActive]}>
 					<View style={compact ? styles.stackedBalances : styles.balances}>
@@ -178,14 +182,22 @@ function DashboardHeader({ title, milestone, expanded, onMenu, onToggle }: {
 						</View>
 					</View>
 					<ShellIcon name={expanded ? 'up' : 'down'} color={colors.gold} size={15} />
-				</CuePressable>
+				</CuePressable>}
 			</View>
-			<View accessibilityRole="progressbar" accessibilityLabel="Progress through current Energy milestone"
+			{!lockedIn && <View accessibilityRole="progressbar" accessibilityLabel="Progress through current Energy milestone"
 				accessibilityValue={{ min: 0, max: 100, now: Math.round(percent) }} style={styles.track}>
 				<View style={{ width: `${percent}%`, height: 2, backgroundColor: colors.gold }} />
-			</View>
+			</View>}
 		</View>
 	);
+}
+
+function FocusBalance() {
+	const seconds = useProductivityStore(state => state.pomodoro.dailyFocusDate === localDay(new Date()) ? state.pomodoro.dailyFocusedSeconds : 0);
+	return <View style={styles.balances}>
+		<ShellIcon name="timer" size={17} color={colors.gold} />
+		<Text style={styles.amount}>{focusTime(seconds)} today</Text>
+	</View>;
 }
 
 function MenuModal({ visible, title, onClose, children }: PropsWithChildren<{ visible: boolean; title: string; onClose: () => void }>) {

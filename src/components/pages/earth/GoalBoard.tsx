@@ -31,6 +31,7 @@ export function GoalBoard({ completed, onReview }: { completed: boolean; onRevie
 	const store = useProductivityStore(state => state.goals);
 	const customCategories = useProductivityStore(state => state.surveyPreferences.customGoalCategories);
 	const mode = useWorldStore(state => state.optionsStore.gameMode);
+	const lockIn = mode === 'lock-in';
 	const isPremium = usePremiumStore(state => state.isPremium);
 	const [filter, setFilter] = useState<typeof filters[number]['id']>('all');
 	const [view, setView] = useState<'pending' | 'history'>('pending');
@@ -46,11 +47,13 @@ export function GoalBoard({ completed, onReview }: { completed: boolean; onRevie
 		return () => { clearInterval(minute); subscription.remove(); };
 	}, []);
 	const pending = [...store.completed, ...store.specialHabits.filter(goal => goal.status === 'completed')];
-	const history = [...store.completed, ...store.archived];
+	const history = [...store.completed, ...store.archived].filter(goal => goal.type !== 'special-habit');
 	const doneToday = history.filter(goal => goal.completedAt && new Date(goal.completedAt).toDateString() === now.toDateString()).length;
 	const active = [...store.incompleteTasks, ...store.incompleteHabits];
 	const dueCount = active.filter(goal => ['Today', 'Overdue'].includes(plannerSection(goal, now))).length;
-	const shown = completed ? view === 'history' ? [...store.archived].reverse().slice(0, limit) : pending
+	const shown = completed ?
+		lockIn ? [...history].sort((a, b) => (b.completedAt ?? '').localeCompare(a.completedAt ?? '')).slice(0, limit)
+		: view === 'history' ? [...store.archived].reverse().slice(0, limit) : pending
 		: filter === 'special-habit' ? store.specialHabits
 		: rankGoals([...active, ...store.scheduledHabits].filter(goal => filter === 'all' || goal.type === filter), pins, now);
 	const grouped = !completed && filter !== 'special-habit';
@@ -62,7 +65,7 @@ export function GoalBoard({ completed, onReview }: { completed: boolean; onRevie
 		const editable = goal.type !== 'special-habit' && !completed && !waiting;
 		return <GoalCard key={goal.id} goal={goal} now={now}
 			history={history}
-			reward={completed && goal.status === 'completed' ? store.previewGoalReward(goal.id, mode) : undefined}
+			reward={!lockIn && completed && goal.status === 'completed' ? store.previewGoalReward(goal.id, mode) : undefined}
 			onUndo={canUndoCompletion(goal, store.scheduledHabits) ? () => store.restoreGoal(goal.id) : undefined}
 			onComplete={() => {
 				if (!store.completeGoal(goal.id)) return false;
@@ -74,11 +77,11 @@ export function GoalBoard({ completed, onReview }: { completed: boolean; onRevie
 		/>;
 	};
 	return <>
-		{completed ? <>
+		{completed ? lockIn ? <SectionTitle title="Completed goals" detail={`${doneToday} done today`} /> : <>
 			<TabStrip tabs={rewardViews} value={view} onChange={setView} />
 			{view === 'pending' && <Card accent="gold">
-				<SectionTitle title="Harvest rewards" detail={mode === 'lock-in' ? 'Turn off Lock-In to see and collect your rewards.' : 'Undo mistakes before collecting.'} />
-				<ActionButton cue="reward" label={`Harvest all (${pending.length})`} disabled={!pending.length || mode === 'lock-in'}
+				<SectionTitle title="Harvest rewards" detail="Undo mistakes before collecting." />
+				<ActionButton cue="reward" label={`Harvest all (${pending.length})`} disabled={!pending.length}
 					onPress={() => {
 						const rewards = store.harvestAllPending(mode);
 						setHarvestSummary(sumRewards(rewards));
@@ -89,14 +92,14 @@ export function GoalBoard({ completed, onReview }: { completed: boolean; onRevie
 					<Text style={uiStyles.body}>Auto-harvest at midnight</Text>
 					<Text style={styles.gold}>{store.autoHarvestEnabled ? 'On' : 'Off'}</Text>
 				</CuePressable>
-				{mode !== 'lock-in' && <Text style={uiStyles.muted}>{store.shardsHarvestedToday}/{isPremium ? 250 : 50} daily shards collected. Challenge bonuses bypass this cap.</Text>}
+				<Text style={uiStyles.muted}>{store.shardsHarvestedToday}/{isPremium ? 250 : 50} daily shards collected. Challenge bonuses bypass this cap.</Text>
 			</Card>}
-			{view === 'pending' && harvestSummary && mode !== 'lock-in' && <Card accent="green">
+			{view === 'pending' && harvestSummary && <Card accent="green">
 				<SectionTitle title="Harvest collected" /><RewardLine reward={harvestSummary} />
 			</Card>}
 		</> : <>
 			<SectionTitle title="Tasks & habits" detail={`${doneToday} done today · ${dueCount} due or overdue`}
-				action={onReview && pending.length ? <ActionButton compact tone="secondary" label={`Rewards (${pending.length})`} onPress={onReview} /> : undefined} />
+				action={!lockIn && onReview && pending.length ? <ActionButton compact tone="secondary" label={`Rewards (${pending.length})`} onPress={onReview} /> : undefined} />
 			{doneToday + dueCount > 0 && <ProgressBar value={doneToday} max={doneToday + dueCount} color={colors.green} />}
 			<View style={uiStyles.row}>
 				{(['task', 'habit'] as const).map(type => <CuePressable key={type} accessibilityRole="button"
@@ -106,7 +109,7 @@ export function GoalBoard({ completed, onReview }: { completed: boolean; onRevie
 					<Text style={[styles.addText, type === 'habit' && styles.gold]}>New {type}</Text>
 				</CuePressable>)}
 			</View>
-			<TabStrip tabs={filters} value={filter} onChange={setFilter} />
+			<TabStrip tabs={lockIn ? filters.slice(0, 3) : filters} value={filter} onChange={setFilter} />
 			{recent && <View style={uiStyles.row}>
 				<Text accessibilityLiveRegion="polite" numberOfLines={2} style={[styles.copy, styles.success]}>{recent.title} completed</Text>
 				<ActionButton compact tone="quiet" label="Undo" onPress={() => store.restoreGoal(recent.id)} />
@@ -116,7 +119,8 @@ export function GoalBoard({ completed, onReview }: { completed: boolean; onRevie
 				<ActionButton tone="quiet" label="Check out" onPress={() => router.push('/check-out-survey')} />
 			</View>}
 		</>}
-		{store.lastWarning && <View style={uiStyles.row}><ShellIcon name="warning" color={colors.danger} size={18} /><Text accessibilityRole="alert" style={[styles.copy, styles.warning]}>{store.lastWarning}</Text></View>}
+		{store.lastWarning && (!lockIn || !/reward|harvest|challenge|shard/i.test(store.lastWarning)) &&
+			<View style={uiStyles.row}><ShellIcon name="warning" color={colors.danger} size={18} /><Text accessibilityRole="alert" style={[styles.copy, styles.warning]}>{store.lastWarning}</Text></View>}
 		{grouped ? plannerSections.map(section => {
 			const goals = shown.filter(goal => plannerSection(goal, now) === section);
 			if (!goals.length) return null;
@@ -125,11 +129,11 @@ export function GoalBoard({ completed, onReview }: { completed: boolean; onRevie
 				{goals.map(renderGoal)}
 			</Fragment>;
 		}) : shown.map(renderGoal)}
-		{!shown.length && (completed ?
+		{!shown.length && (completed ? lockIn ? <EmptyState icon="check" title="No completed goals" description="Completed tasks and habits will appear here." /> :
 			<EmptyState icon="spark" title={view === 'pending' ? 'No rewards waiting' : 'No history yet'} description={view === 'pending' ? 'Finish a task or habit to earn rewards.' : 'Collected tasks and habits will appear here.'} />
 			: <EmptyState icon="check" title={filter === 'task' ? 'No open tasks' : filter === 'habit' ? 'No habits yet' : 'Your list is clear'}
 				description={filter === 'habit' ? 'Choose New habit to set a repeat schedule.' : 'Choose New task for one-time work or New habit for a routine.'} />)}
-		{completed && view === 'history' && store.archived.length > limit && <ActionButton tone="quiet" label="Show older goals" onPress={() => setLimit(limit + 20)} />}
+		{completed && (lockIn ? history.length > limit : view === 'history' && store.archived.length > limit) && <ActionButton tone="quiet" label="Show older goals" onPress={() => setLimit(limit + 20)} />}
 		{editorTarget && <GoalEditorModal target={editorTarget} customCategories={customCategories}
 			onClose={() => setEditorTarget(undefined)}
 			onSaved={() => {
@@ -143,6 +147,7 @@ function GoalCard({ goal, history, reward, onComplete, onUndo, onEdit, onRemove,
 	onUndo?: () => boolean; onEdit?: () => void; onRemove?: () => void;
 }) {
 	const [deleting, setDeleting] = useState(false);
+	const lockIn = useWorldStore(state => state.optionsStore.gameMode === 'lock-in');
 	const [expanded, setExpanded] = useState(false);
 	const pinned = useProductivityStore(state => state.pomodoro.pinnedGoalIds.includes(goal.id));
 	const running = useProductivityStore(state => state.pomodoro.status !== 'idle');
@@ -159,7 +164,7 @@ function GoalCard({ goal, history, reward, onComplete, onUndo, onEdit, onRemove,
 	return <Card style={styles.card} accent={active && pinned ? 'gold' : undefined}>
 		<View style={styles.row}>
 			{active && <CuePressable accessibilityRole="checkbox" accessibilityLabel={'Complete ' + goal.title}
-				accessibilityState={{ checked: false, disabled: blocked }} disabled={blocked} cue="reward" style={styles.touch} onPress={onComplete}>
+				accessibilityState={{ checked: false, disabled: blocked }} disabled={blocked} cue={lockIn ? 'select' : 'reward'} style={styles.touch} onPress={onComplete}>
 				<View style={[styles.box, blocked && styles.blocked]} />
 			</CuePressable>}
 			<CuePressable accessibilityRole="button" accessibilityState={{ expanded }} accessibilityHint="Show goal details"
@@ -201,17 +206,17 @@ function GoalCard({ goal, history, reward, onComplete, onUndo, onEdit, onRemove,
 				}} />
 		</View>}
 		<GoalChecklist goal={goal} />
-		{goal.challenge !== 'none' && <Text style={styles.gold}>Challenge · {goal.challenge}</Text>}
+		{!lockIn && goal.challenge !== 'none' && <Text style={styles.gold}>Challenge · {goal.challenge}</Text>}
 		{reward && <RewardLine reward={reward} />}
 		{ritual && <Text style={uiStyles.muted}>{goal.description}</Text>}
 		{expanded && !ritual && <>
 			{goal.description && <Text style={uiStyles.body}>{goal.description}</Text>}
 			<Text style={uiStyles.muted}>{goal.category} · {goal.archetype} · {goal.difficulty} · {goal.importance.replace('-', ' ')}{goal.type === 'habit' ? ' · ' + goal.streakState : ''}</Text>
-			{scheduled && !onEdit && <Text style={uiStyles.muted}>Collect the last check-in to edit this upcoming habit.</Text>}
+			{scheduled && !onEdit && <Text style={uiStyles.muted}>{lockIn ? 'Edit this habit when its next cycle starts.' : 'Collect the last check-in to edit this upcoming habit.'}</Text>}
 			{active && goal.type === 'task' && !deleting && <>
 				<Text style={uiStyles.muted}>{goal.dueAt && Date.parse(goal.dueAt) <= now.getTime()
-					? 'Plan a work day. The original deadline and rewards stay the same.'
-					: goal.challenge !== 'none' || goal.challengeFailed ? 'Plan a work day without changing the challenge deadline.' : 'Set due date'}</Text>
+					? 'Plan a work day. The original deadline stays the same.'
+					: goal.challenge !== 'none' || goal.challengeFailed ? 'Plan a work day without changing the deadline.' : 'Set due date'}</Text>
 				<View style={uiStyles.wrap}>{dateOptions.map(({ label, offset }) => {
 					const value = plannedFor || goal.dueAt;
 					const day = localDate(shiftDate(now, offset));
