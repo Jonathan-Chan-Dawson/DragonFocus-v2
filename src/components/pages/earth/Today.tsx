@@ -86,7 +86,7 @@ export function Today({ open, children, plan }: PropsWithChildren<{ open: (tab: 
 					const ids = plan.resolve();
 					if (ids && timer.startCountdown(minutes, 'pomodoro', ids, ids.length ? undefined : plan.pillar)) router.push('/focus-session');
 				}} />
-				{!lockIn && openingBonus && <Text style={styles.bonus}>Earn 10 Energy per full minute until you reach 50 lifetime Energy.</Text>}
+				{!lockIn && openingBonus && <Text style={styles.bonus}>10 Energy per full minute until you reach 50.</Text>}
 			</View>}
 		</View>
 		{children}

@@ -269,7 +269,7 @@ function FocusCave({ plan }: { plan: ReturnType<typeof useFocusPlan> }) {
 						<ActionButton cue={false} label="Start without countdown" onPress={() => startSession('wall', false)} />
 						<ActionButton cue={false} tone="secondary" label={`Start ${focusMinutes}-minute countdown`} onPress={() => startSession('wall', true)} />
 					</View>
-				: <ActionButton cue={false} label={`${plan.drafting ? 'Add task & start' : 'Start'} ${focusTab}`} onPress={() => startSession(focusTab)} />}
+				: <ActionButton cue={false} label={`${plan.drafting ? 'Add task & start' : 'Start'} ${focusTab === 'pomodoro' ? 'Pomodoro' : focusTab}`} onPress={() => startSession(focusTab)} />}
 			</Card>
 			{mode !== 'lock-in' && <FocusBoosts />}
 		</>
@@ -291,19 +291,20 @@ function FocusBoosts() {
 		})),
 	);
 	const selectableBoosts = POMODORO_BOOST_UPGRADES.filter(boost => boost.id !== 'dual-boost' && boost.id !== 'trio-boost' && (levels[boost.id] ?? 0) > 0);
+	if (!selectableBoosts.length) return null;
 	const toggleSessionBoost = (id: string) => pomodoro.setActiveBoosts(pomodoro.activeBoostIds.includes(id) ? pomodoro.activeBoostIds.filter(boostId => boostId !== id) : [...pomodoro.activeBoostIds, id]);
 	const toggleOfflineBoost = (id: string) => offline.setOfflineBoosts(offline.activeBoostIds.includes(id) ? offline.activeBoostIds.filter(boostId => boostId !== id) : [...offline.activeBoostIds, id]);
 	return <>
 		<Card>
 			<SectionTitle title="Session boosts" detail="Choose up to 3 owned boosts. Selections lock when your session starts." />
-			<View style={uiStyles.wrap}>{selectableBoosts.length ? selectableBoosts.map(boost => <Chip key={boost.id} label={`${boost.name} Lv ${levels[boost.id]}`} selected={pomodoro.activeBoostIds.includes(boost.id)} onPress={() => toggleSessionBoost(boost.id)} />) : <Text style={uiStyles.muted}>Find Boost Upgrades in the Lair at Milestone 3. You’ll need Plasma to buy one.</Text>}</View>
-			{selectableBoosts.length > 0 && <Text style={uiStyles.muted}>Boosts start at 30 seconds. Dual needs two boosts and 15 minutes. Trio needs three and 30 minutes.</Text>}
+			<View style={uiStyles.wrap}>{selectableBoosts.map(boost => <Chip key={boost.id} label={`${boost.name} Lv ${levels[boost.id]}`} selected={pomodoro.activeBoostIds.includes(boost.id)} onPress={() => toggleSessionBoost(boost.id)} />)}</View>
+			<Text style={uiStyles.muted}>Boosts start at 30 seconds. Dual needs two boosts and 15 minutes. Trio needs three and 30 minutes.</Text>
 		</Card>
 		<Card accent="gold">
 			<SectionTitle title="Offline rewards" detail={`${formatDuration(offline.offAppSeconds + offline.allowedAppSeconds + offline.blockedAppSeconds)} stored · weekly spell progress ${formatDuration(offline.offlineRewardSeconds)}`} />
 			<Text style={uiStyles.muted}>Off-phone and allowed-app time earn progress. Blocked-app time is tracked but does not earn production.</Text>
 			<SectionTitle title="Offline boosts" detail={`${offline.activeBoostIds.length}/${offline.unlockedOfflineBoostSlots} slots selected`} />
-			<View style={uiStyles.wrap}>{selectableBoosts.length ? selectableBoosts.map(boost => <Chip key={boost.id} label={boost.name} selected={offline.activeBoostIds.includes(boost.id)} onPress={() => toggleOfflineBoost(boost.id)} disabled={offline.unlockedOfflineBoostSlots === 0} />) : <Text style={uiStyles.muted}>Owned Pomodoro boosts also become available for offline slots.</Text>}</View>
+			<View style={uiStyles.wrap}>{selectableBoosts.map(boost => <Chip key={boost.id} label={boost.name} selected={offline.activeBoostIds.includes(boost.id)} onPress={() => toggleOfflineBoost(boost.id)} disabled={offline.unlockedOfflineBoostSlots === 0} />)}</View>
 		</Card>
 	</>;
 }

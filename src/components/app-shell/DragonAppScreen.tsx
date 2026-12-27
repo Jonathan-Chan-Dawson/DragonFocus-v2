@@ -48,10 +48,10 @@ export function DragonAppScreen({ title, panel, children, scrollProps, simple }:
 	const weatherEffects = useAppStore(state => state.weatherEffects);
 	const showNewsBar = useAppStore(state => state.showNewsBar);
 	const scroll = useRef<ScrollView>(null);
-	const { tab } = useLocalSearchParams<{ tab?: string }>();
+	const { tab, pillar } = useLocalSearchParams<{ tab?: string; pillar?: string }>();
 	const reduced = useReducedMotion();
 	const insets = useSafeAreaInsets();
-	useEffect(() => { scroll.current?.scrollTo({ y: 0, animated: false }); }, [tab]);
+	useEffect(() => { scroll.current?.scrollTo({ y: 0, animated: false }); }, [tab, pillar]);
 	const sessionActive = useProductivityStore(state => state.pomodoro.status !== 'idle');
 	const spellsUnlocked = milestone >= 3;
 	const tremor = useSharedValue(0);
