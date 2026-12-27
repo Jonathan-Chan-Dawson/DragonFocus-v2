@@ -1,4 +1,4 @@
-import { MILESTONES } from '@/data/world-data/milestones';
+import { MILESTONES, worldMilestone } from '@/data/world-data/milestones';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create, type StateCreator } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
@@ -33,7 +33,7 @@ const createWorldCoreSlice: StateCreator<WorldStoreState, [], [], WorldCoreState
 	...initialWorldState(),
 	claimMilestone: milestoneId => {
 		const milestone = MILESTONES.find(candidate => candidate.id === milestoneId);
-		if (!milestone || get().claimedMilestones.includes(milestoneId) || get().resourceStore.totalAllTime.energy.lt(milestone.energy)) return false;
+		if (!milestone || get().claimedMilestones.includes(milestoneId) || worldMilestone(get()) < milestoneId) return false;
 		get().resourceStore.addResource('shards', milestone.shards);
 		set(state => ({ claimedMilestones: [...state.claimedMilestones, milestoneId] }));
 		return true;

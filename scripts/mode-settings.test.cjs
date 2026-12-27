@@ -10,7 +10,8 @@ const alive = () => stores.world.getState().resourceStore.dragon.isAlive;
 beforeEach(() => {
 	for (const store of Object.values(stores)) store.setState(store.getInitialState(), true);
 	stores.world.getState().dragonStore.spawnDragon('Nova');
-	stores.production.getState().updateUnlockState({ milestone: 3 });
+	stores.world.getState().resourceStore.addResource('energy', 100_000);
+	stores.world.getState().resourceStore.setDragon({ ageDays: 50 / 1440 });
 });
 
 // Step through each real settings prompt before allowing its callback to run.

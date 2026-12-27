@@ -1,3 +1,4 @@
+import type { ResourceStoreState } from '@/store/store-world/createResourceSlice';
 import { decimal, type DecimalSource } from '@/utils/decimal';
 
 export interface MilestoneDefinition {
@@ -85,4 +86,25 @@ export function milestoneProgress(total: DecimalSource, next: MilestoneDefinitio
 	if (energy.lte(start)) return 0;
 	if (energy.gte(next.energy)) return 100;
 	return 100 * (energy.log10() - start.log10()) / (decimal(next.energy).log10() - start.log10());
+}
+
+// Let new systems arrive with the hatchling. All income continues to compound.
+// Dragon age also advances during simulated time away. Returning saves keep earned discoveries.
+const discoveryMinutes = [0, 0, 25, 50, 75, 100, 125, 150, 200] as const;
+export const ageForDiscovery = (milestone: number) => discoveryMinutes[Math.min(milestone, discoveryMinutes.length - 1)] ?? 0;
+
+type DiscoveryState = Pick<ResourceStoreState, 'dragon' | 'totalAllTime' | 'legacyMilestone'>;
+export function worldMilestone({ resourceStore }: { resourceStore: DiscoveryState }) {
+	const earned = milestoneForEnergy(resourceStore.totalAllTime.energy);
+	const age = resourceStore.dragon.ageDays * 1440 + 1e-7;
+	if (age >= ageForDiscovery(earned) || earned <= resourceStore.legacyMilestone) return earned;
+	const next = discoveryMinutes.findIndex(minutes => age < minutes);
+	return Math.max(resourceStore.legacyMilestone, next - 1);
+}
+
+export function discoveryProgress(resources: DiscoveryState, next: MilestoneDefinition) {
+	const goal = ageForDiscovery(next.id);
+	const energy = milestoneProgress(resources.totalAllTime.energy, next);
+	if (!goal || next.id <= resources.legacyMilestone) return energy;
+	return Math.min(energy, resources.dragon.ageDays * 1440 / goal * 100);
 }

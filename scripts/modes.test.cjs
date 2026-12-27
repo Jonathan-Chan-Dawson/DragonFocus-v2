@@ -27,6 +27,7 @@ function reload(store, edit = () => {}) {
 }
 
 function select(mode) {
+	wallet().setDragon({ ageDays: 200 / 1440 });
 	wallet().addResource('energy', 100_000);
 	assert.ok(options().setGameMode(mode));
 }
@@ -48,10 +49,14 @@ test('milestones gate modes and a timer cannot unlock Normal early', () => {
 	assert.equal(options().setGameMode('hard'), false);
 	assert.equal(options().setGameMode('lock-in'), false);
 	wallet().addResource('energy', 9000);
+	assert.equal(options().setGameMode('hard'), false);
+	wallet().setDragon({ ageDays: 25 / 1440 });
 	assert.ok(options().setGameMode('hard'));
 	assert.ok(options().setGameMode('lock-in'));
 	assert.equal(options().setGameMode('hard-plus'), false);
 	wallet().addResource('energy', 90_000);
+	assert.equal(options().setGameMode('hard-plus'), false);
+	wallet().setDragon({ ageDays: 50 / 1440 });
 	assert.ok(options().setGameMode('hard-plus'));
 });
 

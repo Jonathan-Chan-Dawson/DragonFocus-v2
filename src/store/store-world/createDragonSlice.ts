@@ -3,7 +3,7 @@ import { earthClickPopulationGain } from '@/data/calculations/formula-game';
 import { canPayToCalm } from '@/data/calculations/formula-resources';
 import { calculateProgressionPreview } from '@/data/calculations/progression-preview';
 import { DRAGON_QUOTES } from '@/data/statistics-data/dragon-quotes';
-import { milestoneForEnergy } from '@/data/world-data/milestones';
+import { worldMilestone } from '@/data/world-data/milestones';
 import type { DragonFuryBand, DragonState } from '@/types/world.types';
 import { decimal } from '@/utils/decimal';
 import { useOnlineProgressStore } from '../store-online-progress/_useOnlineProgressStore';
@@ -150,7 +150,7 @@ export const createDragonSlice: WorldSlice<'dragonStore'> = (set, get) => {
 			resources.addResource('energy', bonus);
 			energy = energy.plus(bonus);
 		}
-		const milestone = milestoneForEnergy(getRoot().resourceStore.totalAllTime.energy);
+		const milestone = worldMilestone(getRoot());
 		const production = useProductionStore.getState();
 		if (milestone !== production.unlockState.milestone) production.updateUnlockState({ milestone });
 		const quote = DRAGON_QUOTES[Math.floor(Math.random() * DRAGON_QUOTES.length)];

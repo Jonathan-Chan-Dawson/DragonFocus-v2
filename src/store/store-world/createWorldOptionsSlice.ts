@@ -1,7 +1,6 @@
 import { WORLD_CONSTANTS } from '@/constants/world.constants';
-import { milestoneForEnergy } from '@/data/world-data/milestones';
+import { worldMilestone } from '@/data/world-data/milestones';
 import type { AppActivity, GameMode, NexusSettingKey, NexusSettings } from '@/types/world.types';
-import { useProductionStore } from '../store-production/_useProductionStore';
 import { useProductivityStore } from '../store-productivity/_useProductivityStore';
 import { scopeNestedSlice } from '../nested-slice';
 import type { WorldSlice, WorldStoreState } from './_useWorldStore';
@@ -78,7 +77,7 @@ export const hydrateWorldOptions = (stored: Partial<WorldOptionsStoreState> | un
 /** User-controlled world settings are isolated from volatile simulation state. */
 export const createWorldOptionsSlice: WorldSlice<'optionsStore'> = (set, get) => {
 	const { setSlice, getSlice, getRoot } = scopeNestedSlice<WorldStoreState, 'optionsStore', WorldOptionsStoreState>('optionsStore', set, get);
-	const milestone = () => Math.max(useProductionStore.getState().unlockState.milestone, milestoneForEnergy(getRoot().resourceStore.totalAllTime.energy));
+	const milestone = () => worldMilestone(getRoot());
 
 	return {
 		optionsStore: {

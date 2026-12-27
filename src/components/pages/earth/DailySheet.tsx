@@ -2,7 +2,7 @@ import { ShellIcon, type ShellIconName } from '@/components/app-shell/ShellIcon'
 import { CuePressable } from '@/components/ui/CuePressable';
 import { ActionButton, SectionTitle, uiStyles } from '@/components/ui/DragonUI';
 import { appFonts, dragonTheme } from '@/constants/dragon-theme';
-import { milestoneForEnergy } from '@/data/world-data/milestones';
+import { worldMilestone } from '@/data/world-data/milestones';
 import { useProductivityStore } from '@/store/store-productivity/_useProductivityStore';
 import { useWorldStore } from '@/store/store-world/_useWorldStore';
 import { useAppStore } from '@/store/useAppStore';
@@ -21,7 +21,7 @@ export function DailySheet({ open, close, seconds, available, pending }: {
 	const survey = useProductivityStore(state => state.surveys);
 	const running = useProductivityStore(state => state.pomodoro.status !== 'idle');
 	const mode = useWorldStore(state => state.optionsStore.gameMode);
-	const milestone = useWorldStore(state => state.dragonStore.dragonSpawned ? milestoneForEnergy(state.resourceStore.totalAllTime.energy) : 0);
+	const milestone = useWorldStore(state => state.dragonStore.dragonSpawned ? worldMilestone(state) : 0);
 	const checkInRequired = useAppStore(state => state.requireDailyCheckIn);
 	const checkOutRequired = useAppStore(state => state.requireDailyCheckOut);
 	const insets = useSafeAreaInsets();

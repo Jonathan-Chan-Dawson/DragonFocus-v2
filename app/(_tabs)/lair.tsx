@@ -20,7 +20,7 @@ import { canPayToCalm } from '@/data/calculations/formula-resources';
 import { currentAppActivity } from '@/data/calculations/progression-preview';
 import { goalMultiplierValue, goalMultiplierXpRequirement } from '@/data/calculations/formula-goal-multipliers';
 import { AMPLIFIERS, AMPLIFIER_EFFICIENCY_UPGRADES, AMPLIFIER_UNLOCK_LEVEL, ARMAGEDDON_MONUMENTS, CRIMSON_HEART_UPGRADES, DEITIES, FORGES, PRODUCERS, PRODUCER_GLOBAL_UPGRADES, PRODUCER_UPGRADES, RESPEC_POWERS, SPECIAL_GENERATORS, TITANS, TRANSCENSION_MONUMENTS } from '@/data/production-data';
-import { milestoneForEnergy, milestoneLabel } from '@/data/world-data/milestones';
+import { worldMilestone, milestoneLabel } from '@/data/world-data/milestones';
 import { fleetContributions } from '@/store/store-online-progress/createEnergyOnlineSlice';
 import { FleetSummary, FleetMetrics } from '@/components/pages/lair/FleetMetrics';
 import { usePrestigeStore } from '@/store/store-prestige/_usePrestigeStore';
@@ -51,7 +51,7 @@ import { useShallow } from 'zustand/react/shallow';
 const { colors } = dragonTheme;
 export default function LairRoute() {
 	const params = useLocalSearchParams<{ tab?: LairTab }>();
-	const milestone = milestoneForEnergy(useWorldStore(state => state.resourceStore.totalAllTime.energy));
+	const milestone = useWorldStore(worldMilestone);
 	const tab = LAIR_TABS.find(item => item.id === params.tab)?.id ?? 'nexus';
 	const setTab = (next: LairTab) => router.setParams({ tab: next });
 	const requiredMilestone = LAIR_TABS.find(candidate => candidate.id === tab)?.unlockMilestone ?? 0;
@@ -97,7 +97,7 @@ export default function LairRoute() {
 
 
 function Production() {
-	const milestone = milestoneForEnergy(useWorldStore(state => state.resourceStore.totalAllTime.energy));
+	const milestone = useWorldStore(worldMilestone);
 	const goalMultiplier = useProductionStore(state => state.goalMultiplierStore.getProductionMultiplier());
 	const [tab, setTab] = useState<ProductionTab>('producers');
 	const requiredMilestone = PRODUCTION_TABS.find(candidate => candidate.id === tab)?.unlockMilestone ?? 0;
@@ -464,7 +464,7 @@ function CrimsonHeart() {
 }
 
 function SpecialProduction() {
-	const milestone = milestoneForEnergy(useWorldStore(state => state.resourceStore.totalAllTime.energy));
+	const milestone = useWorldStore(worldMilestone);
 	const [tab, setTab] = useState<SpecialProductionTab>('generation');
 	const requiredMilestone = SPECIAL_PRODUCTION_TABS.find(candidate => candidate.id === tab)?.unlockMilestone ?? 0;
 	return (
@@ -592,7 +592,7 @@ const modeCopyLabel = (mode: SpellConversionMode) => ({
 
 function Upgrades() {
 	const [tab, setTab] = useState<UpgradeTab>('amplifier');
-	const milestone = milestoneForEnergy(useWorldStore(state => state.resourceStore.totalAllTime.energy));
+	const milestone = useWorldStore(worldMilestone);
 	const requiredMilestone = UPGRADE_TABS.find(candidate => candidate.id === tab)?.unlockMilestone ?? 0;
 	const mnemosyne = useProductionStore(state => state.levels.mnemosyne ?? 0);
 	const producerTypeOne = [...PRODUCER_UPGRADES.filter(item => item.id.endsWith('-core-upgrade')), ...PRODUCER_GLOBAL_UPGRADES];
@@ -643,7 +643,7 @@ function Evolution() {
 
 function Prestige() {
 	const [selected, setTab] = useState<PrestigeTab>('armageddon');
-	const milestone = milestoneForEnergy(useWorldStore(state => state.resourceStore.totalAllTime.energy));
+	const milestone = useWorldStore(worldMilestone);
 	const veteran = usePrestigeStore(state => state.transcensionCount > 0);
 	const available = PRESTIGE_TABS.filter(item => veteran || item.unlockMilestone <= milestone);
 	const tab = available.find(item => item.id === selected)?.id ?? 'armageddon';

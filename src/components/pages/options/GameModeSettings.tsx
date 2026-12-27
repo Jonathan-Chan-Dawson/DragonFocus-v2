@@ -4,8 +4,7 @@ import { CuePressable } from '@/components/ui/CuePressable';
 import { ActionButton, Card, SectionTitle, uiStyles } from '@/components/ui/DragonUI';
 import { appFonts, dragonTheme } from '@/constants/dragon-theme';
 import { WORLD_CONSTANTS } from '@/constants/world.constants';
-import { milestoneForEnergy } from '@/data/world-data/milestones';
-import { useProductionStore } from '@/store/store-production/_useProductionStore';
+import { worldMilestone } from '@/data/world-data/milestones';
 import type { WorldOptionsStoreState } from '@/store/store-world/createWorldOptionsSlice';
 import { useWorldStore } from '@/store/store-world/_useWorldStore';
 import type { GameMode } from '@/types/world.types';
@@ -31,9 +30,7 @@ export function GameModeSettings() {
 	const compact = width < 370 * fontScale;
 	const world = useWorldStore(state => state.optionsStore);
 	const alive = useWorldStore(state => state.resourceStore.dragon.isAlive);
-	const unlocked = useProductionStore(state => state.unlockState.milestone);
-	const earned = useWorldStore(state => milestoneForEnergy(state.resourceStore.totalAllTime.energy));
-	const milestone = Math.max(unlocked, earned);
+	const milestone = useWorldStore(worldMilestone);
 	const committed = alive && world.lastNonLockInMode === 'hard-plus';
 	const nuclear = world.gameModeTimerNuclear;
 	const lockIn = world.gameMode === 'lock-in';
@@ -42,7 +39,7 @@ export function GameModeSettings() {
 	return (
 		<>
 			<Card>
-				<SectionTitle title={`${current} is active`} detail="Multipliers apply to the Crimson Heart and harvest XP. They also affect Fury gain and cap unless Fury is paused." />
+				<SectionTitle title={`${current} is active`} detail="Multipliers affect the Heart, harvest XP and Dark Energy. Fury gain and cap scale too, unless paused." />
 				{committed && <Text style={styles.notice}>{hardPlusRule}</Text>}
 				{!alive && <Text style={styles.notice}>Revive your dragon to change modes or start a timer.</Text>}
 				{world.gameModeEndsAt && (

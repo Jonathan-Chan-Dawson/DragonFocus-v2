@@ -77,9 +77,9 @@ export const TUTORIAL_CHAPTERS: readonly Chapter[] = [
 		steps: [
 			['Spend freely', 'Milestones count every Energy you earn. Buying a building never moves the bar backward.'],
 			['Find the next unlock', 'The Nexus shows your next reward. Reach 50 for Build, 200 for Dark Energy and 500 for the Hoard.'],
-			['Keep the Shards', 'Each milestone pays once. A big jump earns the rewards for every milestone you cross.'],
+			['Keep the Shards', 'Energy keeps growing while your dragon matures. M2 opens at hatching. Check the next age and Energy targets in the Nexus.'],
 		],
-		detail: ['Why does the bar move unevenly?', 'After 50 Energy, each tenfold gain covers the same distance within a milestone. The numbers show your exact target.'],
+		detail: ['Why does the bar move unevenly?', 'The bar tracks both lifetime Energy and dragon age. Your dragon keeps growing while you focus. Every milestone pays Shards once.'],
 	},
 	{
 		id: 'fury', icon: 'shield', label: 'Fury & Population', title: 'Calm your dragon',

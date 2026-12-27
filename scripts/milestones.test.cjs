@@ -30,6 +30,7 @@ test('an old claim still counts and new deep milestones pay only once across rel
 	const store = stores.world;
 	const world = store.getState;
 	const { merge, partialize } = store.persist.getOptions();
+	world().resourceStore.setDragon({ ageDays: 200 / 1440 });
 	world().resourceStore.addResource('energy', '1e444');
 	const save = partialize(world());
 	store.setState(merge({ ...save, claimedMilestones: [0, 1, 50] }, store.getInitialState()), true);

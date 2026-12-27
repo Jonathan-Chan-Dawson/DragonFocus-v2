@@ -9,7 +9,7 @@ import { EffectsPanel } from '@/components/app-shell/EffectsPanel';
 import { NewsBar } from '@/components/app-shell/NewsBar';
 import { SecondaryPanel, type PanelMode } from '@/components/app-shell/SecondaryPanel';
 import { appFonts, dragonTheme } from '@/constants/dragon-theme';
-import { MILESTONES, milestoneLabel, milestoneForEnergy, milestoneProgress } from '@/data/world-data/milestones';
+import { MILESTONES, milestoneLabel, worldMilestone, discoveryProgress } from '@/data/world-data/milestones';
 import { useWorldStore } from '@/store/store-world/_useWorldStore';
 import { useAppStore } from '@/store/useAppStore';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -42,7 +42,7 @@ const panelChoices: { id: PanelMode; label: string; milestone: number }[] = [
 ];
 
 export function DragonAppScreen({ title, panel, children, scrollProps, simple }: PropsWithChildren<{ title: string; simple?: boolean; panel: PanelMode; scrollProps?: ScrollViewProps }>) {
-	const milestone = useWorldStore(state => milestoneForEnergy(state.resourceStore.totalAllTime.energy));
+	const milestone = useWorldStore(worldMilestone);
 	const backgroundStyle = useAppStore(state => state.backgroundStyle);
 	const brightness = useAppStore(state => state.brightness);
 	const weatherEffects = useAppStore(state => state.weatherEffects);
@@ -155,7 +155,7 @@ function DashboardHeader({ title, milestone, expanded, onMenu, onToggle }: {
 	const energy = useWorldStore(state => formatDecimal(state.resourceStore.resources.energy, 2, 'short'));
 	const shards = useWorldStore(state => formatDecimal(state.resourceStore.resources.shards, 2, 'short'));
 	const next = MILESTONES.find(item => item.id > milestone);
-	const percent = useWorldStore(state => next ? milestoneProgress(state.resourceStore.totalAllTime.energy, next) : 100);
+	const percent = useWorldStore(state => next ? discoveryProgress(state.resourceStore, next) : 100);
 	return (
 		<View style={styles.header}>
 			<View style={styles.headerInner}>
@@ -184,7 +184,7 @@ function DashboardHeader({ title, milestone, expanded, onMenu, onToggle }: {
 					<ShellIcon name={expanded ? 'up' : 'down'} color={colors.gold} size={15} />
 				</CuePressable>}
 			</View>
-			{!lockedIn && <View accessibilityRole="progressbar" accessibilityLabel="Progress through current Energy milestone"
+			{!lockedIn && <View accessibilityRole="progressbar" accessibilityLabel="Progress toward next discovery"
 				accessibilityValue={{ min: 0, max: 100, now: Math.round(percent) }} style={styles.track}>
 				<View style={{ width: `${percent}%`, height: 2, backgroundColor: colors.gold }} />
 			</View>}

@@ -2,7 +2,7 @@ import { WORLD_CONSTANTS } from '@/constants/world.constants';
 import { armageddonPower, naturalPopulationScale } from '@/data/calculations/formula-game';
 import { calculateAverageCrimsonHeartCharge, calculateFuryChange, calculateShieldAbsorption, calculateTimedSpellMultiplier, calculateTitanomachyMultiplier, isFuryPaused } from '@/data/calculations/formula-resources';
 import { SPECIAL_GENERATORS } from '@/data/production-data';
-import { milestoneForEnergy } from '@/data/world-data/milestones';
+import { worldMilestone } from '@/data/world-data/milestones';
 import type { ActiveSpell, AppActivity, Spell } from '@/types/world.types';
 import { decimal, decimalMax, decimalMin } from '@/utils/decimal';
 import { useOfflineProgressStore } from '../store-offline-progress/_useOfflineProgressStore';
@@ -53,7 +53,7 @@ const refreshUnlockState = () => {
 	const prestige = usePrestigeStore.getState();
 	const completed = [...goals.completed, ...goals.archived];
 	useProductionStore.getState().updateUnlockState({
-		milestone: milestoneForEnergy(resources.totalAllTime.energy),
+		milestone: worldMilestone({ resourceStore: resources }),
 		completedGoals: stats.totalGoalsCompleted,
 		completedHabits: completed.filter(goal => goal.type === 'habit').length,
 		completedTasks: completed.filter(goal => goal.type === 'task').length,
@@ -104,7 +104,7 @@ export const createOnlineTickSlice: OnlineProgressSlice<'tickWorld' | 'giveOffli
 		const stats = useStatsStore.getState();
 
 		// Goal multipliers use the milestone already earned when the interval starts.
-		const milestone = milestoneForEnergy(resources.totalAllTime.energy);
+		const milestone = worldMilestone({ resourceStore: resources });
 		if (production.unlockState.milestone !== milestone) production.updateUnlockState({ milestone });
 
 		if (!dragon.dragonSpawned || !resources.dragon.isAlive) {

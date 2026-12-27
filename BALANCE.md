@@ -87,3 +87,26 @@ Armageddon appears at Milestone 5. Each run needs 100M Energy, 1K Dark Energy an
 Transcension appears at Milestone 8 (1 quadrillion lifetime Energy). Players who already transcended retain access. Each era needs two Armageddons and 25K Dark Energy. After the last Armageddon, earn 1T Energy in a single run. Another Armageddon restarts that rebuild. There is no waiting period.
 
 The UI and store share the gates in [progression.ts](src/store/store-prestige/progression.ts). The preview uses the live payout calculation. Population and earnings can change while the confirmation is open. Run `node --test scripts/prestige.test.cjs` to check the boundaries.
+
+## Balance 2 · first discoveries
+
+The first five minutes can still buy four Solar Panels. Keep every Energy threshold, price, multiplier and the five-point-per-second idle Heart drain. Give the hatchling time to grow before the next cluster of features arrives.
+
+| Discovery | Lifetime Energy | Minimum dragon age |
+| --- | ---: | ---: |
+| Heart and production | 50 | None |
+| M1 · Amplifiers, Normal and Invincible | 1K | None |
+| M2 · Producer upgrades, Hard and Lock-In | 10K | 25 minutes |
+| M3 · Goal multipliers and Hard+ | 100K | 50 minutes |
+| M4 | 1M | 75 minutes |
+| M5 · Armageddon | 100M | 100 minutes |
+| M6 / M7 | 10B / 1T | 125 / 150 minutes |
+| M8 · Transcension | 1e15 | 200 minutes |
+
+Dragon age follows the simulation, including credited offline time and existing age boosts. Saved focus minutes have no separate quota. Energy above the next target still compounds. The Nexus shows both requirements. Saves from before this experiment keep the milestones their lifetime total already earned. The original run and era requirements for prestige still apply.
+
+Run `node scripts/simulate-discovery.cjs` to compare the Energy-only milestone with the discovery reached in the same run.
+
+A fresh-save simulation started with 50 dragon taps and bought up to ten affordable Solar Panels, Wind Turbines or early Amplifiers every ten seconds during a Pomodoro. At ten minutes both builds earned 3.06B Energy. The original opened M5 and the experiment opened M1. With shopping between five-minute sessions, both earned 211.4M Energy and reached M5 at 100 minutes. Four 25-minute sessions with purchases between sessions reached M3 in both builds. These are controlled examples, not estimates for every player.
+
+Watch for an excessive wait after the Energy goal is met. If players have no meaningful next action, shorten the age intervals before changing producer economics.

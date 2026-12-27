@@ -14,7 +14,7 @@ import { GoalBoard } from '@/components/pages/earth/GoalBoard';
 import { dragonTheme } from '@/constants/dragon-theme';
 import { calculateProgressionPreview } from '@/data/calculations/progression-preview';
 import { EARTH_CLICKERS, POMODORO_BOOST_UPGRADES } from '@/data/production-data';
-import { milestoneForEnergy, milestoneLabel } from '@/data/world-data/milestones';
+import { worldMilestone, milestoneLabel } from '@/data/world-data/milestones';
 import { useOfflineProgressStore } from '@/store/store-offline-progress/_useOfflineProgressStore';
 import { useProductionSpecialStore } from '@/store/store-production-special/_useProductionSpecialStore';
 import { useProductionStore } from '@/store/store-production/_useProductionStore';
@@ -35,12 +35,21 @@ const { colors } = dragonTheme;
 export default function EarthRoute() {
 	const params = useLocalSearchParams<{ tab?: EarthTab; pillar?: string }>();
 	const lockIn = useWorldStore(state => state.optionsStore.gameMode === 'lock-in');
-	const milestone = useWorldStore(state => state.dragonStore.dragonSpawned && !lockIn ? milestoneForEnergy(state.resourceStore.totalAllTime.energy) : 0);
+	const milestone = useWorldStore(state => state.dragonStore.dragonSpawned && !lockIn ? worldMilestone(state) : 0);
 	const hasHarvestableGoals = useProductivityStore(state => state.goals.pendingHarvestIds.length > 0);
+	const hasHistory = useProductivityStore(state => state.goals.completed.length + state.goals.archived.length > 0);
+	const hasSurvey = useProductivityStore(state => state.surveys.checkInCompleted || state.surveys.checkOutCompleted);
 	const command = EARTH_TABS.find(item => item.id === 'command')!;
 	const worldAvailable = milestone >= command.unlockMilestone;
 	// Command is a section of Today. Old bookmarks still reach the world controls.
-	const tabs = EARTH_TABS.filter(item => item.id !== 'command' && (!lockIn || item.id !== 'hoard')).map(item => {
+	const tabs = EARTH_TABS.filter(item => {
+		if (item.id === 'command' || (lockIn && item.id === 'hoard')) return false;
+		// Keep every tool reachable from the globe or Planner, including direct links.
+		if (item.id === params.tab) return true;
+		if (item.id === 'finished') return hasHistory || hasHarvestableGoals || worldAvailable;
+		if (item.id === 'surveys') return hasSurvey || worldAvailable || lockIn;
+		return true;
+	}).map(item => {
 		if (item.id === 'today' && worldAvailable) return { ...item, noticeId: command.noticeId };
 		if (item.id !== 'finished') return item;
 		return lockIn ? { ...item, label: 'Completed goals', short: 'Done', icon: 'check' as const, noticeId: undefined }

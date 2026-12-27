@@ -9,7 +9,7 @@ import { useWorldStore } from '@/store/store-world/_useWorldStore';
 import { useAppStore } from '@/store/useAppStore';
 import { useShallow } from 'zustand/react/shallow';
 import { hasUnvisitedPageInSection } from '@/data/world-data/page-unlocks';
-import { milestoneForEnergy } from '@/data/world-data/milestones';
+import { worldMilestone } from '@/data/world-data/milestones';
 
 export default function TabLayout() {
 	const { width } = useWindowDimensions();
@@ -17,13 +17,13 @@ export default function TabLayout() {
 	const entered = useAppStore(state => state.hasEntered);
 	const focusSessionActive = useProductivityStore(state => state.pomodoro.status !== 'idle');
 	const hasHarvestableGoals = useProductivityStore(state => state.goals.pendingHarvestIds.length > 0);
-	const { dragonSpawned, totalEnergy } = useWorldStore(useShallow(state => ({ dragonSpawned: state.dragonStore.dragonSpawned, totalEnergy: state.resourceStore.totalAllTime.energy })));
+	const dragonSpawned = useWorldStore(state => state.dragonStore.dragonSpawned);
 	const { noticesInitialized, seenNoticeIds, dismissNotice } = useAppStore(useShallow(state => ({
 		noticesInitialized: state.pageUnlockNoticesInitialized,
 		seenNoticeIds: state.seenPageUnlockNoticeIds,
 		dismissNotice: state.dismissPageUnlockNotice,
 	})));
-	const milestone = milestoneForEnergy(totalEnergy);
+	const milestone = useWorldStore(worldMilestone);
 	const lockedIn = useWorldStore(state => state.optionsStore.gameMode === 'lock-in');
 	const scrollsUnlocked = !lockedIn && dragonSpawned && milestone >= 1;
 	const earthWarning = (hasHarvestableGoals || noticesInitialized && hasUnvisitedPageInSection('earth', milestone, dragonSpawned, seenNoticeIds));

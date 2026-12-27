@@ -8,7 +8,7 @@ import { appFonts, dragonTheme } from '@/constants/dragon-theme';
 import { WORLD_CONSTANTS } from '@/constants/world.constants';
 import { calculateAverageCrimsonHeartCharge, calculateFuryChange } from '@/data/calculations/formula-resources';
 import { calculateProgressionPreview } from '@/data/calculations/progression-preview';
-import { milestoneForEnergy, milestoneLabel } from '@/data/world-data/milestones';
+import { worldMilestone, milestoneLabel } from '@/data/world-data/milestones';
 import { SPELL_SIZES } from '@/data/world-data/spells';
 import { useOfflineProgressStore } from '@/store/store-offline-progress/_useOfflineProgressStore';
 
@@ -71,13 +71,13 @@ export function SecondaryPanel({ mode, configure }: { mode: PanelMode; configure
 	const configuredActivity = useWorldStore(state => state.optionsStore.activity);
 	const furyBand = getFuryBand();
 	const furyStage = displayFuryStage(furyBand, angerShields);
-	const milestone = milestoneForEnergy(totalAllTime.energy);
+	const milestone = useWorldStore(worldMilestone);
 	const activity: AppActivity = pomodoroActivity(pomodoro, configuredActivity);
 	const activeGoalPressure = Math.max(0, goals.incompleteHabits.length - 20) + Math.max(0, goals.incompleteTasks.length - 20);
 	const heartTarget = mode === 'world' ? heart.getTargetCharge(activity) : 0;
 	const heartRate = heartTarget < heart.charge ? heart.getDischargeRate(activity) : heart.getChargeRate();
 	const averageHeart = mode === 'world' ? calculateAverageCrimsonHeartCharge(heart.charge, heartTarget, 3_600, heartRate) : 0;
-	const estimatedFuryPerHour = mode === 'world' ? calculateFuryChange(FURY_RATES[activity], WORLD_CONSTANTS.gameModes.furyMultiplier[gameMode], 3_600, activeGoalPressure, 1).times(Math.max(1, averageHeart)) : undefined;
+	const estimatedFuryPerHour = mode === 'world' && gameMode !== 'invincible' ? calculateFuryChange(FURY_RATES[activity], WORLD_CONSTANTS.gameModes.furyMultiplier[gameMode], 3_600, activeGoalPressure, 1).times(Math.max(1, averageHeart)) : undefined;
 	const progression = mode === 'population' || mode === 'resources' ? calculateProgressionPreview(heart.charge) : undefined;
 	const pendingGoals = mode === 'world' ? [...goals.completed, ...goals.specialHabits.filter(goal => goal.status === 'completed')].filter(goal => goals.pendingHarvestIds.includes(goal.id)) : [];
 	const offlineSeconds = offline.offAppSeconds + offline.allowedAppSeconds + offline.blockedAppSeconds;
@@ -114,7 +114,7 @@ export function SecondaryPanel({ mode, configure }: { mode: PanelMode; configure
 	: [
 			...(milestone >= 0.25 ? [
 				{ id: 'milestone', label: 'Milestone', value: milestoneLabel(milestone), icon: 'trophy', color: colors.gold, description: 'Lifetime Energy unlocks new features and Shards. Spending it won’t set you back.' },
-				{ id: 'fury', label: 'Fury Trend', value: `${estimatedFuryPerHour!.gte(0) ? '+' : ''}${formatDecimal(estimatedFuryPerHour!)} / hr`, icon: 'fire', color: colors.crimsonBright, description: `The dragon is currently ${furyStage}. This estimate assumes ${activityLabel(activity)} and factors in Heart speed, game mode and active goals.` },
+				{ id: 'fury', label: 'Fury Trend', value: estimatedFuryPerHour ? `${estimatedFuryPerHour.gte(0) ? '+' : ''}${formatDecimal(estimatedFuryPerHour)} / hr` : 'Paused', icon: 'fire', color: colors.crimsonBright, description: `The dragon is currently ${furyStage}. This estimate assumes ${activityLabel(activity)} and factors in Heart speed, game mode and active goals.` },
 			] as const : []),
 			...(milestone >= 0.5 ? [
 				{ id: 'streak', label: 'Streak', value: `${surveys.checkInStreak} · ${surveys.checkOutStreak}`, icon: 'loop', color: colors.gold, description: `Survey streaks: ${surveys.checkInStreak} check-in and ${surveys.checkOutStreak} check-out. Complete the daily survey cycle to keep both streaks moving.` },

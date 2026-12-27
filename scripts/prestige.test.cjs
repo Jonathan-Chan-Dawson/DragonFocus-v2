@@ -14,6 +14,7 @@ const transcension = () => transcensionGate(wallet(), prestige());
 
 beforeEach(() => {
 	for (const store of Object.values(stores)) store.setState(store.getInitialState(), true);
+	wallet().setDragon({ ageDays: 200 / 1440 });
 });
 
 function blocked(action) {

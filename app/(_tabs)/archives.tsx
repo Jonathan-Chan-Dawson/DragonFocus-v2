@@ -9,7 +9,7 @@ import { DRAGON_PACT_BENEFITS, DRAGON_PACT_PRODUCTS } from '@/data/premium-data/
 import { ACHIEVEMENTS } from '@/data/statistics-data/achievements';
 import { bundleRewards, FIXED_MARKET_BUNDLES } from '@/data/world-data/black-market';
 import { SecretLogs } from '@/components/pages/archives/SecretLogs';
-import { milestoneForEnergy, milestoneLabel } from '@/data/world-data/milestones';
+import { worldMilestone, milestoneLabel } from '@/data/world-data/milestones';
 import { SPELL_SNACKBOXES } from '@/data/world-data/spell-snackboxes';
 import { usePremiumStore } from '@/store/store-premium/_usePremiumStore';
 import { useProductionSpecialStore } from '@/store/store-production-special/_useProductionSpecialStore';
@@ -29,9 +29,8 @@ export default function ArchivesRoute() {
 	const params = useLocalSearchParams<{ tab?: ArchiveTab }>();
 	const tab = ARCHIVE_TABS.find(item => item.id === params.tab)?.id ?? 'records';
 	const setTab = (next: ArchiveTab) => router.setParams({ tab: next });
-	const totalEnergy = useWorldStore(state => state.resourceStore.totalAllTime.energy);
 	const dragonSpawned = useWorldStore(state => state.dragonStore.dragonSpawned);
-	const milestone = milestoneForEnergy(totalEnergy);
+	const milestone = useWorldStore(worldMilestone);
 	const requiredMilestone = ARCHIVE_TABS.find(candidate => candidate.id === tab)?.unlockMilestone ?? 0;
 	const lockedIn = useWorldStore(state => state.optionsStore.gameMode === 'lock-in');
 	if (lockedIn) return <Redirect href="/(_tabs)/earth?tab=today" />;
@@ -206,7 +205,7 @@ function Chronicles() {
 function Records() {
 	const stats = useStatsStore();
 	const refreshAchievements = stats.refreshAchievements;
-	const milestone = milestoneForEnergy(useWorldStore(state => state.resourceStore.totalAllTime.energy));
+	const milestone = useWorldStore(worldMilestone);
 	const surveyStreaks = useProductivityStore(useShallow(state => ({ checkIn: state.surveys.checkInStreak, checkOut: state.surveys.checkOutStreak })));
 	const [subtab, setSubtab] = useState<'achievements' | 'statistics' | 'graveyard'>('achievements');
 	const [achievementFilter, setAchievementFilter] = useState<'all' | 'earned' | 'locked'>('all');

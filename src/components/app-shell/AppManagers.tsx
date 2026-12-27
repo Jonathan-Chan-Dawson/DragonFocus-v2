@@ -12,7 +12,7 @@ import { AppState, type AppStateStatus } from 'react-native';
 import { Modal, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { formatDecimal, setDefaultDecimalFormat } from '@/utils/decimal';
 import { GOVERNMENT_LOGS } from '@/data/world-data/government-logs';
-import { MILESTONES, milestoneForEnergy, milestoneLabel } from '@/data/world-data/milestones';
+import { MILESTONES, worldMilestone, milestoneLabel } from '@/data/world-data/milestones';
 import { dragonTheme } from '@/constants/dragon-theme';
 import { unlockedPageNoticeIds } from '@/data/world-data/page-unlocks';
 
@@ -92,8 +92,7 @@ export function AppManagers() {
 	const noticesInitialized = useAppStore(state => state.pageUnlockNoticesInitialized);
 	const dragonSpawned = useWorldStore(state => state.dragonStore.dragonSpawned);
 	const dragon = useWorldStore(state => state.resourceStore.dragon);
-	const totalEnergy = useWorldStore(state => state.resourceStore.totalAllTime.energy);
-	const milestone = milestoneForEnergy(totalEnergy);
+	const milestone = useWorldStore(worldMilestone);
 	const unlockStoresHydrated = useSyncExternalStore(subscribeHydration, hydrated, () => false);
 	const lockedIn = useWorldStore(state => state.optionsStore.gameMode === 'lock-in');
 	const specialReward = useProductivityStore(state => state.goals.specialRewardNotifications[0]);

@@ -151,6 +151,7 @@ test('saved calendar days stay put when the local time zone changes', t => {
 });
 
 test('history is bounded while lifetime work survives both prestige resets', () => {
+	stores.world.getState().resourceStore.setDragon({ ageDays: 200 / 1440 });
 	const older = { id: 'old', completedAt: new Date().toISOString(), date: localDay(new Date()), seconds: 1, mode: 'timer', goalIds: [] };
 	const focusHistory = Array.from({ length: FOCUS_HISTORY_LIMIT }, (_, i) => ({ ...older, id: String(i) }));
 	productivity.setState({ pomodoro: { ...timer(), focusHistory, completedSessionCount: FOCUS_HISTORY_LIMIT } });

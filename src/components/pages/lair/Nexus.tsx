@@ -11,7 +11,7 @@ import { dragonTheme } from '@/constants/dragon-theme';
 import { WORLD_CONSTANTS } from '@/constants/world.constants';
 import { calculateProgressionPreview } from '@/data/calculations/progression-preview';
 import { DRAGON_CLICKERS } from '@/data/production-data';
-import { MILESTONES, milestoneForEnergy } from '@/data/world-data/milestones';
+import { MILESTONES, worldMilestone } from '@/data/world-data/milestones';
 import { useProductionSpecialStore } from '@/store/store-production-special/_useProductionSpecialStore';
 import { useProductivityStore } from '@/store/store-productivity/_useProductivityStore';
 import { localDay } from '@/store/store-productivity/focus-history';
@@ -43,7 +43,7 @@ export function Nexus() {
 	const totalAllTimeEnergy = useWorldStore(state => state.resourceStore.totalAllTime.energy);
 	const dragon = useWorldStore(state => state.resourceStore.dragon);
 	const worldDragon = useWorldStore(state => state.dragonStore);
-	const currentMilestone = milestoneForEnergy(totalAllTimeEnergy);
+	const currentMilestone = useWorldStore(worldMilestone);
 	const nextMilestone = MILESTONES.find(candidate => candidate.id > currentMilestone);
 	const progression = calculateProgressionPreview(heartCharge);
 	const stage = WORLD_CONSTANTS.dragonStages.find(item => item.id === dragon.stage) ?? WORLD_CONSTANTS.dragonStages[0];

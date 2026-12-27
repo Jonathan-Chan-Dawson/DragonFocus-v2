@@ -3,7 +3,7 @@ import { CuePressable } from '@/components/ui/CuePressable';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { displayFuryStage } from '@/components/ui/fury-display';
 import { appFonts, dragonTheme } from '@/constants/dragon-theme';
-import { milestoneForEnergy } from '@/data/world-data/milestones';
+import { worldMilestone } from '@/data/world-data/milestones';
 import { useProductionSpecialStore } from '@/store/store-production-special/_useProductionSpecialStore';
 import { useWorldStore } from '@/store/store-world/_useWorldStore';
 import { formatDecimal } from '@/utils/decimal';
@@ -23,7 +23,7 @@ export function PrimaryMetricsPanel() {
 		angerShields: state.dragonStore.angerShields,
 		getFuryBand: state.dragonStore.getFuryBand,
 	})));
-	const milestone = milestoneForEnergy(useWorldStore(state => state.resourceStore.totalAllTime.energy));
+	const milestone = useWorldStore(worldMilestone);
 	const heart = useProductionSpecialStore(useShallow(state => ({ charge: state.crimsonHeart.charge, getMaximumCharge: state.crimsonHeart.getMaximumCharge })));
 	const [selectedId, setSelectedId] = useState<string>();
 	const furyStage = displayFuryStage(getFuryBand(), angerShields);
