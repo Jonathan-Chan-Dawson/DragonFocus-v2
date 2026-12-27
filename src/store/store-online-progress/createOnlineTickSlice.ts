@@ -60,6 +60,31 @@ const triggerDragonDeath = (reason: 'fury' | 'population') => {
 	useStatsStore.getState().recordDragonDeath({ name: resources.dragon.name, ageDays: resources.dragon.ageDays, stage: resources.dragon.stage, cause: reason === 'fury' ? 'Fury Supernova' : 'Population collapse', diedAt, respawnAt: 'Manual revival required' });
 };
 
+// Read fresh snapshots after income, age changes and any focus rewards for this interval.
+const refreshUnlockState = () => {
+	const { resourceStore: resources } = useWorldStore.getState();
+	const { goals } = useProductivityStore.getState();
+	const stats = useStatsStore.getState();
+	const prestige = usePrestigeStore.getState();
+	const completed = [...goals.completed, ...goals.archived];
+	useProductionStore.getState().updateUnlockState({
+		milestone: milestoneForEnergy(resources.totalAllTime.energy),
+		completedGoals: stats.totalGoalsCompleted,
+		completedHabits: completed.filter(goal => goal.type === 'habit').length,
+		completedTasks: completed.filter(goal => goal.type === 'task').length,
+		pomodoroMinutes: stats.pomodoroSeconds / 60,
+		pomodoroSessions: stats.pomodoroSessions,
+		population: resources.resources.population.toString(),
+		dragonAge: resources.dragon.ageDays,
+		darkEnergyEarned: resources.totalAllTime.darkEnergy.toString(),
+		plasmaEarned: resources.totalAllTime.plasma.toString(),
+		armageddons: prestige.armageddonCount,
+		transcensions: prestige.transcensionCount,
+		checkInCompleted: stats.checkIns > 0,
+		checkOutCompleted: stats.checkOuts > 0,
+	});
+};
+
 /** Coordinates one closed-form online or offline progression interval. */
 export const createOnlineTickSlice: OnlineProgressSlice<'tickWorld' | 'giveOfflineProgress' | 'reset'> = (set, get) => ({
 	tickWorld: (seconds = 1) => {
@@ -94,28 +119,16 @@ export const createOnlineTickSlice: OnlineProgressSlice<'tickWorld' | 'giveOffli
 		const goals = productivity.goals;
 		const stats = useStatsStore.getState();
 
-		production.updateUnlockState({
-			milestone: milestoneForEnergy(resources.totalAllTime.energy),
-			completedGoals: stats.totalGoalsCompleted,
-			completedHabits: [...goals.completed, ...goals.archived].filter(goal => goal.type === 'habit').length,
-			completedTasks: [...goals.completed, ...goals.archived].filter(goal => goal.type === 'task').length,
-			pomodoroMinutes: stats.pomodoroSeconds / 60,
-			pomodoroSessions: stats.pomodoroSessions,
-			population: resources.resources.population.toString(),
-			dragonAge: resources.dragon.ageDays,
-			darkEnergyEarned: resources.totalAllTime.darkEnergy.toString(),
-			plasmaEarned: resources.totalAllTime.plasma.toString(),
-			armageddons: prestige.armageddonCount,
-			transcensions: prestige.transcensionCount,
-			checkInCompleted: stats.checkIns > 0,
-			checkOutCompleted: stats.checkOuts > 0,
-		});
+		// Goal multipliers use the milestone already earned when the interval starts.
+		const milestone = milestoneForEnergy(resources.totalAllTime.energy);
+		if (production.unlockState.milestone !== milestone) production.updateUnlockState({ milestone });
 
 		if (!dragon.dragonSpawned || !resources.dragon.isAlive) {
 			special.spells.tickSpells(seconds);
 			special.incinerator.tick(seconds);
 			monuments.tickMonuments(seconds);
 			productivity.pomodoro.tick(seconds);
+			refreshUnlockState();
 			return;
 		}
 		if (resources.resources.population.lte(0)) {
@@ -125,6 +138,7 @@ export const createOnlineTickSlice: OnlineProgressSlice<'tickWorld' | 'giveOffli
 			special.incinerator.tick(seconds);
 			monuments.tickMonuments(seconds);
 			productivity.pomodoro.tick(seconds);
+			refreshUnlockState();
 			set({ lastTickAt: new Date().toISOString() });
 			return;
 		}
@@ -271,6 +285,7 @@ export const createOnlineTickSlice: OnlineProgressSlice<'tickWorld' | 'giveOffli
 		dragon.recordDragonAge(ageDays);
 		dragon.setAngerShields(nextShields);
 		if (!titanomachy || dragonDead) usePrestigeStore.getState().setTitanomachyActive(false);
+		refreshUnlockState();
 		set({ lastTickAt: new Date().toISOString() });
 	},
 	giveOfflineProgress: () => {

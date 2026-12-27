@@ -49,7 +49,7 @@ export const calculateProgressionPreview = (heartCharge: number): ProgressionPre
 		world.optionsStore.gameMode === 'lock-in' || activity === 'blocked-app';
 
 	const energyPerTick = energyBlocked ? decimal(0) : online
-		.calculateProducerEnergy(WORLD_CONSTANTS.resourceTickSeconds, 1, activity)
+		.calculateProducerEnergy(WORLD_CONSTANTS.resourceTickSeconds, titanomachyMultiplier, activity)
 		.times(online.calculateAmplification())
 		.times(production.goalMultiplierStore.getProductionMultiplier())
 		.times(online.calculateOtherEnergyMultipliers())

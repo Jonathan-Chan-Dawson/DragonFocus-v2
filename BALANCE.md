@@ -46,7 +46,33 @@ Five purchases still reveal the next amplifier permanently. The Paradox Infinity
 | Literal Black Hole Amplifier | 5e96 | 1e58 |
 | All-Consuming Void Singularity | 5e146 | 1e83 |
 
-The last milestone is at 1e146 lifetime Energy. The Singularity costs five times that in spendable Energy, leaving a purchase to pursue beyond milestone 50. Its former price was 5e440.
+Milestone 50 remains at 1e146 lifetime Energy. The Singularity costs five times that in spendable Energy. Its former price was 5e440.
+
+## Lifetime milestones and purchase bonuses
+
+All original Energy thresholds through M50 remain in place. The first step beyond the Void is M51 at 1e150. Each subsequent milestone requires a million times the previous lifetime total, reaching M100 at 1e444. Production continues beyond the last government file. The first progress bar measures taps linearly. Later bars show the orders of magnitude covered between two milestones, with the actual Energy totals alongside.
+
+| Milestone | Shards per new claim |
+| --- | ---: |
+| Opening quarters | 5 |
+| 1, 2, 3, 4 | 5, 10, 15, 20 |
+| 5 | 32 |
+| 6, 8, 9 | 64 |
+| 7 | 100 |
+| 10 and later multiples of five between decades | 128 |
+| Every tenth from 20 onward except 50 and 100 | 256 |
+| 50 and 100 | 500 and 1,000 |
+| Other milestones above 10 | 32 |
+
+Claims are permanent. Old saves keep earned Shards and cannot claim the same ID twice. New tiers pay even if one large gain crosses many thresholds.
+
+The shop shows each producer’s share of raw production and each amplifier’s share of the whole multiplier, including its starting ×1. These numbers include owned upgrades and quantity bonuses. A producer doubles every 25 levels and multiplies by an additional five every 500. Amplifiers triple at 100 and every 25 thereafter, with a further ×50 at multiples of 500. Reaching 500 therefore multiplies the quantity bonus by 10 for that producer or 150 for that amplifier. No ceiling or focus-time requirement is applied.
+
+To reproduce the basic comparison, spawn a dragon and spend 100 minutes in countdown sessions. After each timer allow one idle second and purchase up to ten of the cheapest available Solar Panels, Wind Turbines or first eight amplifiers. Four 25-minute sessions earned about 203K Energy and twenty 5-minute sessions earned 211M. More reinvestment opportunities still confer an advantage. This scenario excludes tasks, surveys, boosts and other purchases.
+
+Each level of Pantheon Resonance Field multiplies the Deity-Powered Fuser's output by 2 raised to the number of distinct summoned Olympians and Titans. In a test with 100 Fusers, one upgrade multiplied their output by 32 with five members, 1,024 with ten and 134,217,728 with all 27. A full Pantheon can therefore jump more than one late milestone if the Fuser supplies most of the Energy. These are isolated production tests. Time to reach a full Pantheon and M100 still needs playtesting.
+
+Run `node --test scripts/milestones.test.cjs scripts/contributions.test.cjs scripts/tick-rewards.test.cjs` for threshold, upgrade, purchase and timer checks.
 
 ## Refunds and saves
 

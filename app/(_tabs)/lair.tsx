@@ -17,11 +17,13 @@ import { styles } from '@/components/pages/lair/lair.styles';
 import { ActionButton, Card, Chip, EmptyState, PageIntro, ProgressBar, SectionTitle, Stat, TabStrip, uiStyles } from '@/components/ui/DragonUI';
 import { dragonTheme } from '@/constants/dragon-theme';
 import { WORLD_CONSTANTS } from '@/constants/world.constants';
-import { calculateProgressionPreview } from '@/data/calculations/progression-preview';
+import { calculateProgressionPreview, currentAppActivity } from '@/data/calculations/progression-preview';
 import { goalMultiplierValue, goalMultiplierXpRequirement } from '@/data/calculations/formula-goal-multipliers';
 import { AMPLIFIERS, AMPLIFIER_EFFICIENCY_UPGRADES, AMPLIFIER_UNLOCK_LEVEL, APOCALYPSE_BOOST_UPGRADES, ARMAGEDDON_MONUMENTS, CRIMSON_HEART_UPGRADES, DEITIES, DRAGON_CLICKERS, FORGES, PRODUCERS, PRODUCER_GLOBAL_UPGRADES, PRODUCER_UPGRADES, RESPEC_POWERS, SPECIAL_GENERATORS, TITANS, TRANSCENSION_MONUMENTS } from '@/data/production-data';
 import { MILESTONES, milestoneForEnergy, milestoneLabel } from '@/data/world-data/milestones';
-import { useOnlineProgressStore } from '@/store/store-online-progress/_useOnlineProgressStore';
+import { fleetContributions } from '@/store/store-online-progress/createEnergyOnlineSlice';
+import { FleetSummary, FleetMetrics } from '@/components/pages/lair/FleetMetrics';
+import { MilestonePreview } from '@/components/pages/lair/MilestonePreview';
 import { usePrestigeStore } from '@/store/store-prestige/_usePrestigeStore';
 import { APOCALYPSE_GOAL_REQUIREMENTS, apocalypseUnlockCost, previewArmageddon } from '@/store/store-prestige/createArmageddonSlice';
 import { calculateTranscensionRewards } from '@/store/store-prestige/createTrascensionSlice';
@@ -67,7 +69,7 @@ export default function LairRoute() {
 	const needsCheckIn = (checkInRequired || mode === 'hard' || mode === 'hard-plus') && !checkedIn;
 	const gated = surveyGateAvailable && tab !== 'nexus' && tab !== 'heart' && (needsCheckIn || checkOutRequired && !checkedOut);
 	return (
-		<DragonAppScreen title="Dragon's Lair" simple={tab === "nexus" && milestone < 0.25} panel={panel}>
+		<DragonAppScreen title="Dragon's Lair" simple={tab === "nexus" || tab === "production"} panel={panel}>
 			<TabStrip tabs={LAIR_TABS} value={tab} onChange={setTab} milestone={milestone} />
 			{milestone < requiredMilestone ?
 				<EmptyState icon="lock" title="Lair chamber sealed" description={`Unlocks at Milestone ${milestoneLabel(requiredMilestone)}.`} />
@@ -123,7 +125,7 @@ function Nexus() {
 				cue="gather"
 				accessibilityRole="button"
 				accessibilityLabel={`Gather Energy from ${dragon.name}, ${stage.label}. ${line ?? ''}`}
-				style={[styles.dragonStage, { paddingVertical: 12 }]}
+				style={styles.dragonStage}
 				onLayout={event => setStageWidth(event.nativeEvent.layout.width)}
 				onPress={event => {
 					const reward = worldDragon.clickDragon();
@@ -150,22 +152,21 @@ function Nexus() {
 						+{formatDecimal(clickFeedback.energy)} Energy{currentMilestone >= 0.25 ? ` · +${formatDecimal(clickFeedback.fury, 3)} Fury` : ''}
 					</Animated.Text>
 				:	null}
-				<Text style={styles.dragonName} numberOfLines={1} adjustsFontSizeToFit>{dragon.name}</Text>
-				<Text style={styles.dragonMeta}>
-					{stage.label}  ·  Tap to gather Energy
-				</Text>
-				{line && <Text style={[styles.dragonMeta, { color: colors.gold, textTransform: 'none', textAlign: 'center', fontSize: 14, paddingVertical: 5, maxWidth: '94%' }]}>“{line}”</Text>}
+				<View pointerEvents="none" style={styles.dragonCaption}>
+					<Text style={styles.dragonName} numberOfLines={1} adjustsFontSizeToFit>{dragon.name}</Text>
+					<Text style={styles.dragonMeta}>{stage.label}  ·  Tap to gather Energy</Text>
+					{line && <Text style={styles.dragonQuote}>“{line}”</Text>}
+				</View>
 			</CuePressable>
 			<DragonInsight />
 			<Card style={styles.energyHero}>
-				<SectionTitle title={nextMilestone ? "Next unlock" : "Energy production"} detail={nextMilestone ? [formatDecimal(totalAllTimeEnergy), formatDecimal(nextMilestone.energy)].join(" / ") + " lifetime Energy" : "All known milestones reached"} />
-				{nextMilestone && <ProgressBar value={totalAllTimeEnergy.div(nextMilestone.energy).times(100).toNumber()} label={"Milestone " + milestoneLabel(nextMilestone.id)} color={colors.gold} />}
+				<MilestonePreview next={nextMilestone} energy={totalAllTimeEnergy} />
 				{currentMilestone < 0.25 ?
 					<Text style={uiStyles.muted}>Unlock production and the Crimson Heart at 50 Energy. Tap your dragon or save a focus session for 10 Energy per full minute.</Text>
 				: progression.heartTicksPerSecond <= 0 ?
 					<View style={styles.heartWarning}>
-						<Text style={styles.heartWarningTitle}>Crimson Heart inactive</Text>
-						<Text style={styles.heartWarningText}>Heart is at 0% — passive Energy generation is paused.</Text>
+						<Text style={styles.heartWarningTitle}>Heart at rest</Text>
+						<Text style={styles.heartWarningText}>Start a focus session to power your buildings.</Text>
 					</View>
 				: 		<View style={styles.generationStats}>
 						<View style={styles.generationStat}>
@@ -204,46 +205,23 @@ function Nexus() {
 
 function Production() {
 	const milestone = milestoneForEnergy(useWorldStore(state => state.resourceStore.totalAllTime.energy));
-	const levels = useProductionStore(state => state.levels);
 	const goalMultiplier = useProductionStore(state => state.goalMultiplierStore.getProductionMultiplier());
-	const online = useOnlineProgressStore.getState();
-	const productionPerSecond = online.calculateProducerEnergy(1, 1, 'idle');
-	const amplification = online.calculateAmplification();
-	const energyPerSecond = productionPerSecond.times(amplification).times(online.calculateOtherEnergyMultipliers());
 	const [tab, setTab] = useState<ProductionTab>('producers');
 	const requiredMilestone = PRODUCTION_TABS.find(candidate => candidate.id === tab)?.unlockMilestone ?? 0;
 	const [quantity, setQuantity] = useState(1);
 	const items = tab === 'producers' ? PRODUCERS : AMPLIFIERS;
 	return (
 		<>
-			<PageIntro eyebrow="Energy systems" title="Production" description="Start with a Solar Panel. Amplifiers multiply output across your whole fleet." />
 			<TabStrip tabs={PRODUCTION_TABS} value={tab} onChange={setTab} milestone={milestone} />
 			{milestone < requiredMilestone ?
 				<EmptyState icon="lock" title="Production system sealed" description={`Unlocks at Milestone ${requiredMilestone}.`} />
 			:	<>
-			<Card accent="gold">
-				<SectionTitle
-					title={
-						tab === 'amplifiers' ? `⌁ ×${formatDecimal(amplification)} amplification`
-						: tab === 'goals' ?
-							`×${formatDecimal(goalMultiplier)} goal multiplier`
-						:	`${formatDecimal(energyPerSecond)} Energy/s`
-					}
-					detail={tab === 'producers' ? `${formatDecimal(productionPerSecond)} raw production/s · ${Object.values(levels).reduce((sum, level) => sum + level, 0)} total owned` : 'Section totals update live and include every currently active effect.'}
-				/>
-			</Card>
-			{tab === 'amplifiers' ? <DarkEnergyBalance detail="Used by Amplifier Efficiency upgrades in the Energy Upgrades chamber." /> : null}
-			{tab === 'goals' ? <DarkEnergyBalance detail="Spend 10 Dark Energy per archetype to link its multiplier to total Amplifier output until Transcension." /> : null}
-			{tab === 'goals' ? <GoalMultiplierList /> : <>
-					<Card>
-						<SectionTitle title="Purchase amount" detail="Sell returns half of the Energy purchase cost where selling is allowed." />
-						<View style={uiStyles.wrap}>
-							{[1, 10, 25, 100].map(amount => (
-								<Chip key={amount} label={`×${amount}`} selected={quantity === amount} onPress={() => setQuantity(amount)} />
-							))}
-							<Chip label="MAX" selected={quantity === 999} onPress={() => setQuantity(999)} />
-						</View>
-					</Card>
+			{tab === 'goals' ? <>
+				<DarkEnergyBalance detail={`×${formatDecimal(goalMultiplier)} from goals. Spend 10 Dark Energy per archetype to link its multiplier to Amplifiers until Transcension.`} />
+				<GoalMultiplierList />
+			</> : <>
+					<FleetSummary amplifier={tab === 'amplifiers'} quantity={quantity} select={setQuantity} />
+					{tab === 'amplifiers' && <DarkEnergyBalance detail="Upgrade Amplifier Efficiency with Dark Energy in Upgrades." />}
 					<ItemList items={items} quantity={quantity} />
 			</>}
 			</>}
@@ -349,6 +327,7 @@ function ItemList({ items, quantity = 1, revealSequentially = false, purchaseIte
 	const totalAllTime = useWorldStore(state => state.resourceStore.totalAllTime);
 	const [showEarlier, setShowEarlier] = useState(false);
 	const known = (id: string) => (store.levels[id] ?? 0) > 0 || store.unlockedItemIds.includes(id);
+	const contributions = items[0]?.kind === 'producer' || items[0]?.kind === 'amplifier' ? fleetContributions(currentAppActivity()) : undefined;
 	const discovery = items[0]?.kind === 'producer' ? producerDiscovery(items, store.isItemUnlocked, known) : undefined;
 	const firstLockedIndex = discovery ? -1 : items.findIndex(item => !store.isItemUnlocked(item.id));
 	const visibleItems = discovery ? discovery.active : revealSequentially
@@ -366,7 +345,7 @@ function ItemList({ items, quantity = 1, revealSequentially = false, purchaseIte
 			<View style={styles.blueprintHeader}>
 				<ItemIcon id={item.id} locked />
 				<View style={styles.blueprintCopy}>
-					<Text style={styles.lockedLabel}>{next ? 'NEXT DISCOVERY · LOCKED' : level ? 'LOCKED · LEVEL ' + formatDecimal(level, 0) : 'LOCKED'}</Text>
+					<Text style={styles.lockedLabel}>{next ? 'NEXT DISCOVERY · LOCKED' : level ? 'LOCKED · LEVEL ' + level.toLocaleString('en-US') : 'LOCKED'}</Text>
 					<Text style={styles.lockedName}>{next ? 'Unknown building' : item.name}</Text>
 				</View>
 			</View>
@@ -400,8 +379,6 @@ function ItemList({ items, quantity = 1, revealSequentially = false, purchaseIte
 				const forgedIds = forgeTarget === 'deity' ? store.forgedDeityIds : store.forgedTitanIds;
 				const forged = forgedIds.includes(item.id);
 				const forgeSlotsFull = !forged && forgedIds.length >= Math.min(3, forgeLevel);
-				const itemRate = item.kind === 'producer' && 'baseProduction' in item ? decimal(item.baseProduction).times(level) : decimal(0);
-				const itemAmplification = item.kind === 'amplifier' && 'amplification' in item ? decimal(item.amplification).times(level) : decimal(0);
 				return (
 					<Animated.View key={item.id} entering={FadeInDown.delay(Math.min(index * 25, 250))}>
 						<Card style={styles.itemCard}>
@@ -409,7 +386,7 @@ function ItemList({ items, quantity = 1, revealSequentially = false, purchaseIte
 								<ItemIcon id={item.id} />
 								<View style={styles.itemCopy}>
 									<Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={styles.itemLevel}>
-										LEVEL {formatDecimal(level, 0)}{item.maxLevel === undefined ? '' : ` / ${formatDecimal(item.maxLevel, 0)}`}
+										LEVEL {level.toLocaleString('en-US')}{item.maxLevel === undefined ? '' : ` / ${item.maxLevel.toLocaleString('en-US')}`}
 									</Text>
 									<Text style={styles.itemName}>
 										{progress && item.kind === 'producer' ? getProducerDisplayName(item as (typeof PRODUCERS)[number], progress) : item.name}
@@ -417,16 +394,8 @@ function ItemList({ items, quantity = 1, revealSequentially = false, purchaseIte
 									<Text style={uiStyles.muted}>
 										{item.description}
 									</Text>
-									{item.kind === 'producer' ?
-										<Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.62} style={styles.metric}>
-											Base · {formatDecimal(itemRate)} Energy / 100 ticks
-										</Text>
-									:	null}
-									{item.kind === 'amplifier' ?
-										<Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.62} style={styles.metric}>
-											Base boost · +{formatDecimal(itemAmplification)}
-										</Text>
-									:	null}
+									{(item.kind === 'producer' || item.kind === 'amplifier') &&
+										<FleetMetrics kind={item.kind} owned={level} contribution={(item.kind === 'producer' ? contributions?.producers : contributions?.amplifiers)?.[item.id]} />}
 								</View>
 							</View>
 							<View style={[styles.purchaseRow, reverseItemLayout && styles.itemRowReversed]}>
@@ -434,13 +403,13 @@ function ItemList({ items, quantity = 1, revealSequentially = false, purchaseIte
 								<View style={styles.itemActions}>
 									{maxed ? null : <LairPurchaseButton
 										compact
-										label={item.kind === 'deity' || item.kind === 'titan' ? (level > 0 ? 'Upgrade' : 'Summon') : item.maxLevel === 1 ? 'Unlock' : quantity === 999 ? `Buy MAX (${formatDecimal(count, 0)})` : `Buy ${formatDecimal(count, 0)}`}
+										label={item.kind === 'deity' || item.kind === 'titan' ? (level > 0 ? 'Upgrade' : 'Summon') : item.maxLevel === 1 ? 'Unlock' : quantity === 999 ? `Buy MAX (${count.toLocaleString('en-US')})` : `Buy ${count.toLocaleString('en-US')}`}
 										disabled={!count || !store.canPurchase(item.id) || missing.length > 0}
 										missing={missing}
 										onPress={() => (purchaseItem ?? store.purchase)(item.id, count)}
 									/>}
 								{level > 0 && (item.kind === 'producer' || item.kind === 'amplifier') ?
-										<ActionButton cue="purchase" compact tone="quiet" label="Sell 1" onPress={() => store.sell(item.id, 1)} />
+										<ActionButton cue="purchase" compact tone="quiet" label="Sell 1" accessibilityLabel={`Sell one ${item.name} for a 50% refund`} onPress={() => store.sell(item.id, 1)} />
 									:	null}
 								{forgeTarget && level > 0 && forgeLevel > 0 ?
 									<ActionButton

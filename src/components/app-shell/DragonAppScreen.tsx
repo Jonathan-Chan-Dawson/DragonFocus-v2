@@ -7,12 +7,12 @@ import { EffectsPanel } from '@/components/app-shell/EffectsPanel';
 import { NewsBar } from '@/components/app-shell/NewsBar';
 import { SecondaryPanel, type PanelMode } from '@/components/app-shell/SecondaryPanel';
 import { appFonts, dragonTheme } from '@/constants/dragon-theme';
-import { MILESTONES, milestoneLabel, milestoneForEnergy } from '@/data/world-data/milestones';
+import { MILESTONES, milestoneLabel, milestoneForEnergy, milestoneProgress } from '@/data/world-data/milestones';
 import { useWorldStore } from '@/store/store-world/_useWorldStore';
 import { useAppStore } from '@/store/useAppStore';
 import { router, useLocalSearchParams } from 'expo-router';
 import type { PropsWithChildren } from 'react';
-import { Modal, ScrollView, StyleSheet, Text, View, type ScrollViewProps } from 'react-native';
+import { Modal, ScrollView, StyleSheet, Text, View, useWindowDimensions, type ScrollViewProps } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { FadeInDown, cancelAnimation, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
 import { useEffect, useRef, useState } from 'react';
@@ -94,12 +94,12 @@ export function DragonAppScreen({ title, panel, children, scrollProps, simple }:
 				showsVerticalScrollIndicator={false}
 				style={[styles.scroll, scrollProps?.style]}
 				contentContainerStyle={[{ paddingBottom: 98 + insets.bottom }, scrollProps?.contentContainerStyle]}>
-				{shown && <Animated.View entering={FadeInDown.duration(210)} style={styles.frame}>
+				{shown && <Animated.View entering={reduced ? undefined : FadeInDown.duration(210)} style={styles.frame}>
 					<SecondaryPanel key={panelMode} mode={panelMode} configure={() => setPanelOpen(true)} />
 					{showNewsBar && <NewsBar milestone={milestone} />}
 					{spellsUnlocked && <EffectsPanel />}
 				</Animated.View>}
-				<Animated.View entering={FadeInDown.duration(260)} style={styles.content}>
+				<Animated.View entering={reduced ? undefined : FadeInDown.duration(260)} style={styles.content}>
 					{children}
 				</Animated.View>
 			</ScrollView>
@@ -145,10 +145,13 @@ export function DragonAppScreen({ title, panel, children, scrollProps, simple }:
 function DashboardHeader({ title, milestone, expanded, onMenu, onToggle }: {
 	title: string; milestone: number; expanded: boolean; onMenu: () => void; onToggle: () => void;
 }) {
+	const { width, fontScale } = useWindowDimensions();
+	const { left, right } = useSafeAreaInsets();
+	const compact = Math.min(width - left - right, 820) < 408 * Math.max(1, fontScale);
 	const energy = useWorldStore(state => formatDecimal(state.resourceStore.resources.energy, 2, 'short'));
 	const shards = useWorldStore(state => formatDecimal(state.resourceStore.resources.shards, 2, 'short'));
 	const next = MILESTONES.find(item => item.id > milestone);
-	const percent = useWorldStore(state => next ? Math.min(100, state.resourceStore.totalAllTime.energy.div(next.energy).toNumber() * 100) : 100);
+	const percent = useWorldStore(state => next ? milestoneProgress(state.resourceStore.totalAllTime.energy, next) : 100);
 	return (
 		<View style={styles.header}>
 			<View style={styles.headerInner}>
@@ -157,25 +160,27 @@ function DashboardHeader({ title, milestone, expanded, onMenu, onToggle }: {
 					<ShellIcon name="menu" color={colors.gold} />
 				</CuePressable>
 				<View style={styles.heading}>
-					<Text numberOfLines={1} adjustsFontSizeToFit style={styles.headerTitle}>{title}</Text>
+					<Text numberOfLines={compact && fontScale > 1.15 ? 2 : 1} adjustsFontSizeToFit style={[styles.headerTitle, compact && styles.compactTitle]}>{title}</Text>
 					<Text numberOfLines={1} adjustsFontSizeToFit style={styles.level}>MILESTONE {milestoneLabel(milestone)}</Text>
 				</View>
 				<CuePressable accessibilityRole="button" accessibilityState={{ expanded }}
 					accessibilityLabel={`${energy} Energy, ${shards} Shards. ${expanded ? 'Collapse' : 'Expand'} information panel`}
-					onPress={onToggle} style={({ pressed }) => [styles.wallet, (expanded || pressed) && styles.walletActive]}>
-					<View style={styles.currency}>
-						<ShellIcon name="energy" size={17} color={colors.gold} />
-						<Text numberOfLines={1} adjustsFontSizeToFit style={styles.amount}>{energy}</Text>
-					</View>
-					<View style={styles.divider} />
-					<View style={styles.currency}>
-						<ShellIcon name="shard" size={18} color="#FF8992" />
-						<Text numberOfLines={1} adjustsFontSizeToFit style={styles.amount}>{shards}</Text>
+					onPress={onToggle} style={({ pressed }) => [styles.wallet, compact && styles.compactWallet, (expanded || pressed) && styles.walletActive]}>
+					<View style={compact ? styles.stackedBalances : styles.balances}>
+						<View style={styles.currency}>
+							<ShellIcon name="energy" size={compact ? 15 : 17} color={colors.gold} />
+							<Text numberOfLines={1} adjustsFontSizeToFit style={styles.amount}>{energy}</Text>
+						</View>
+						{!compact && <View style={styles.divider} />}
+						<View style={styles.currency}>
+							<ShellIcon name="shard" size={compact ? 15 : 18} color="#FF8992" />
+							<Text numberOfLines={1} adjustsFontSizeToFit style={styles.amount}>{shards}</Text>
+						</View>
 					</View>
 					<ShellIcon name={expanded ? 'up' : 'down'} color={colors.gold} size={15} />
 				</CuePressable>
 			</View>
-			<View accessibilityRole="progressbar" accessibilityLabel="Energy towards next milestone"
+			<View accessibilityRole="progressbar" accessibilityLabel="Progress through current Energy milestone"
 				accessibilityValue={{ min: 0, max: 100, now: Math.round(percent) }} style={styles.track}>
 				<View style={{ width: `${percent}%`, height: 2, backgroundColor: colors.gold }} />
 			</View>
@@ -189,7 +194,7 @@ function MenuModal({ visible, title, onClose, children }: PropsWithChildren<{ vi
 		<Modal visible={visible} transparent animationType={reduced ? 'none' : 'fade'} onRequestClose={onClose}>
 			<View style={styles.scrim}>
 				<CuePressable accessible={false} style={StyleSheet.absoluteFill} onPress={onClose} />
-				<Animated.View entering={FadeInDown.duration(240)} style={styles.drawer}>
+				<Animated.View entering={reduced ? undefined : FadeInDown.duration(240)} style={styles.drawer}>
 					<View style={styles.drawerHeader}>
 						<Text style={styles.drawerTitle}>{title}</Text>
 						<CuePressable accessibilityLabel="Close" accessibilityRole="button" style={styles.iconButton} onPress={onClose}>
@@ -206,13 +211,17 @@ function MenuModal({ visible, title, onClose, children }: PropsWithChildren<{ vi
 const styles = StyleSheet.create({
 	safe: { flex: 1, backgroundColor: colors.canvas },
 	header: { backgroundColor: '#1D142B' },
-	headerInner: { width: '100%', maxWidth: 820, alignSelf: 'center', minHeight: 72, flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.md, gap: 10 },
+	headerInner: { width: '100%', maxWidth: 820, alignSelf: 'center', minHeight: 72, flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.md, paddingVertical: space.sm, gap: 10 },
 	iconButton: { width: 44, height: 44, borderRadius: 15, borderWidth: 1, borderColor: '#604262', backgroundColor: '#33243F', alignItems: 'center', justifyContent: 'center' },
 	heading: { flex: 1, minWidth: 0 },
 	headerTitle: { color: colors.ink, fontFamily: appFonts.bold, fontSize: 19, letterSpacing: -0.45 },
+	compactTitle: { fontSize: 17 },
 	level: { color: colors.gold, fontFamily: appFonts.semibold, fontSize: 9, letterSpacing: 1 },
 	wallet: { maxWidth: '51%', borderRadius: 16, minHeight: 44, paddingHorizontal: 9, flexDirection: 'row', gap: 7, alignItems: 'center', backgroundColor: '#100B19', borderWidth: 1, borderColor: colors.line },
+	compactWallet: { width: '38%', maxWidth: 152, paddingHorizontal: space.sm, paddingVertical: space.xs, gap: space.xs },
 	walletActive: { borderColor: '#B7885B', backgroundColor: '#2D1F2F' },
+	balances: { flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: 7 },
+	stackedBalances: { flex: 1, minWidth: 0 },
 	currency: { flexShrink: 1, minWidth: 33, flexDirection: 'row', alignItems: 'center', gap: 3 },
 	amount: { color: colors.ink, fontFamily: appFonts.semibold, fontSize: 13, flexShrink: 1 },
 	divider: { height: 18, width: 1, backgroundColor: colors.line },

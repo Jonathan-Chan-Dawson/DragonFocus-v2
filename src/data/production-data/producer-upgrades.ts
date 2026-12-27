@@ -60,7 +60,9 @@ const specialUpgrade = (producerId: string, producerName: string, info: UpgradeI
 	id: `${producerId}-special-upgrade`,
 	name: info.specialName,
 	kind: 'producer-upgrade',
-	description: `Adds ${specialEffectPerLevel} to ${producerName}'s statistic effect per level.`,
+	description: producerId === 'void-cortex' ? 'Adds 1 to the multiplier on the square root of the Energy ratio.'
+		: producerId === 'deity-powered-fuser' ? 'Adds another doubling per summoned Olympian or Titan each level.'
+		: `Adds ${specialEffectPerLevel} to ${producerName}'s statistic effect per level.`,
 	costs: [{ resource: 'darkEnergy', base: specialCosts[info.tier], growthFactor: 1.2 }],
 	unlocks: [{ metric: 'milestone', amount: 2 }, requirementFor(producerId, info.tier, 100)],
 	persistsOnArmageddon: true,

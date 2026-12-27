@@ -1,10 +1,13 @@
 import { WORLD_CONSTANTS } from '@/constants/world.constants';
 import { earthClickPopulationGain } from '@/data/calculations/formula-game';
+import { calculateProgressionPreview } from '@/data/calculations/progression-preview';
 import { DRAGON_QUOTES } from '@/data/statistics-data/dragon-quotes';
+import { milestoneForEnergy } from '@/data/world-data/milestones';
 import type { DragonFuryBand } from '@/types/world.types';
 import { decimal } from '@/utils/decimal';
 import { useOnlineProgressStore } from '../store-online-progress/_useOnlineProgressStore';
 import { useProductionStore } from '../store-production/_useProductionStore';
+import { useProductionSpecialStore } from '../store-production-special/_useProductionSpecialStore';
 import { scopeNestedSlice } from '../nested-slice';
 import type { WorldSlice, WorldStoreState } from './_useWorldStore';
 
@@ -110,10 +113,21 @@ export const createDragonSlice: WorldSlice<'dragonStore'> = (set, get) => {
 		const fury = decimal(Math.max(0.01, 0.1 - (levels['less-angry-clicks'] ?? 0) * 0.01));
 		resources.addResources({ energy: base, fury });
 		const bonusTicks = 0.2 * (levels['true-dragon-clicks'] ?? 0);
-		if (bonusTicks > 0) useOnlineProgressStore.getState().tickWorld(bonusTicks);
+		const charge = useProductionSpecialStore.getState().crimsonHeart.charge;
+		let energy = base;
+		// Sample the active Heart after this tap's Fury. The bonus buys a fraction
+		// of a production tick, so neither clock time nor Heart speed scales it.
+		if (bonusTicks > 0 && charge > 0 && resources.resources.population.gt(0)) {
+			const bonus = calculateProgressionPreview(charge).energyPerTick.times(bonusTicks);
+			resources.addResource('energy', bonus);
+			energy = energy.plus(bonus);
+		}
+		const milestone = milestoneForEnergy(getRoot().resourceStore.totalAllTime.energy);
+		const production = useProductionStore.getState();
+		if (milestone !== production.unlockState.milestone) production.updateUnlockState({ milestone });
 		const quote = DRAGON_QUOTES[Math.floor(Math.random() * DRAGON_QUOTES.length)];
 		if (getRoot().optionsStore.nexusSettings.showDragonQuotes) setSlice({ lastDragonQuote: quote });
-		return { energy: base.toString(), fury: fury.toString(), quote };
+		return { energy: energy.toString(), fury: fury.toString(), quote };
 	},
 	clickWorld: () => {
 		const resources = getRoot().resourceStore;
