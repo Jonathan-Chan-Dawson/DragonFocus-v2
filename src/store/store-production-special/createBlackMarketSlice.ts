@@ -1,5 +1,5 @@
 import { DRAGON_PACT_BENEFITS } from '@/data/premium-data/premium-catalog';
-import { FIXED_MARKET_BUNDLE_BY_ID, REWARDED_SHARD_AD, SHARD_PACKS, type FixedMarketBundleId } from '@/data/world-data/black-market';
+import { bundleRewards, FIXED_MARKET_BUNDLE_BY_ID, REWARDED_SHARD_AD, SHARD_PACKS, type FixedMarketBundleId } from '@/data/world-data/black-market';
 import { createSpell } from '@/data/world-data/spells';
 import { usePremiumStore } from '../store-premium/_usePremiumStore';
 import { useWorldStore } from '../store-world/_useWorldStore';
@@ -58,12 +58,13 @@ export const createBlackMarketSlice: ProductionSpecialSlice<'blackMarket'> = (se
 				const resources = useWorldStore.getState().resourceStore;
 				if (!bundle || !resources.spendResource('shards', bundle.shardCost)) return false;
 				const rewardMultiplier = usePremiumStore.getState().isPremium ? DRAGON_PACT_BENEFITS.marketRewardMultiplier : 1;
-				if (bundle.resource && bundle.resourceAmount) resources.addResource(bundle.resource, bundle.resourceAmount * rewardMultiplier);
+				const rewards = bundleRewards(bundle, rewardMultiplier);
+				if (bundle.resource && bundle.resourceAmount) resources.addResource(bundle.resource, rewards.resource);
 				if (bundle.angerShields) {
 					const dragon = useWorldStore.getState().dragonStore;
-					dragon.setAngerShields(dragon.angerShields + Math.floor(bundle.angerShields * rewardMultiplier));
+					dragon.setAngerShields(dragon.angerShields + rewards.shields);
 				}
-				const spellCount = Math.ceil(bundle.spellCount * rewardMultiplier);
+				const spellCount = rewards.spells;
 				const spells = Array.from({ length: spellCount }, () => createSpell(bundle.spellType, 3));
 				spells.forEach(getRoot().spells.addSpell);
 				return true;

@@ -122,6 +122,7 @@ export function AppManagers() {
 	const focusing = useProductivityStore(state => state.pomodoro.status !== "idle");
 	const pendingLogs = hasEntered ? GOVERNMENT_LOGS.filter(item => !seen.includes(item.id) && milestone >= item.milestone && (!item.requiresDragon || dragonSpawned)) : [];
 	const log = pendingLogs[pendingLogs.length - 1];
+	const closeReport = () => pendingLogs.forEach(item => useAppStore.getState().dismissGovernmentLog(item.id));
 	const deathKey = dragon.lastDeathAt ?? `${dragon.name}-${dragon.ageDays}`;
 	const lifecyclePhase = !unlockStoresHydrated || !hasEntered ? undefined
 		: !dragonSpawned ? 'spawn'
@@ -130,18 +131,18 @@ export function AppManagers() {
 	const lifecycleCopy = lifecyclePhase === 'spawn' ? {
 		eyebrow: 'YOUR COMPANION',
 		title: 'A spark in the shell',
-		body: 'Give your companion a name. Your egg will hatch after 25 minutes of active play.',
-		button: 'Awaken my dragon',
+		body: 'A heartbeat stirs inside the egg. Give your dragon a name. It will hatch after 25 minutes of active play.',
+		button: 'Begin together',
 	} : lifecyclePhase === 'bury' ? {
 		eyebrow: 'DRAGON FALLEN',
 		title: `Bury ${dragon.name}`,
-		body: `${dragon.name} fell at age ${dragon.ageDays.toFixed(1)} days${dragon.deathReason ? ` after ${dragon.deathReason === 'fury' ? 'Fury reached mass destruction' : 'the population collapsed'}` : ''}. Their record has been carved into the Dragon Graveyard.`,
+		body: `${dragon.name} fell at age ${dragon.ageDays.toFixed(1)} days${dragon.deathReason ? ` after ${dragon.deathReason === 'fury' ? 'a Supernova' : 'the population collapsed'}` : ''}. Their name lives on in the Dragon Graveyard.`,
 		button: 'Bury Dragon',
 	} : lifecyclePhase === 'respawn' ? {
 		eyebrow: 'THE NEXUS ANSWERS',
-		title: 'Respawn Your Dragon',
-		body: 'The burial is complete. Call your dragon back through the Nexus with Fury cleared and temporary population-recovery grace.',
-		button: 'Respawn Dragon',
+		title: 'Call your dragon home',
+		body: 'Your dragon returns with no Fury. For a short time, the population recovers faster.',
+		button: 'Return to the Nexus',
 	} : undefined;
 	const handleLifecycleAction = () => {
 		if (lifecyclePhase === 'spawn') {
@@ -169,8 +170,19 @@ export function AppManagers() {
 					</View>
 				</ScrollView>
 			</Modal>
-			<Modal visible={!focusing && !lifecycleCopy && Boolean(log)} transparent animationType="fade">
-				<View style={managerStyles.scrim}><View style={managerStyles.card}><Text style={managerStyles.eyebrow}>SECRET GOVERNMENT LOG · MILESTONE {log ? milestoneLabel(log.milestone) : ''}</Text><Text style={managerStyles.title}>{log?.title}</Text><Text style={managerStyles.body}>{log?.body}</Text><CuePressable style={managerStyles.button} onPress={() => pendingLogs.forEach(item => useAppStore.getState().dismissGovernmentLog(item.id))}><Text style={managerStyles.buttonText}>{pendingLogs.length > 1 ? `Acknowledge ${pendingLogs.length} files` : 'Acknowledge'}</Text></CuePressable></View></View>
+			<Modal visible={!focusing && !lifecycleCopy && Boolean(log)} transparent animationType="fade" onRequestClose={closeReport}>
+				<ScrollView contentContainerStyle={[managerStyles.scrim, { flex: undefined, flexGrow: 1 }]}>
+					<View style={managerStyles.card}>
+						<Text style={managerStyles.eyebrow}>SECRET LOG · MILESTONE {log ? milestoneLabel(log.milestone) : ''}</Text>
+						<Text style={managerStyles.title}>{log?.title}</Text>
+						<Text style={managerStyles.body}>{log?.body}</Text>
+						{log?.unlock && <Text style={managerStyles.hint}>{log.unlock}</Text>}
+						{pendingLogs.length > 1 && <Text style={managerStyles.body}>{pendingLogs.length} new files saved. {milestone >= 1 ? 'Read them in the Scrolls.' : 'The Scrolls open at Milestone 1.'}</Text>}
+						<CuePressable accessibilityRole="button" style={managerStyles.button} onPress={closeReport}>
+							<Text style={managerStyles.buttonText}>Continue</Text>
+						</CuePressable>
+					</View>
+				</ScrollView>
 			</Modal>
 			<Modal visible={!focusing && !lifecycleCopy && Boolean(specialReward) && !log} transparent animationType="fade" onRequestClose={() => useProductivityStore.getState().goals.dismissSpecialRewardNotification()}>
 				<View style={managerStyles.scrim}>
@@ -230,6 +242,7 @@ const managerStyles = StyleSheet.create({
 	lifecycleIcon: { alignSelf: 'center' },
 	eyebrow: { color: dragonTheme.colors.gold, fontSize: 10, fontWeight: '700', letterSpacing: 1.5 },
 	title: { color: dragonTheme.colors.ink, fontSize: 24, fontWeight: '800' },
+	hint: { color: dragonTheme.colors.gold, fontSize: 14, lineHeight: 21 },
 	body: { color: dragonTheme.colors.muted, fontSize: 15, lineHeight: 23 },
 	rewards: { gap: 8, paddingVertical: 4 },
 	rewardRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },

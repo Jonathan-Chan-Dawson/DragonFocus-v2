@@ -1,21 +1,31 @@
-/** Route-specific presentation for the Tutorial route. */
 import { appFonts, dragonTheme } from '@/constants/dragon-theme';
 import { StyleSheet } from 'react-native';
 
-const { colors, space } = dragonTheme;
+const { colors, space, radius } = dragonTheme;
+const body = { color: colors.muted, fontFamily: appFonts.regular, fontSize: 14, lineHeight: 21 };
 
 export const styles = StyleSheet.create({
 	safe: { flex: 1, backgroundColor: colors.canvas },
-	header: { minHeight: 64, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: space.md, borderBottomColor: colors.line, borderBottomWidth: 1 },
-	headerTitle: { color: colors.ink, fontFamily: appFonts.bold, fontSize: 16 },
-	content: { width: '100%', maxWidth: 800, alignSelf: 'center', padding: space.lg, paddingBottom: 60, gap: space.lg },
-	rule: { flexDirection: 'row', gap: space.md, alignItems: 'flex-start', borderTopColor: colors.line, borderTopWidth: 1, paddingTop: space.md },
-	number: { color: colors.gold, fontFamily: appFonts.black, fontSize: 16, width: 22 },
-	chapterActions: { flexDirection: 'row', justifyContent: 'space-between', flexWrap: 'wrap', gap: space.sm },
-	oddsGroup: { gap: space.sm, borderTopColor: colors.line, borderTopWidth: 1, paddingTop: space.md },
-	oddsTitle: { color: colors.gold, fontFamily: appFonts.semibold, fontSize: 12, textTransform: 'uppercase', letterSpacing: 0.8 },
-	oddsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
-	oddsRow: { width: '47%', flexGrow: 1, minWidth: 130, flexDirection: 'row', justifyContent: 'space-between', gap: space.sm, backgroundColor: colors.canvasRaised, borderRadius: 10, paddingHorizontal: space.md, paddingVertical: space.sm },
-	oddsName: { color: colors.ink, fontFamily: appFonts.medium, fontSize: 11 },
-	oddsValue: { color: colors.gold, fontFamily: appFonts.mono, fontSize: 11 },
+	header: { width: '100%', maxWidth: 620, alignSelf: 'center', minHeight: 60, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: space.md },
+	close: { width: 44, height: 44, justifyContent: 'center', alignItems: 'center' },
+	headerTitle: { flex: 1, color: colors.ink, fontFamily: appFonts.semibold, fontSize: 17 },
+	contents: { flexDirection: 'row', alignItems: 'center', minHeight: 44, gap: 7, paddingHorizontal: space.sm },
+	link: { color: colors.gold, fontFamily: appFonts.semibold, fontSize: 14 },
+	content: { width: '100%', maxWidth: 620, alignSelf: 'center', paddingHorizontal: space.lg, paddingBottom: 44, gap: space.md },
+	hero: { backgroundColor: colors.surface, padding: space.lg, borderRadius: radius.large, overflow: 'hidden', alignItems: 'center', flexDirection: 'row', gap: space.md, minHeight: 115 },
+	copy: { flex: 1, minWidth: 0, gap: 3 },
+	kicker: { color: colors.gold, fontFamily: appFonts.semibold, fontSize: 11, letterSpacing: 1 },
+	title: { color: colors.ink, fontFamily: appFonts.bold, fontSize: 24, lineHeight: 30 },
+	steps: { gap: space.lg, paddingVertical: space.sm },
+	step: { flexDirection: 'row', gap: space.md, alignItems: 'flex-start' },
+	badge: { borderRadius: 16, minWidth: 30, minHeight: 30, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.goldSoft },
+	stepTitle: { color: colors.ink, fontFamily: appFonts.semibold, fontSize: 16 },
+	body,
+	answer: { ...body, paddingHorizontal: space.md, paddingBottom: space.md },
+	more: { backgroundColor: colors.surface, borderRadius: radius.medium, overflow: 'hidden' },
+	row: { minHeight: 50, flexDirection: 'row', gap: space.md, alignItems: 'center', padding: space.md },
+	selected: { backgroundColor: colors.surfaceRaised },
+	divider: { borderTopColor: colors.line, borderTopWidth: StyleSheet.hairlineWidth },
+	label: { flex: 1, color: colors.ink, fontFamily: appFonts.medium, fontSize: 14 },
+	nav: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
 });

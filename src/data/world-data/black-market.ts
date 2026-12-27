@@ -27,6 +27,14 @@ export const FIXED_MARKET_BUNDLES: readonly FixedMarketBundle[] = [
 	{ id: 'mega-large', shardCost: 10_000, spellType: 'mega', spellCount: 600 },
 ];
 
+export function bundleRewards(bundle: FixedMarketBundle, multiplier: number) {
+	return {
+		spells: Math.ceil(bundle.spellCount * multiplier),
+		resource: (bundle.resourceAmount ?? 0) * multiplier,
+		shields: Math.floor((bundle.angerShields ?? 0) * multiplier),
+	};
+}
+
 export const FIXED_MARKET_BUNDLE_BY_ID = Object.fromEntries(FIXED_MARKET_BUNDLES.map(bundle => [bundle.id, bundle])) as Record<FixedMarketBundleId, FixedMarketBundle>;
 
 export const REWARDED_SHARD_AD = {

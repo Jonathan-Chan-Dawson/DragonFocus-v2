@@ -30,5 +30,5 @@ export const TRANSCENSION_MONUMENTS: ProductionItemBase[] = [
 	createMonument({ id: 'unleash-chaos', name: 'Unleash Chaos!', description: 'Unlocks producer metamorphosis and doubles Titanomachy scaling.', cost: '500', effectId: 'chaos-unleashed', milestone: 12, requirements: [{ metric: 'effect', effectId: 'chaos-awakened' }] }),
 	createMonument({ id: 'nyxs-realm', name: "Nyx's Realm", description: 'Prevents population and deaths from resetting on Transcension.', cost: '250000', effectId: 'nyx-realm', milestone: 14 }),
 	createMonument({ id: 'cyclopes-forge', name: "The Cyclopes' Forge", description: 'Unlocks advanced Deity and Titan forge targets.', cost: '500000', effectId: 'cyclopes-forge', milestone: 14 }),
-	createMonument({ id: 'tartarus', name: 'Tartarus', description: 'Unlocks placing Kronos in Tartarus.', cost: '1000000', effectId: 'tartarus-unlocked', milestone: 14 }),
+	createMonument({ id: 'tartarus', name: 'Tartarus', description: 'Imprison Kronos to suspend his influence on Zeus and Titanomachy.', cost: '1000000', effectId: 'tartarus-unlocked', milestone: 14 }),
 ];

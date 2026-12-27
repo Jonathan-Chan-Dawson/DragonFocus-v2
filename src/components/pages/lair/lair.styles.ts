@@ -54,7 +54,7 @@ export const styles = StyleSheet.create({
 	generationStat: { minWidth: 120, alignItems: 'center', gap: 2 },
 	generationLabel: { color: colors.muted, fontFamily: appFonts.medium, fontSize: 10, textTransform: 'uppercase', letterSpacing: 0.7, textAlign: 'center' },
 	generationValue: { color: colors.gold, fontFamily: appFonts.bold, fontSize: 17, textAlign: 'center' },
-	ability: { minHeight: 52, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: space.md, borderTopWidth: 1, borderTopColor: colors.line, paddingTop: space.sm },
+	ability: { minHeight: 52, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: space.md, borderTopWidth: 1, borderTopColor: colors.line, paddingTop: space.sm },
 	converterInputRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: space.sm },
 	converterInput: { minWidth: 90, flex: 1, minHeight: 42, borderRadius: radius.medium, backgroundColor: colors.canvas, borderColor: colors.line, borderWidth: 1, color: colors.ink, fontFamily: appFonts.mono, paddingHorizontal: 12 },
 	prestigeNumber: { color: colors.gold, fontFamily: appFonts.black, fontSize: 31 },

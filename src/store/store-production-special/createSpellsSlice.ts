@@ -23,7 +23,7 @@ export interface SpellsStoreState {
 
 const initialState = () => ({ spellInventory: [] as Spell[], activeSpells: [] as ActiveSpell[] });
 
-const effectiveHecateLevel = () => {
+export const effectiveHecateLevel = () => {
 	const levels = useProductionStore.getState().levels;
 	const streakActive = useProductivityStore.getState().goals.incompleteHabits.some(habit => habit.streakState === 'active' && habit.streak > 0);
 	return getDeityLevels(levels, streakActive).hecate ?? 0;

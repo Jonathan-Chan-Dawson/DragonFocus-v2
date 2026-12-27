@@ -1,3 +1,4 @@
+import { getSpellLuckMultiplier, SPELL_SIZES } from './spells';
 import type { SpellSize } from '@/types/world.types';
 
 export type SpellSnackboxId = 'snackbox';
@@ -29,3 +30,20 @@ export const rollWeightedSpellSize = (weights: Partial<Record<SpellSize, number>
 	}
 	return 1;
 };
+
+// The sampler raises a uniform draw to 1/luck. Invert each cumulative
+// threshold to get the probability mass of this size, including Hecate.
+export function snackboxChances(box: SpellSnackboxDefinition, hecateLevel: number) {
+	const weights = hecateLevel > 0 ? box.hecateWeights : box.standardWeights;
+	const luck = getSpellLuckMultiplier(hecateLevel);
+	let cumulative = 0;
+	return SPELL_SIZES.flatMap(({ size, name }) => {
+		const weight = weights[size] ?? 0;
+		if (!weight) return [];
+		const lower = cumulative / 100;
+		cumulative += weight;
+		const upper = cumulative / 100;
+		const percent = 100 * ((upper === 1 ? 1 : upper ** luck) - lower ** luck);
+		return [{ size, name, percent }];
+	});
+}

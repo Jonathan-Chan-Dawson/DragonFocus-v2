@@ -194,7 +194,7 @@ export function GoalEditorModal({ target, customCategories, onClose, onSaved }: 
 							<ChoiceSection title="Category" options={categories} value={category} onChange={setCategory} />
 							<ChoiceSection title="Archetype" options={ARCHETYPES} value={archetype} onChange={setArchetype} />
 							<Card accent="violet">
-								<SectionTitle title="Challenge" detail="Premium only. Harvest doubles non-shard rewards and adds 1/2/3 cap-free shards at Medium/Hard/Hard+. Quantum adds 4/8/12 Quarks." />
+								<SectionTitle title="Challenge" detail="Premium challenges scale with difficulty. Harvest doubles non-Shard rewards and adds 1–3 extra Shards. Quantum adds 4–12 Quarks." />
 								<View style={uiStyles.wrap}>{CHALLENGES.map(item => {
 									const harvestUnavailable = (item === 'harvest' || item === 'both') && difficulty === 'trivial';
 									const quantumUnavailable = (item === 'quantum' || item === 'both') && (quantumLocked || ['trivial', 'easy'].includes(difficulty));

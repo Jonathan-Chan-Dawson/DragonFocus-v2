@@ -1,118 +1,108 @@
-/** Player-facing rules. Keep these aligned with the stores rather than aspirational features. */
-export const TUTORIAL_CHAPTERS = [
-	{
-		id: 'start',
-		label: 'Start Here',
-		title: 'Your first day',
-		body: [
-			'Start on Earth. Check in, pin a task and choose a timer. Complete the task in your session, review its rewards in Rewards, then check out.',
-			'The Lair holds production and prestige, Earth holds goals and focus, The Scrolls hold records, and Options contains modes and accessibility settings.',
-			'A saved focus session earns 10 Energy per full minute until you reach 50 lifetime Energy. Lock-In pauses this bonus. Your dragon hatches after 25 minutes of active play.',
-			'Tap your dragon in the Lair for Energy. Production opens at 50 lifetime Energy. A warning badge marks newly available pages until you visit them.',
-		],
-	},
-	{
-		id: 'milestones',
-		label: 'Milestones',
-		title: 'Lifetime Energy opens the world',
-		body: [
-			'The opening thresholds are 50, 200, 500, and 1,000 lifetime Energy. These appear as Milestones 1/4, 2/4, 3/4, and 1.',
-			'Milestones automatically grant their listed Crimson Shards once. They also unlock pages, upgrades, modes, and declassified logs.',
-			'There is a government log at every Milestone through 15, followed by major-era logs at 20, 30, 40, and 50.',
-		],
-	},
-	{
-		id: 'goals',
-		label: 'Goals',
-		title: 'Complete first, harvest when ready',
-		body: [
-			'Habits build Crimson Streaks; tasks use days-to-complete. Difficulty and completed subgoals increase Goal Power XP, while late goals receive the smaller late reward.',
-			'Completed goals wait in Rewards. The displayed preview and the amount actually collected use the same live deity, spell, mode, Titanomachy, Premium, and shard-cap rules.',
-			'Harvest Challenges double non-shard rewards and add difficulty-based cap-free Shards. Quantum Challenges add difficulty-based Quarks. Challenges require Premium and their listed Shard cost.',
-			'Goals completed within 15 minutes of creation become Emergency Directives; after three in a day, further rapid completions are recorded without rewards.',
-		],
-	},
-	{
-		id: 'focus',
-		label: 'Focus',
-		title: 'Containment turns attention into production',
-		body: [
-			'Pomodoro and countdown timers use full containment. Stopwatch and quiet-focus sessions use the 50% focused target. Pause stops focus behavior until you resume.',
-			'Hide or show the timer and controls at any time. Adjust countdowns by ±10 minutes, ±1 minute, or ±10 seconds, and complete pinned goals without leaving the session.',
-			'The Heart waits five seconds before reacting. Session boosts begin at 30 seconds; Dual begins at 15 minutes with two selections; Trio begins at 30 minutes with three.',
-			'Daily Pomodoro rituals accumulate completed focus across sessions at 30 seconds, 15, 30, 45, and 60 minutes.',
-		],
-	},
-	{
-		id: 'heart',
-		label: 'Crimson Heart',
-		title: 'The Heart is the world clock',
-		body: [
-			'Crimson Activation starts the on-app target at 0.1%. The Heart gains 0.5 points per second up to its target. Above target it loses 5 points per second, or just 0.25 during focus and the first five minutes of a break.',
-			'Pomodoro targets full containment; breaks and stopwatch focus target half. After five minutes of a break, the Heart returns to the normal foreground or offline target.',
-			'Heart charge drives production and population ticks. Lock-In or blocked activity can pause output even when charge is visible.',
-		],
-	},
-	{
-		id: 'production',
-		label: 'Production',
-		title: 'Read the Energy equation',
-		body: [
-			'Energy combines producer output, amplification, Goal Multipliers, Pomodoro or offline boosts, spells, monuments, and eligible prestige effects.',
-			'Producers retain base output because amplification starts at ×1. Buying five of the latest visible amplifier permanently reveals the next amplifier.',
-			'Upgrade cards show every resource cost and unmet requirement. Disabled purchase buttons mean at least one displayed cost, unlock, or maximum-level rule is not satisfied.',
-		],
-	},
-	{
-		id: 'fury',
-		label: 'Fury & Population',
-		title: 'Keep the dragon below Supernova',
-		body: [
-			'Focus reduces Fury; idle, allowed-app, off-phone, and blocked-app activity raise it at different rates. Late and excess goals add pressure.',
-			'Anger Shields absorb Fury and can make the display Calm. Angry and Critical states stop Energy and damage Population; Supernova kills the dragon.',
-			'Game modes change Heart scaling, harvest scaling, Fury gain, and the Fury cap. Lock-In pauses production, population, Fury, focus rewards, and goal harvesting.',
-		],
-	},
-	{
-		id: 'prestige',
-		label: 'Prestige',
-		title: 'Trade a run for permanent depth',
-		body: [
-			'Armageddon unlocks at Milestone 5 and requires 100M Energy and 1K Dark Energy earned each run, plus a living population. It converts the current Energy run into Plasma and applies the selected Apocalypse rules.',
-			'At Milestone 8, earn 25K Dark Energy this era, complete two Armageddons and rebuild to 1T Energy after the last reset. It awards Dark Plasma from that run and new Anomalies from all-time Plasma and Quarks.',
-			'Always read the reset preview. Transcension clears temporary production, Armageddon progress, active spells, monument fuel, and Heart charge while preserving explicitly permanent currencies and unlock records.',
-		],
-	},
-	{
-		id: 'pantheons',
-		label: 'Deities',
-		title: 'Forge only after the monument answers',
-		body: [
-			'Olympians require Gaia’s Olympian Pantheon; Titans require Gaia’s Titan Pantheon. A visible card can still be unforgeable until every listed prerequisite is met.',
-			'Forging levels and respec refunds use the same cumulative cost rules shown on their buttons. Free first levels do not create refundable currency.',
-			'Titanomachy requires its active prerequisites continuously and ends when they fail. Tartarus excludes Kronos from normal Titanomachy participation.',
-		],
-	},
-	{
-		id: 'records',
-		label: 'Records',
-		title: 'Statistics explain the run you actually played',
-		body: [
-			'Statistics track harvested goals, focus totals and records, surveys, prestige counts, best resource balances, goal distributions, and dragon memorials.',
-			'Achievements use purpose-built targets for each statistic and award Shards automatically. Locked secret achievements hide their name, rule, and progress.',
-			'Secret Government Logs are ordered by Milestone. The archive shows every declassified file even after its popup has been dismissed.',
-		],
-	},
-	{
-		id: 'snackboxes',
-		label: 'Snackboxes',
-		title: 'Know every spell chance',
-		body: [
-			'Each listed percentage is the chance for one roll. The Snackbox chooses its roll count, spell size, and then spell type using the disclosed tables.',
-			'Hecate uses the separate Hecate odds table and improves access to high rarities. Divine I and Divine II remain Hecate-exclusive.',
-			'You can hold three rewarded-ad charges. One returns every three real-time hours, including offline, and a verified ad awards 5 Crimson Shards.',
-		],
-	},
-] as const;
+import type { ShellIconName } from '@/components/app-shell/ShellIcon';
 
-export type TutorialChapter = (typeof TUTORIAL_CHAPTERS)[number]['id'];
+type Chapter = {
+	id: string;
+	icon: ShellIconName;
+	label: string;
+	title: string;
+	steps: readonly (readonly [string, string])[];
+	detail?: readonly [string, string];
+};
+
+export const TUTORIAL_CHAPTERS: readonly Chapter[] = [
+	{
+		id: 'start', icon: 'sun', label: 'First steps', title: 'Your first 50 Energy',
+		steps: [
+			['Pick one task', 'On Earth, open Today. Add a task like “Read two pages” and pin it for focus.'],
+			['Focus for five minutes', 'Start a timer and save your time. Each full minute earns 10 Energy until you reach 50.'],
+			['Build a Solar Panel', 'Open Build in the Lair. Spend 10 Energy on a panel, then focus again to power it.'],
+		],
+		detail: ['When does my dragon hatch?', 'The egg hatches after 25 minutes of active play. You can already tap the egg in the Nexus for Energy.'],
+	},
+	{
+		id: 'goals', icon: 'tasks', label: 'Tasks & habits', title: 'Plan a small win',
+		steps: [
+			['Choose a rhythm', 'In Planner, use a task for a one-time job or a habit for something you repeat.'],
+			['Break it down', 'Add a checklist. Finish each step before marking the goal done. Habit steps reset each time it repeats.'],
+			['Collect your reward', 'Open Rewards on Earth. Undo a mistake here or collect your XP and any Dark Energy you earned.'],
+		],
+		detail: ['Why was a reward skipped?', 'Only the first three goals finished within 15 minutes of creation each day earn rewards. Later quick completions still count in your history. Lock-In pauses harvesting.'],
+	},
+	{
+		id: 'focus', icon: 'timer', label: 'Focus timers', title: 'Choose a timer',
+		steps: [
+			['Set a finish line', 'Use a Pomodoro or countdown for a fixed session. Both let the Heart reach full charge.'],
+			['Work at your own pace', 'Use the stopwatch or quiet focus for an open session. Both aim for half charge.'],
+			['Step away', 'Hide keeps your session running. Pause stops the timer. Save your time before ending early.'],
+		],
+		detail: ['When do boosts start?', 'Buy boosts in the Lair under Upgrades. Select them before starting. They kick in at 30 seconds, Dual at 15 minutes with two selected and Trio at 30 minutes with three.'],
+	},
+	{
+		id: 'heart', icon: 'heart', label: 'Crimson Heart', title: 'Power your buildings',
+		steps: [
+			['Give it five seconds', 'The Heart takes a moment to respond. It then gains 0.5 charge per second toward its target.'],
+			['Watch the pulse', 'At 20 charge your buildings run 20 ticks each second. At zero they rest.'],
+			['Take a break', 'During the first five minutes of a break, the target is half charge. Idle charge drops by 5 per second above its target.'],
+		],
+		detail: ['Why is production paused?', 'Check Fury and your game mode. An angry dragon, a blocked activity or Lock-In can stop Energy even with a charged Heart.'],
+	},
+	{
+		id: 'production', icon: 'forge', label: 'Buildings & Amplifiers', title: 'Make a purchase count',
+		steps: [
+			['Compare your buildings', 'Build shows how much each producer contributes. Check-ins strengthen Solar Panels. Wind Turbines double their output during a Pomodoro.'],
+			['Aim for the next bonus', 'Every 25 levels doubles that producer. At level 500, two bonuses stack for ×10.'],
+			['Boost the whole fleet', 'Amplifiers open at 1,000 lifetime Energy. Buy five of one kind to reveal the next. Selling returns half the price.'],
+		],
+		detail: ['How do Amplifiers stack?', 'Your multiplier starts at ×1. Ten basic Amplifiers add 1 for a total of ×2. Each kind triples its contribution at level 100 and every 25 levels after that. At level 500 the bonus is ×150.'],
+	},
+	{
+		id: 'milestones', icon: 'growth', label: 'Milestones', title: 'Follow the gold bar',
+		steps: [
+			['Spend freely', 'Milestones count every Energy you earn. Buying a building never moves the bar backward.'],
+			['Find the next unlock', 'The Nexus shows your next reward. Reach 50 for Build, 200 for Dark Energy and 500 for the Hoard.'],
+			['Keep the Shards', 'Each milestone pays once. A big jump earns the rewards for every milestone you cross.'],
+		],
+		detail: ['Why does the bar move unevenly?', 'After 50 Energy, each tenfold gain covers the same distance within a milestone. The numbers show your exact target.'],
+	},
+	{
+		id: 'fury', icon: 'shield', label: 'Fury & Population', title: 'Calm your dragon',
+		steps: [
+			['Check the warning', 'Open World on Earth. Focus lowers Fury. Dragon taps and missed goals can raise it.'],
+			['Protect the city', 'Shields absorb Fury. Without them, Angry stops Energy and costs lives. Critical doubles that loss.'],
+			['Return to the Nexus', 'Supernova or a lost population can kill your dragon. Bury it, then call it back with Fury cleared.'],
+		],
+		detail: ['What changes in Lock-In?', 'Lock-In pauses Fury, production, population changes and game rewards. You can still use the planner and timer.'],
+	},
+	{
+		id: 'records', icon: 'book', label: 'The Scrolls', title: 'Revisit your progress',
+		steps: [
+			['Check your records', 'At Milestone 1, open Records in the Scrolls for focus totals, personal bests and achievements.'],
+			['Read the reports', 'Secrets keeps each government file. A report opens at every milestone through 15, then every ten from 20 to 100.'],
+			['Look back on a day', 'At Milestone 2, Logs brings your surveys, moods and journal entries together by date.'],
+		],
+	},
+	{
+		id: 'snackboxes', icon: 'backpack', label: 'Spells & Snackboxes', title: 'Choose your reward',
+		steps: [
+			['Visit the Market', 'At Milestone 3, open the Market in the Scrolls. Bundles show exactly what you’ll get. Snackboxes give random spells.'],
+			['Read the odds', 'Each roll picks a size, then a spell type. Summon Hecate for a chance at Divine I and II.'],
+		],
+	},
+	{
+		id: 'prestige', icon: 'crown', label: 'Prestige', title: 'Before you reset',
+		steps: [
+			['Armageddon · Milestone 5', 'Earn 100M Energy and 1K Dark Energy in one run. With people still alive, end the run for Plasma.'],
+			['Transcension · Milestone 8', 'Earn 25K Dark Energy this era, finish two Armageddons and rebuild to 1T Energy.'],
+			['Check the preview', 'Transcension trades the era for Dark Plasma and Anomalies. Check what you keep before you confirm.'],
+		],
+		detail: ['What does Transcension clear?', 'Temporary production, Armageddon progress, active spells, shrine fuel and Heart charge reset. Your lifetime milestones stay unlocked.'],
+	},
+	{
+		id: 'pantheons', icon: 'temple', label: 'Olympians & Titans', title: 'Gather a Pantheon',
+		steps: [
+			['Raise a monument', 'Build Gaia’s Olympian Pantheon to summon Olympians. The Titan Pantheon opens the way to Titans.'],
+			['Power the Fuser', 'Each different member you summon doubles the Fuser’s base output. Five members give ×32.'],
+			['Start Titanomachy', 'Awaken Chaos and keep Zeus and Kronos active together. Sending Kronos to Tartarus ends the battle.'],
+		],
+	},
+];

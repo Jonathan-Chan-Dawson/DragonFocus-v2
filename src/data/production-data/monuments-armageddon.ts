@@ -68,7 +68,7 @@ export const ARMAGEDDON_MONUMENTS: ProductionItemBase[] = [
 	monument({
 		id: 'primordial-sanctuary',
 		name: 'Primordial Sanctuary',
-		description: 'Unlocks Crimson Heart upgrades in Special Energy Upgrades.',
+		description: 'Unlocks more upgrades in the Heart tab.',
 		costs: [{ resource: 'plasma', base: '250', growthFactor: 1 }],
 		effectId: 'primordial-sanctuary',
 		unlocks: [{ metric: 'effect', effectId: 'signal-chaos' }],
@@ -76,7 +76,7 @@ export const ARMAGEDDON_MONUMENTS: ProductionItemBase[] = [
 	monument({
 		id: 'primordial-eros',
 		name: 'Primordial Eros Monument',
-		description: 'Stores 30 minutes per level of double fury reduction. Fuel costs Plasma plus one Quark.',
+		description: 'Doubles Fury relief for 30 minutes per level. Fuel with Plasma and 1 Quark.',
 		costs: [{ resource: 'plasma', base: '1000000', growthFactor: 1 }],
 		effectId: 'eros-monument',
 		unlocks: [{ metric: 'effect', effectId: 'wrath-apocalypse' }],
@@ -84,7 +84,7 @@ export const ARMAGEDDON_MONUMENTS: ProductionItemBase[] = [
 	monument({
 		id: 'primordial-ananke',
 		name: 'Primordial Ananke Monument',
-		description: 'Stores 30 minutes per level of population immortality. Fuel costs Plasma plus one Shard.',
+		description: 'Protects the population for 30 minutes per level. Fuel with Plasma and 1 Shard.',
 		costs: [{ resource: 'plasma', base: '1000000', growthFactor: 1 }],
 		effectId: 'ananke-monument',
 		unlocks: [{ metric: 'effect', effectId: 'reincarnation-apocalypse' }],
@@ -92,7 +92,7 @@ export const ARMAGEDDON_MONUMENTS: ProductionItemBase[] = [
 	monument({
 		id: 'primordial-aether',
 		name: 'Primordial Aether Monument',
-		description: 'Stores 30 minutes per level of x(2 x 1.5^level) Energy. Fuel costs Plasma plus one Quark.',
+		description: 'Doubles Energy, then multiplies it by 1.5 per upgrade. Fuel with Plasma and 1 Quark for 30 minutes per level.',
 		costs: [{ resource: 'plasma', base: '1000000', growthFactor: 1 }],
 		effectId: 'aether-monument',
 		unlocks: [{ metric: 'effect', effectId: 'freeze-apocalypse' }],
@@ -100,7 +100,7 @@ export const ARMAGEDDON_MONUMENTS: ProductionItemBase[] = [
 	monument({
 		id: 'primordial-chronos',
 		name: 'Primordial Chronos Monument',
-		description: 'Stores 30 minutes per level of double age gain. Fuel costs Plasma plus one Quark.',
+		description: 'Doubles dragon aging for 30 minutes per level. Fuel with Plasma and 1 Quark.',
 		costs: [{ resource: 'plasma', base: '1000000', growthFactor: 1 }],
 		effectId: 'chronos-monument',
 		unlocks: [{ metric: 'effect', effectId: 'roulette-apocalypse' }],

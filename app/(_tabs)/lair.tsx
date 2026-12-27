@@ -1,3 +1,4 @@
+import { shopBoosts } from '@/data/production-data/special-production';
 import { armageddonGate, transcensionGate } from '@/store/store-prestige/progression';
 import { ResetProgress } from '@/components/pages/lair/ResetProgress';
 import { localDay } from '@/store/store-productivity/focus-history';
@@ -19,7 +20,7 @@ import { dragonTheme } from '@/constants/dragon-theme';
 import { WORLD_CONSTANTS } from '@/constants/world.constants';
 import { calculateProgressionPreview, currentAppActivity } from '@/data/calculations/progression-preview';
 import { goalMultiplierValue, goalMultiplierXpRequirement } from '@/data/calculations/formula-goal-multipliers';
-import { AMPLIFIERS, AMPLIFIER_EFFICIENCY_UPGRADES, AMPLIFIER_UNLOCK_LEVEL, APOCALYPSE_BOOST_UPGRADES, ARMAGEDDON_MONUMENTS, CRIMSON_HEART_UPGRADES, DEITIES, DRAGON_CLICKERS, FORGES, PRODUCERS, PRODUCER_GLOBAL_UPGRADES, PRODUCER_UPGRADES, RESPEC_POWERS, SPECIAL_GENERATORS, TITANS, TRANSCENSION_MONUMENTS } from '@/data/production-data';
+import { AMPLIFIERS, AMPLIFIER_EFFICIENCY_UPGRADES, AMPLIFIER_UNLOCK_LEVEL, ARMAGEDDON_MONUMENTS, CRIMSON_HEART_UPGRADES, DEITIES, DRAGON_CLICKERS, FORGES, PRODUCERS, PRODUCER_GLOBAL_UPGRADES, PRODUCER_UPGRADES, RESPEC_POWERS, SPECIAL_GENERATORS, TITANS, TRANSCENSION_MONUMENTS } from '@/data/production-data';
 import { MILESTONES, milestoneForEnergy, milestoneLabel } from '@/data/world-data/milestones';
 import { fleetContributions } from '@/store/store-online-progress/createEnergyOnlineSlice';
 import { FleetSummary, FleetMetrics } from '@/components/pages/lair/FleetMetrics';
@@ -221,7 +222,7 @@ function Production() {
 				<GoalMultiplierList />
 			</> : <>
 					<FleetSummary amplifier={tab === 'amplifiers'} quantity={quantity} select={setQuantity} />
-					{tab === 'amplifiers' && <DarkEnergyBalance detail="Upgrade Amplifier Efficiency with Dark Energy in Upgrades." />}
+					{tab === 'amplifiers' && <DarkEnergyBalance detail="Reach level 5 on an Amplifier to reveal the next. Upgrade efficiency with Dark Energy." />}
 					<ItemList items={items} quantity={quantity} />
 			</>}
 			</>}
@@ -258,8 +259,8 @@ function GoalMultiplierList() {
 	return (
 		<View style={styles.itemList}>
 			<Card accent="violet">
-				<SectionTitle title="Chaos's Forge" detail={store.forgeLevel > 0 ? `Level ${store.forgeLevel} · ${store.gildedArchetypes.length}/${gildCapacity} Gild slots selected` : 'Unlock the Forge to gild Level 2 archetypes. Upgrade costs are 10^(upgrade number) Plasma.'} />
-				<Text style={uiStyles.muted}>Each archetype earns a level every 250 XP. Tap a ready level reward for 5 Shards. Gilding improves Goal Power after that archetype reaches Level 2.</Text>
+				<SectionTitle title="Chaos's Forge" detail={store.forgeLevel > 0 ? `Level ${store.forgeLevel} · ${store.gildedArchetypes.length}/${gildCapacity} Gild slots selected` : 'Gild a level 2 archetype to increase Goal Power. Each upgrade costs 10 times more Plasma.'} />
+				<Text style={uiStyles.muted}>Every 250 XP earns a level. Tap a ready reward to collect 5 Shards.</Text>
 			</Card>
 			{GOAL_MULTIPLIER_ARCHETYPES.map(archetype => {
 				const copy = GOAL_ARCHETYPE_COPY[archetype];
@@ -526,25 +527,11 @@ function CrimsonHeart() {
 	const pomodoro = heart.getTargetCharge('pomodoro');
 	const pomodoroBreak = heart.getTargetCharge('pomodoro-break');
 	const maximumCharge = heart.getMaximumCharge();
-	const heartPercent = Math.max(0, heart.charge);
+	const heartPercent = maximumCharge > 0 ? Math.min(100, Math.max(0, heart.charge / maximumCharge * 100)) : 0;
 	return (
 		<>
-			<PageIntro eyebrow="Real-time production clock" title="Crimson Heart" description="The Heart converts real seconds into ticks. Its upgrades survive Transcension and reset only through a respec." />
-			<Card>
-				<View style={styles.heartStatsRow}>
-					<Stat label="Dragon Focus" value={`${onApp.toFixed(1)}%`} tone="crimson" />
-					<Stat label="Allowed app" value={`${onPhone.toFixed(1)}%`} tone="blue" />
-					<Stat label="Off phone" value={`${offPhone.toFixed(1)}%`} tone="gold" />
-				</View>
-				<View style={styles.heartStatsRow}>
-					<Stat label="Blocked app" value={`${blocked.toFixed(1)}%`} tone="crimson" />
-					<Stat label="Pomodoro" value={`${pomodoro.toFixed(1)}%`} tone="blue" />
-					<Stat label="Break / Focus" value={`${pomodoroBreak.toFixed(1)}%`} tone="gold" />
-				</View>
-				<Text style={uiStyles.muted}>Affects all Energy, Population, Special Generation, Chaos Energy, and Dragon Fury ticks. It does not affect Harvests, conversions, the Incinerator, Shrines, or Spells. Lock-In and blocked apps always produce at 0%.</Text>
-			</Card>
 			<Card accent="crimson">
-				<SectionTitle title="Current charge" detail="Game mode and the Dragon Pact scale the Heart and its maximum." />
+				<SectionTitle title="Crimson Heart" detail="Focus to charge the Heart. Each point powers one tick per second." />
 				<CuePressable
 					accessibilityRole="button"
 					accessibilityLabel="Listen to the Crimson Heart"
@@ -552,7 +539,7 @@ function CrimsonHeart() {
 						if (!reduced) pulse.set(withSequence(withSpring(0.94), withSpring(1.05), withSpring(1)));
 						if (name) setReply(previous => {
 							const taps = (previous?.taps ?? 0) + 1;
-							return { taps, text: heartLine(stage, heartPercent, maximumCharge, taps) };
+							return { taps, text: heartLine(stage, heart.charge, maximumCharge, taps) };
 						});
 					}}
 					style={styles.heartStage}>
@@ -563,12 +550,22 @@ function CrimsonHeart() {
 				</Text>}
 				<Text style={styles.heartNumber}>{heartPercent.toFixed(1)}%</Text>
 				<Text style={styles.heartChargeDetail}>{heart.charge.toFixed(1)} / {maximumCharge.toFixed(0)} charge</Text>
-				<ProgressBar value={heart.charge} max={maximumCharge} label={`Crimson Heart · ${heartPercent.toFixed(1)}%`} />
+				<ProgressBar value={heart.charge} max={maximumCharge} />
 			</Card>
-			<Card accent="gold">
-				<SectionTitle title="Crimson Heart upgrades" detail="Buy one level of the last visible upgrade to reveal the next. Revealing an upgrade has no additional cost." />
-				<Text style={uiStyles.muted}>Offline means an allowed app or off-phone time. Off-phone Tempo doubles only the off-phone target; Pomodoro Tempo multiplies Pomodoro and break targets by ten.</Text>
+			<Card>
+				<SectionTitle title="Target speed" detail="Charge rises by 0.5 per second. When idle, excess charge falls by 5 per second." />
+				<View style={styles.heartStatsRow}>
+					<Stat label="Idle" value={`${onApp.toFixed(1)}/s`} tone="crimson" />
+					<Stat label="Allowed app" value={`${onPhone.toFixed(1)}/s`} tone="blue" />
+					<Stat label="Off phone" value={`${offPhone.toFixed(1)}/s`} tone="gold" />
+				</View>
+				<View style={styles.heartStatsRow}>
+					<Stat label="Blocked app" value={`${blocked.toFixed(1)}/s`} tone="crimson" />
+					<Stat label="Pomodoro" value={`${pomodoro.toFixed(1)}/s`} tone="blue" />
+					<Stat label="Break / Focus" value={`${pomodoroBreak.toFixed(1)}/s`} tone="gold" />
+				</View>
 			</Card>
+			<SectionTitle title="Heart upgrades" detail="Buy one level to reveal the next upgrade. These survive Transcension." />
 			<ItemList items={upgrades} revealSequentially />
 		</>
 	);
@@ -580,7 +577,7 @@ function SpecialProduction() {
 	const requiredMilestone = SPECIAL_PRODUCTION_TABS.find(candidate => candidate.id === tab)?.unlockMilestone ?? 0;
 	return (
 		<>
-			<PageIntro eyebrow="Independent systems" title="Special Production" description="Generate resources, burn fuel for a temporary boost or convert your reserves." />
+			<PageIntro eyebrow="Independent systems" title="Special Production" description="Generate resources, burn fuel or trade reserves." />
 			<TabStrip tabs={SPECIAL_PRODUCTION_TABS} value={tab} onChange={setTab} milestone={milestone} />
 			{milestone < requiredMilestone ?
 				<EmptyState icon="lock" title="Special system sealed" description={`Unlocks at Milestone ${requiredMilestone}.`} />
@@ -656,15 +653,10 @@ function Convertor() {
 	return (
 		<View style={styles.itemList}>
 			<Card accent="violet">
-				<SectionTitle title="The Convertor" detail="Uses Quarks to reshape special currencies and spells. Converted outputs never increase lifetime, Armageddon, or Transcension earned totals." />
-				<Text style={uiStyles.body}>Choose a mode below. The converter is available after the Primordial Convertor monument is active.</Text>
+				<SectionTitle title="The Convertor" detail="The Primordial Convertor trades resources and spells. Trades don’t count toward milestones or reset rewards." />
 			</Card>
 			<Card>
-				<SectionTitle title="Special Plasma → Plasma" detail="Choose a special plasma source when one is available. This currency is not currently generated in the resource model." />
-				<Text style={uiStyles.muted}>The source picker will appear here when a special plasma type is unlocked; no conversion rate is invented until that source is defined.</Text>
-			</Card>
-			<Card>
-				<SectionTitle title="Dark Plasma → Dark Energy" detail="1 Quark + N Dark Plasma → N × 100 Dark Energy" />
+				<SectionTitle title="Dark Plasma → Dark Energy" detail="Spend 1 Quark per trade. Each Dark Plasma gives 100 Dark Energy." />
 				<View style={styles.converterInputRow}>
 					<TextInput value={darkPlasmaAmount} onChangeText={setDarkPlasmaAmount} keyboardType="decimal-pad" style={styles.converterInput} />
 					<Text style={uiStyles.body}>Dark Plasma</Text>
@@ -672,9 +664,9 @@ function Convertor() {
 				</View>
 			</Card>
 			<Card>
-				<SectionTitle title="Quark exchange" detail="Nano-Quarks are displayed as Micro-Quarks in the current resource model." />
-				<View style={styles.ability}><Text style={styles.itemName}>1 Quark → 10,000 Micro-Quarks</Text><ActionButton compact label="Convert" onPress={converter.convertQuarkToMicroQuarks} /></View>
-				<View style={styles.ability}><Text style={styles.itemName}>1 Shard + 1,000,000 Micro-Quarks → 1 Quark</Text><ActionButton compact label="Convert" onPress={converter.convertMicroQuarksToQuark} /></View>
+				<SectionTitle title="Quark exchange" />
+				<View style={styles.ability}><Text style={styles.itemName}>1 Quark → 10K Micro-Quarks</Text><ActionButton compact label="Convert" onPress={converter.convertQuarkToMicroQuarks} /></View>
+				<View style={styles.ability}><Text style={styles.itemName}>1 Shard + 1M Micro-Quarks → 1 Quark</Text><ActionButton compact label="Convert" onPress={converter.convertMicroQuarksToQuark} /></View>
 			</Card>
 			<Card>
 				<SectionTitle title="Spell Conversion Mode" detail={`${spellModeCopy[spellMode]} · 1 Quark per conversion`} />
@@ -690,7 +682,7 @@ function Convertor() {
 				<Text style={uiStyles.muted}>Used today: {erosUses}. Fury cannot be restored into shields through this conversion.</Text>
 			</Card>
 			<Card accent="blue">
-				<SectionTitle title="Chronos Conversion" detail="Requires Chronos · 10 Quarks + 4^(current age number) Plasma → +1 Age, up to your best age." />
+				<SectionTitle title="Chronos Conversion" detail="With Chronos, spend 10 Quarks and Plasma to gain a day, up to your best age. The Plasma cost quadruples each day of age." />
 				<View style={styles.ability}><Text style={styles.itemName}>Cost now: {formatDecimal(agePlasmaCost)} Plasma · Age {formatDecimal(ageDays)} / {formatDecimal(bestDragonAge)}</Text><ActionButton compact label="Advance Age" disabled={ageDays >= bestDragonAge} onPress={converter.convertPlasmaToAge} /></View>
 			</Card>
 		</View>
@@ -709,24 +701,25 @@ function Upgrades() {
 	const [tab, setTab] = useState<UpgradeTab>('amplifier');
 	const milestone = milestoneForEnergy(useWorldStore(state => state.resourceStore.totalAllTime.energy));
 	const requiredMilestone = UPGRADE_TABS.find(candidate => candidate.id === tab)?.unlockMilestone ?? 0;
+	const mnemosyne = useProductionStore(state => state.levels.mnemosyne ?? 0);
 	const producerTypeOne = [...PRODUCER_UPGRADES.filter(item => item.id.endsWith('-core-upgrade')), ...PRODUCER_GLOBAL_UPGRADES];
 	const producerTypeTwo = PRODUCER_UPGRADES.filter(item => item.id.endsWith('-special-upgrade'));
 	const items =
 		tab === 'amplifier' ? AMPLIFIER_EFFICIENCY_UPGRADES
 		: tab === 'producer1' ? producerTypeOne
 		: tab === 'producer2' ? producerTypeTwo
-		: tab === 'boosts' ? APOCALYPSE_BOOST_UPGRADES
+		: tab === 'boosts' ? shopBoosts(mnemosyne)
 		: [];
 	return (
 		<>
-			<PageIntro eyebrow="Dark energy" title="Upgrades" description="Spend Dark Energy from harvested goals to improve your machines and evolve producers." />
+			<PageIntro eyebrow="Dark energy" title="Upgrades" description={tab === 'boosts' ? "Buy boosts here, then select them in Focus on Earth. Dual and Trio activate automatically." : undefined} />
 			<TabStrip tabs={UPGRADE_TABS} value={tab} onChange={setTab} milestone={milestone} />
 			{milestone < requiredMilestone ?
 				<EmptyState icon="lock" title="Upgrade chamber sealed" description={`Unlocks at Milestone ${milestoneLabel(requiredMilestone)}.`} />
 			: tab === 'evolution' ?
 				<Evolution />
 			:	<>
-					{tab === 'amplifier' ? <DarkEnergyBalance detail="Available now for Amplifier Efficiency and its related permanent unlocks." /> : null}
+					{tab === 'amplifier' ? <DarkEnergyBalance detail="Collect more Dark Energy from finished goals on Earth." /> : null}
 					<ItemList items={items} />
 				</>}
 		</>
@@ -742,7 +735,7 @@ function Evolution() {
 				return (
 					<Card key={producer.id} accent={progress.metamorphosed ? 'gold' : undefined}>
 						<SectionTitle action={<ItemIcon id={producer.id} />} title={getProducerDisplayName(producer, progress)} detail={`${progress.quantumGrowths} Quantum Growths · ${progress.evolutions} Evolutions`} />
-						<Text style={uiStyles.muted}>{producer.metamorphosis.specialEffect}</Text>
+						<Text style={uiStyles.muted}>{progress.metamorphosed ? 'Active' : 'After metamorphosis'} · {producer.metamorphosis.specialEffect}</Text>
 						<View style={uiStyles.wrap}>
 							<ActionButton cue="purchase" compact label="Quantum Growth" onPress={() => producerStore.grow(producer.id)} />
 							<ActionButton cue="awaken" compact tone="secondary" label="Evolution Serum" onPress={() => producerStore.evolve(producer.id)} />
@@ -914,7 +907,7 @@ function MonumentBars() {
 	const store = useProductionSpecialStore(state => state.monuments);
 	return (
 		<Card accent="gold">
-			<SectionTitle title="Primordial shrines" detail="Fuelable boosts remain independent from Crimson Heart and spell effects." />
+			<SectionTitle title="Primordial shrines" detail="Fuel a shrine to keep its bonus active." />
 			{FUELABLE_MONUMENT_IDS.map(id => (
 				<View key={id} style={styles.monument}>
 					<View style={{ flex: 1 }}>
@@ -936,7 +929,7 @@ function Transcension() {
 	return (
 		<>
 			<Card accent="violet">
-				<SectionTitle title="Transcension" detail={`Transcensions ${prestige.transcensionCount} · reset deep progression for permanent currencies.`} />
+				<SectionTitle title="Transcension" detail={`Transcensions ${prestige.transcensionCount} · Start a new era for Dark Plasma and Anomalies.`} />
 				<View style={styles.heartStatsRow}>
 					<Stat label="Current Plasma" value={formatDecimal(resourceState.resources.plasma)} tone="gold" />
 					<Stat label="Current Dark Energy" value={formatDecimal(resourceState.resources.darkEnergy)} tone="blue" />
@@ -988,7 +981,7 @@ function RespecMonolith() {
 	return (
 		<View style={styles.itemList}>
 			<Card accent="violet">
-				<SectionTitle title="Respec Monolith" detail="Unlock each power once, then refund its eligible purchases in full without an additional use fee." />
+				<SectionTitle title="Respec Monolith" detail="Unlock a refund once. You can use it again for free." />
 			</Card>
 			{RESPEC_POWERS.map(item => {
 				const unlocked = (production.levels[item.id] ?? 0) > 0;

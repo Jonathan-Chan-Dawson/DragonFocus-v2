@@ -1,3 +1,4 @@
+import { formatDecimal } from '@/utils/decimal';
 import type { AmplifierDefinition } from '@/types/production.types';
 
 type AmplifierInput = [id: string, name: string, amplification: string, cost: string, growth: number, phase: 1 | 2 | 3 | 4];
@@ -8,7 +9,7 @@ const amplifier = ([id, name, amplification, cost, growth, phase]: AmplifierInpu
 	id,
 	name,
 	kind: 'amplifier',
-	description: `Adds ${amplification} to the Energy multiplier. Reach level ${AMPLIFIER_UNLOCK_LEVEL} to reveal the next amplifier.`,
+	description: `Adds ${formatDecimal(amplification)} to your fleet multiplier per level.`,
 	costs: [{ resource: 'energy', base: cost, growthFactor: growth }],
 	unlocks: [{ metric: 'milestone', amount: 1 }],
 	persistsOnArmageddon: false,

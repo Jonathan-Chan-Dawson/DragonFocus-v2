@@ -85,13 +85,13 @@ export function GeneralSettings() {
 				<ToggleRow label="Rain" value={app.weatherEffects.rain} onChange={value => app.setWeatherEffect('rain', value)} />
 				<ToggleRow label="Tremors" value={app.weatherEffects.tremors} onChange={value => app.setWeatherEffect('tremors', value)} />
 				<ToggleRow label="Brightness changes" value={app.weatherEffects.brightness} onChange={value => app.setWeatherEffect('brightness', value)} />
-				<ToggleRow label="Reverse icon order" detail="Reverses the orientation of production and world items." value={app.reverseItemLayout} onChange={app.setReverseItemLayout} />
-				<ToggleRow label="No Sprites Mode" detail="Uses a more minimal interface and turns on automatically for Lock-In." value={app.noSpritesMode} onChange={app.setNoSpritesMode} />
-				<ToggleRow label="News bar" detail="Shows rotating news and tips; later milestones unlock more entries." value={app.showNewsBar} onChange={app.setShowNewsBar} />
+				<ToggleRow label="Reverse icon order" detail="Move item icons to the opposite side." value={app.reverseItemLayout} onChange={app.setReverseItemLayout} />
+				<ToggleRow label="Hide sprites" detail="Hide character art. Lock-In turns this on automatically." value={app.noSpritesMode} onChange={app.setNoSpritesMode} />
+				<ToggleRow label="News bar" detail="Show short tips and reports as you progress." value={app.showNewsBar} onChange={app.setShowNewsBar} />
 			</Card>
 			</>}
 			{group === "device" && <Card>
-				<SectionTitle centered title="Idle-game smoothness" detail={`Refresh progress up to ${app.progressUpdateFrequencyHz.toLocaleString()} times per second. This changes how often you see updates. Ticks and rewards stay the same.`} />
+				<SectionTitle centered title="Display refresh rate" detail={`Up to ${app.progressUpdateFrequencyHz.toLocaleString()} updates per second. This doesn’t change your rewards.`} />
 				<View style={styles.choices}>
 					{PROGRESS_UPDATE_FREQUENCIES.map(frequency => (
 						<Chip key={frequency} label={`${frequency.toLocaleString()}×/sec${frequency === 10 ? ' · Recommended' : ''}`} selected={app.progressUpdateFrequencyHz === frequency} onPress={() => app.setProgressUpdateFrequency(frequency)} />
@@ -107,7 +107,7 @@ export function GeneralSettings() {
 				</View>
 			</Card>}
 			{group === "play" && <Card accent="crimson">
-				<SectionTitle centered title="Game modes" detail={`${selectedMode.label} is active. Titanomachy compounds the Heart and harvest buffs. The Heart also affects Chaos Energy.`} />
+				<SectionTitle centered title="Game modes" detail={`Current mode · ${selectedMode.label}`} />
 				<View style={styles.choices}>{MODES.map(mode => <Chip key={mode.id} label={milestone < mode.milestone ? `${mode.label} · M${mode.milestone}` : mode.label} locked={milestone < mode.milestone} selected={world.gameMode === mode.id} onPress={() => chooseMode(mode.id)} />)}</View>
 				<Text style={styles.modeSummary}>{selectedMode.summary}</Text>
 				<Text style={styles.fieldLabel}>Mode time limit in days</Text>
@@ -122,7 +122,7 @@ export function GeneralSettings() {
 			</Card>}
 			{__DEV__ ? <TemporaryCheats /> : null}
 			{group === "device" && <Card accent="crimson">
-				<SectionTitle centered title="Reset all data" detail="Wipes every local setting, statistic, account cache, and progression store." />
+				<SectionTitle centered title="Reset all data" detail="Permanently erase your goals, game progress, records, saved account details and settings on this device." />
 				<ActionButton tone="danger" label="Reset everything" onPress={() => confirmFullReset(app.resetEverything)} />
 			</Card>}
 		</>

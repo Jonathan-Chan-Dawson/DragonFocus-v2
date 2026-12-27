@@ -26,7 +26,7 @@ export default function LandingRoute() {
 				<Animated.View key={String(planning)} entering={FadeInDown.duration(320)} style={[styles.content, wide && { flex: 1, padding: 36 }]}>
 					<Text style={styles.kicker}>{planning ? 'FIRST TASK' : 'THE AWAKENING'}</Text>
 					<Text accessibilityRole="header" style={styles.title}>{planning ? 'One small win' : 'Dragon Focus'}</Text>
-					<Text style={styles.copy}>{planning ? 'Pick one thing you can finish today. You can check it off inside the timer.' : 'Your first five minutes of focus unlock production. Keep working to hatch your dragon and grow your world.'}</Text>
+					<Text style={styles.copy}>{planning ? 'Pick one thing you can finish today. You can check it off inside the timer.' : 'An egg stirs beneath the city. Focus for five minutes to power your first Solar Panel.'}</Text>
 					{planning ? <>
 						<QuickTask onSaved={() => enter()} />
 						<ActionButton tone="quiet" label="Choose later" onPress={() => enter()} />

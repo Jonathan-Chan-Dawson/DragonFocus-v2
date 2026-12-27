@@ -41,7 +41,7 @@ export function ClickerList({ items }: { items: readonly ClickerDefinition[] }) 
 								<View style={styles.itemCopy}>
 									<Text style={styles.itemLevel}>LEVEL {formatDecimal(level, 0)} / {item.maxLevel}</Text>
 									<Text style={styles.itemName}>{item.name}</Text>
-									<Text numberOfLines={3} style={uiStyles.muted}>{item.description}</Text>
+									<Text style={uiStyles.muted}>{item.description}</Text>
 								</View>
 							</View>
 							<View style={[styles.purchaseRow, reverseItemLayout && styles.itemRowReversed]}>

@@ -17,19 +17,19 @@ type ProducerInput = {
 };
 
 const productionHints: Record<ProducerStatistic, string> = {
-	'check-in-streak': 'Gains power with your check-in streak.',
-	'check-out-streak': 'Gains power with your check-out streak.',
-	'pomodoro-habit-streak': 'Your Pomodoro streak powers the turbines.',
-	'active-streaks': 'Each active streak fuels the plant.',
-	'completed-goals': 'Completing goals boosts output.',
-	'population-log': 'Grows with populations above 1 billion.',
-	'fury-deficit': 'A calmer dragon gives more Energy.',
-	'unspent-dark-energy': 'Runs on unspent Dark Energy.',
-	'pomodoro-session-seconds': 'Gains power as your session runs.',
-	'pomodoro-seconds': 'Grows with accumulated Pomodoro time.',
-	'unspent-plasma': 'Gains power from unspent Plasma.',
-	'best-energy-ratio': 'Stronger when Energy falls below its peak.',
-	'pantheon-members': 'Each pantheon member doubles output.',
+	'check-in-streak': 'Your check-in streak boosts output.',
+	'check-out-streak': 'Your check-out streak boosts output.',
+	'pomodoro-habit-streak': 'Grows with your focus streak. Doubles during Pomodoros.',
+	'active-streaks': 'Every day in your active habit streaks adds power.',
+	'completed-goals': 'Gains power with each goal you collect.',
+	'population-log': 'Grows each time Population rises tenfold above 1B.',
+	'fury-deficit': 'Earns more when Fury is low.',
+	'unspent-dark-energy': 'Grows with unspent Dark Energy.',
+	'pomodoro-session-seconds': 'Gains power each second of your current session.',
+	'pomodoro-seconds': 'Grows with all the focus time you’ve saved.',
+	'unspent-plasma': 'Grows with unspent Plasma.',
+	'best-energy-ratio': 'Spend Energy to boost output. The bigger the gap from your peak, the stronger the effect.',
+	'pantheon-members': 'Each different Olympian or Titan doubles base output.',
 };
 
 const producer = ({ id, name, baseProduction, baseDurability, cost, costGrowth, statistic, statisticMultiplier, specialEffectPerLevel, shardCost, unlocks, metamorphosisName, metamorphosisEffect }: ProducerInput): ProducerDefinition => ({
@@ -75,7 +75,7 @@ export const PRODUCERS: ProducerDefinition[] = [
 		statisticMultiplier: 1,
 		specialEffectPerLevel: 1,
 		metamorphosisName: 'Photonic Helio-Wyrm',
-		metamorphosisEffect: '+1% Energy per Check-In streak for each Solar Panel.',
+		metamorphosisEffect: '+1% per day in your check-in streak.',
 	}),
 	producer({
 		id: 'lunar-panel',
@@ -89,7 +89,7 @@ export const PRODUCERS: ProducerDefinition[] = [
 		specialEffectPerLevel: 1,
 		unlocks: [{ metric: 'check-out' }],
 		metamorphosisName: 'Astral-Wyrm of the Eclipse',
-		metamorphosisEffect: '+1% Energy per Check-Out streak for each Lunar Panel.',
+		metamorphosisEffect: '+1% per day in your check-out streak.',
 	}),
 	producer({
 		id: 'wind-turbine',
@@ -103,7 +103,7 @@ export const PRODUCERS: ProducerDefinition[] = [
 		specialEffectPerLevel: 1,
 		unlocks: [{ metric: 'pomodoro-sessions', amount: 1 }],
 		metamorphosisName: 'Kinetic Vortex Leviathan',
-		metamorphosisEffect: '+1% Energy per Pomodoro habit streak for each Turbine.',
+		metamorphosisEffect: 'A 10-day focus streak doubles output. The bonus grows with the square of your streak.',
 	}),
 	producer({
 		id: 'crimson-thermal-plant',
@@ -118,7 +118,7 @@ export const PRODUCERS: ProducerDefinition[] = [
 		shardCost: '5',
 		unlocks: [{ metric: 'completed-habits', amount: 5 }],
 		metamorphosisName: 'Crimson Thermal Hydra',
-		metamorphosisEffect: '+0.5% Energy per active streak for each Thermal Plant.',
+		metamorphosisEffect: '+50% per day across active habit streaks.',
 	}),
 	producer({
 		id: 'hydro-dam',
@@ -133,7 +133,7 @@ export const PRODUCERS: ProducerDefinition[] = [
 		shardCost: '5',
 		unlocks: [{ metric: 'completed-tasks', amount: 5 }],
 		metamorphosisName: 'Abyssal Hydro-Serpent',
-		metamorphosisEffect: '+0.1% Energy per completed goal for each Hydro Dragon.',
+		metamorphosisEffect: '+10% per collected goal.',
 	}),
 	producer({
 		id: 'bio-reactor',
@@ -148,7 +148,7 @@ export const PRODUCERS: ProducerDefinition[] = [
 		shardCost: '5',
 		unlocks: [{ metric: 'population', amount: 10_000_000_000 }],
 		metamorphosisName: 'Absolute Sovereign of Life',
-		metamorphosisEffect: '+0.5% Energy per population logarithm for each Bio Dragon.',
+		metamorphosisEffect: '+1% for every tenfold rise in Population above 1B.',
 	}),
 	producer({
 		id: 'energy-donation-center',
@@ -163,7 +163,7 @@ export const PRODUCERS: ProducerDefinition[] = [
 		shardCost: '10',
 		unlocks: [{ metric: 'dragon-age', amount: 1 }],
 		metamorphosisName: 'Donation Astral Archon',
-		metamorphosisEffect: '+0.1% Energy per fury deficit for each Donation Hatchling.',
+		metamorphosisEffect: '+10% for each point of Fury below the threshold.',
 	}),
 	producer({
 		id: 'dark-nuclear-power-plant',
@@ -178,7 +178,7 @@ export const PRODUCERS: ProducerDefinition[] = [
 		shardCost: '20',
 		unlocks: [{ metric: 'dark-energy-earned', amount: 100 }],
 		metamorphosisName: 'Singularity Void Behemoth',
-		metamorphosisEffect: '+0.002% Energy per unspent Dark Energy for each Dark Nuclear Dragon.',
+		metamorphosisEffect: '+0.002% per unspent Dark Energy.',
 	}),
 	producer({
 		id: 'lightning-rod',
@@ -193,7 +193,7 @@ export const PRODUCERS: ProducerDefinition[] = [
 		shardCost: '20',
 		unlocks: [{ metric: 'armageddons', amount: 1 }],
 		metamorphosisName: 'Voltric Storm Titan',
-		metamorphosisEffect: '+0.01% Energy per current Pomodoro second for each Lightning Dragon.',
+		metamorphosisEffect: '+100% per second of the current session.',
 	}),
 	producer({
 		id: 'time-machine',
@@ -208,7 +208,7 @@ export const PRODUCERS: ProducerDefinition[] = [
 		shardCost: '50',
 		unlocks: [{ metric: 'pomodoro-minutes', amount: 300 }],
 		metamorphosisName: 'Infinity Paradox Chrono-Wyrm',
-		metamorphosisEffect: '+0.0004% Energy per total Pomodoro second for each Chrono Dragon.',
+		metamorphosisEffect: '+0.4% per second of saved focus.',
 	}),
 	producer({
 		id: 'plasma-accelerator',
@@ -223,7 +223,7 @@ export const PRODUCERS: ProducerDefinition[] = [
 		shardCost: '50',
 		unlocks: [{ metric: 'plasma-earned', amount: 10_000 }],
 		metamorphosisName: 'Quantum Plasma Supernova',
-		metamorphosisEffect: '+0.0001% Energy per unspent Plasma for each Plasma Dragon.',
+		metamorphosisEffect: '+0.01% per unspent Plasma.',
 	}),
 	producer({
 		id: 'void-cortex',
@@ -238,7 +238,7 @@ export const PRODUCERS: ProducerDefinition[] = [
 		shardCost: '50',
 		unlocks: [{ metric: 'dragon-age', amount: 25 }],
 		metamorphosisName: 'Overlord of the Void',
-		metamorphosisEffect: '+1% Energy per bounded energy ratio for each Void Dragon.',
+		metamorphosisEffect: 'Applies the square root of peak Energy divided by current Energy again, up to ×1M.',
 	}),
 	producer({
 		id: 'deity-powered-fuser',
@@ -253,7 +253,7 @@ export const PRODUCERS: ProducerDefinition[] = [
 		shardCost: '50',
 		unlocks: [{ metric: 'effect', effectId: 'titan-pantheon' }],
 		metamorphosisName: 'Omniversal Celestial Ouroboros',
-		metamorphosisEffect: '+2 to the summoned-pantheon exponent for each Deity-Powered Dragon.',
+		metamorphosisEffect: 'Doubles output again for each different Olympian or Titan.',
 	}),
 ];
 

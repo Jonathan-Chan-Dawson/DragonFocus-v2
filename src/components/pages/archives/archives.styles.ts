@@ -11,7 +11,7 @@ export const styles = StyleSheet.create({
 	planPrice: { color: colors.gold, fontFamily: appFonts.black, fontSize: 22 },
 	benefit: { flexDirection: 'row', gap: space.sm, alignItems: 'center' },
 	marketGrid: { gap: space.sm },
-	disclosure: { color: colors.gold, fontFamily: appFonts.medium, fontSize: 10, textAlign: 'center', textTransform: 'uppercase', letterSpacing: 0.6 },
+	disclosure: { color: colors.muted, fontFamily: appFonts.regular, fontSize: 12, textAlign: 'center' },
 	tableCard: { padding: 0, overflow: 'hidden' },
 	tableRow: { flexDirection: 'row', borderBottomWidth: 1, borderBottomColor: colors.line },
 	cell: { width: 116, color: colors.ink, fontFamily: appFonts.regular, fontSize: 11, padding: space.md },

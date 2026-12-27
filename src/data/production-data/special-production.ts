@@ -1,13 +1,13 @@
 import type { ClickerDefinition, SpecialGeneratorDefinition, UpgradeDefinition } from '@/types/production.types';
 
 export const CLICKERS: ClickerDefinition[] = [
-	{ id: 'bigger-clicks', name: 'Bigger Clicks', kind: 'clicker', description: 'Adds +1 Energy to every base Dragon click.', costs: [{ resource: 'energy', base: '10', growthFactor: 1.2 }], maxLevel: 25, persistsOnArmageddon: true, persistsOnTranscension: true, effect: 'energy', value: 1 },
-	{ id: 'double-clicks', name: 'Double Clicks', kind: 'clicker', description: 'Multiplies base Dragon click Energy by ×2.', costs: [{ resource: 'energy', base: '50', growthFactor: 4 }], unlocks: [{ metric: 'owned-item', itemId: 'bigger-clicks', amount: 1 }], maxLevel: 5, persistsOnArmageddon: true, persistsOnTranscension: true, effect: 'energy-multiplier', value: 2 },
+	{ id: 'bigger-clicks', name: 'Bigger Clicks', kind: 'clicker', description: '+1 base Energy per dragon tap.', costs: [{ resource: 'energy', base: '10', growthFactor: 1.2 }], maxLevel: 25, persistsOnArmageddon: true, persistsOnTranscension: true, effect: 'energy', value: 1 },
+	{ id: 'double-clicks', name: 'Double Clicks', kind: 'clicker', description: 'Doubles the base Energy from each dragon tap.', costs: [{ resource: 'energy', base: '50', growthFactor: 4 }], unlocks: [{ metric: 'owned-item', itemId: 'bigger-clicks', amount: 1 }], maxLevel: 5, persistsOnArmageddon: true, persistsOnTranscension: true, effect: 'energy-multiplier', value: 2 },
 	{
 		id: 'less-angry-clicks',
 		name: 'Less Angry Clicks',
 		kind: 'clicker',
-		description: 'Reduces Dragon-click Fury by 0.01 per upgrade, from 0.1 down to a minimum of 0.01.',
+		description: 'Each level reduces Fury per tap by 0.01, down to 0.01.',
 		costs: [
 			{ resource: 'energy', base: '25', growthFactor: 2 },
 			{ resource: 'darkEnergy', base: '5', growthFactor: 1.5 },
@@ -23,7 +23,7 @@ export const CLICKERS: ClickerDefinition[] = [
 		id: 'true-dragon-clicks',
 		name: 'True Dragon Clicks',
 		kind: 'clicker',
-		description: "Adds +0.2 production ticks to every Dragon click; these do not count as base production.",
+		description: "While the Heart is charged, each level adds 20% of one Energy tick per tap.",
 		costs: [
 			{ resource: 'energy', base: '100', growthFactor: 5 },
 			{ resource: 'darkEnergy', base: '10', growthFactor: 1, growthMode: 'linear' },
@@ -35,12 +35,12 @@ export const CLICKERS: ClickerDefinition[] = [
 		effect: 'production-ticks',
 		value: 0.2,
 	},
-	{ id: 'gaias-gift', name: "Gaia's Gift", kind: 'clicker', description: 'Smoothly raises base Earth clicks from 1 million Population at level 0 to the 1-billion cap at level 9.', costs: [{ resource: 'energy', base: '5', growthFactor: 4 }], maxLevel: 9, persistsOnArmageddon: true, persistsOnTranscension: true, effect: 'population', value: Math.pow(10, 1 / 3) },
+	{ id: 'gaias-gift', name: "Gaia's Gift", kind: 'clicker', description: 'Raise Population per Earth tap from 1M to 1B by level 9.', costs: [{ resource: 'energy', base: '5', growthFactor: 4 }], maxLevel: 9, persistsOnArmageddon: true, persistsOnTranscension: true, effect: 'population', value: Math.pow(10, 1 / 3) },
 	{
 		id: 'un-worldly-clicks',
 		name: 'Un-Worldly Clicks',
 		kind: 'clicker',
-		description: "Adds +0.2 population ticks to every Earth click; these do not count as base production.",
+		description: "Each level adds 20% of a Population tick per Earth tap.",
 		costs: [
 			{ resource: 'energy', base: '150', growthFactor: 5 },
 			{ resource: 'darkEnergy', base: '15', growthFactor: 1, growthMode: 'linear' },
@@ -62,7 +62,7 @@ export const SPECIAL_GENERATORS: SpecialGeneratorDefinition[] = [
 		id: 'dark-generator',
 		name: 'Dark Generator',
 		kind: 'special-generator',
-		description: 'Generates 0.001% per level of harvested Dark Energy this Transcension every 100 production ticks.',
+		description: 'Every 100 ticks, gain 0.001% of the Dark Energy collected this era per level.',
 		costs: [
 			{ resource: 'plasma', base: '100', growthFactor: 2 },
 			{ resource: 'darkPlasma', base: '5', growthFactor: 1.4 },
@@ -82,7 +82,7 @@ export const SPECIAL_GENERATORS: SpecialGeneratorDefinition[] = [
 		id: 'plasma-generator',
 		name: 'Plasma Generator',
 		kind: 'special-generator',
-		description: 'Generates 0.0001% per level of non-generated Plasma this Transcension every 100 production ticks.',
+		description: 'Every 100 ticks, gain 0.0001% of this era’s earned Plasma per level. Generator gains are excluded.',
 		costs: [
 			{ resource: 'plasma', base: '1000', growthFactor: 2 },
 			{ resource: 'darkPlasma', base: '25', growthFactor: 1.4 },
@@ -102,7 +102,7 @@ export const SPECIAL_GENERATORS: SpecialGeneratorDefinition[] = [
 		id: 'micro-quark-generator',
 		name: 'Micro-Quark Generator',
 		kind: 'special-generator',
-		description: 'Generates one Micro-Quark per level every 100 production ticks after a Great Invasion.',
+		description: 'After a Great Invasion, gain 1 Micro-Quark per level every 100 ticks.',
 		costs: [
 			{ resource: 'plasma', base: '10000', growthFactor: 2 },
 			{ resource: 'darkPlasma', base: '250', growthFactor: 1.4 },
@@ -128,7 +128,7 @@ export const ENERGY_UPGRADES: UpgradeDefinition[] = [
 		id: 'amplifier-efficiency',
 		name: 'Amplifier Efficiency',
 		kind: 'energy-upgrade',
-		description: 'Multiplies all amplifier energy by 1.5 per level.',
+		description: 'Each level multiplies every Amplifier’s contribution by 1.5.',
 		costs: [{ resource: 'darkEnergy', base: '5', growthFactor: 1.25 }],
 		unlocks: [{ metric: 'milestone', amount: 1 }],
 		persistsOnArmageddon: true,
@@ -152,7 +152,7 @@ export const ENERGY_UPGRADES: UpgradeDefinition[] = [
 		id: 'population-efficiency',
 		name: 'Population Efficiency',
 		kind: 'energy-upgrade',
-		description: 'Adds 10 x (log10 Population / 9)% Energy per level, squared while Energy is below Population.',
+		description: 'More people mean more Energy. At 1B people, each level adds 10% before Demeter’s bonus.',
 		costs: [{ resource: 'darkEnergy', base: '50', growthFactor: 2 }],
 		activationCosts: [{ resource: 'energy', base: '1000000', growthFactor: 1 }],
 		oneTimeUntilTranscension: ['darkEnergy'],
@@ -166,7 +166,7 @@ export const ENERGY_UPGRADES: UpgradeDefinition[] = [
 		id: 'plasma-efficiency',
 		name: 'Plasma Efficiency',
 		kind: 'energy-upgrade',
-		description: 'Adds 0.1% Energy per Plasma earned this transcension.',
+		description: '+0.1% Energy per Plasma earned this era.',
 		costs: [{ resource: 'darkEnergy', base: '500', growthFactor: 2 }],
 		activationCosts: [{ resource: 'energy', base: '1000000000', growthFactor: 1 }],
 		oneTimeUntilTranscension: ['darkEnergy'],
@@ -181,7 +181,7 @@ export const ENERGY_UPGRADES: UpgradeDefinition[] = [
 		id: 'anomaly-efficiency',
 		name: 'Dark Plasma Efficiency',
 		kind: 'energy-upgrade',
-		description: 'Adds 0.5% Energy per all-time Dark Plasma.',
+		description: '+0.5% Energy per Dark Plasma earned across all eras.',
 		costs: [{ resource: 'darkEnergy', base: '50000', growthFactor: 2 }],
 		activationCosts: [{ resource: 'energy', base: '1000000000000', growthFactor: 1 }],
 		oneTimeUntilTranscension: ['darkEnergy'],
@@ -199,7 +199,7 @@ export const ENERGY_UPGRADES: UpgradeDefinition[] = [
 		id: 'age-efficiency',
 		name: 'Age Efficiency',
 		kind: 'energy-upgrade',
-		description: 'Adds 1% Energy per dragon age.',
+		description: '+1% Energy per day of your dragon’s age, per level.',
 		costs: [{ resource: 'darkEnergy', base: '250000', growthFactor: 1 }],
 		activationCosts: [{ resource: 'energy', base: '1000000000000000', growthFactor: 1 }],
 		oneTimeUntilTranscension: ['darkEnergy'],
@@ -214,7 +214,7 @@ export const ENERGY_UPGRADES: UpgradeDefinition[] = [
 		id: 'dark-glitch',
 		name: 'Armageddon Glitch',
 		kind: 'energy-upgrade',
-		description: 'Adds 0.05% Energy per second spent in the current Armageddon, per level.',
+		description: '+0.05% Energy per second of this run, per level.',
 		costs: [{ resource: 'darkEnergy', base: '500000', growthFactor: 2 }],
 		activationCosts: [{ resource: 'energy', base: '1000000000000000000000', growthFactor: 1 }],
 		oneTimeUntilTranscension: ['darkEnergy'],
@@ -243,7 +243,7 @@ export const ENERGY_UPGRADES: UpgradeDefinition[] = [
 		id: 'producer-discount',
 		name: 'Producer Discount',
 		kind: 'producer-upgrade',
-		description: 'Reduces costs to repair destroyed producers up to the previous best by 25% per level, reaching free repairs at level 4.',
+		description: 'Repairs cost 25% less per level. At level 4, rebuild to your previous best for free.',
 		maxLevel: 4,
 		costs: [{ resource: 'darkEnergy', base: '100', growthFactor: 100 }],
 		unlocks: [{ metric: 'milestone', amount: 2 }],
@@ -270,7 +270,7 @@ export const ENERGY_UPGRADES: UpgradeDefinition[] = [
 		id: 'crimson-activation',
 		name: 'Crimson Activation',
 		kind: 'energy-upgrade',
-		description: 'Adds 0.1% Crimson Heart charge while Dragon Focus is active or offline.',
+		description: '+0.1 idle and offline Heart charge per level.',
 		costs: [{ resource: 'energy', base: '100', growthFactor: 10 }],
 		maxLevel: 10,
 		persistsOnArmageddon: true,
@@ -282,7 +282,7 @@ export const ENERGY_UPGRADES: UpgradeDefinition[] = [
 		id: 'crimson-heart-boost',
 		name: 'Crimson Heart Boost',
 		kind: 'energy-upgrade',
-		description: 'Adds 1% Crimson Heart charge while Dragon Focus is active or offline.',
+		description: '+1 idle and offline Heart charge per level.',
 		costs: [
 			{ resource: 'plasma', base: '5', growthFactor: 5 },
 			{ resource: 'shards', base: '1', growthFactor: 1 },
@@ -301,7 +301,7 @@ export const ENERGY_UPGRADES: UpgradeDefinition[] = [
 		id: 'crimson-off-phone-tempo',
 		name: 'Crimson Off-Phone Tempo',
 		kind: 'energy-upgrade',
-		description: 'Doubles Crimson Heart charge while the phone is unattended.',
+		description: 'Doubles the off-phone charge target.',
 		costs: [
 			{ resource: 'plasma', base: '1000000', growthFactor: 1 },
 			{ resource: 'shards', base: '30', growthFactor: 1 },
@@ -320,7 +320,7 @@ export const ENERGY_UPGRADES: UpgradeDefinition[] = [
 		id: 'crimson-pomodoro-tempo',
 		name: 'Crimson Pomodoro Tempo',
 		kind: 'energy-upgrade',
-		description: 'Multiplies Crimson Heart charge by ten during Pomodoro sessions.',
+		description: 'Multiplies Pomodoro and break charge targets by 10.',
 		costs: [
 			{ resource: 'plasma', base: '1000000', growthFactor: 1 },
 			{ resource: 'shards', base: '30', growthFactor: 1 },
@@ -339,7 +339,7 @@ export const ENERGY_UPGRADES: UpgradeDefinition[] = [
 		id: 'crimson-offline-awakening',
 		name: 'Crimson Offline Awakening',
 		kind: 'energy-upgrade',
-		description: 'Adds 1% Crimson Heart charge exclusively while offline.',
+		description: '+1 offline Heart charge per level.',
 		costs: [
 			{ resource: 'anomaly', base: '1', growthFactor: 1.1 },
 			{ resource: 'shards', base: '3', growthFactor: 1 },
@@ -357,7 +357,7 @@ export const ENERGY_UPGRADES: UpgradeDefinition[] = [
 		id: 'crimson-pomodoro-awakening',
 		name: 'Crimson Pomodoro Awakening',
 		kind: 'energy-upgrade',
-		description: 'Adds 10% Pomodoro charge, or 5% break charge, per level.',
+		description: '+10 Pomodoro charge and +5 break charge per level.',
 		costs: [
 			{ resource: 'anomaly', base: '1', growthFactor: 1.1 },
 			{ resource: 'shards', base: '3', growthFactor: 1 },
@@ -398,7 +398,7 @@ export const GOAL_MULTIPLIERS: UpgradeDefinition[] = ['personal', 'scholar', 'at
 	id: `${archetype}-goal-multiplier`,
 	name: `${archetype.replaceAll('-', ' ')} Goal Multiplier`,
 	kind: 'goal-multiplier',
-	description: 'Legacy purchase entry. Goal Multiplier XP and levels are managed by the production store’s goal multiplier slice.',
+	description: 'Collect goals of this type to strengthen your Energy multiplier.',
 	costs: [{ resource: 'darkEnergy', base: '10', growthFactor: 1 }],
 	maxLevel: 1,
 	unlocks: [{ metric: 'milestone', amount: 3 }],
@@ -425,11 +425,26 @@ const pomodoroBoostData: PomodoroBoostInput[] = [
 	['armory-boost', 'Armory Boost', 'armory-boost', 1.25, '0', '100', 2],
 ];
 
+const boostDescriptions: Record<string, string> = {
+	'energy-boost': 'Multiply Energy output by 1.25 per level.',
+	'dark-energy-boost': 'Multiply Dark Energy generation by 1.25 per level.',
+	'dual-boost': 'Two selected boosts give ×1.5 per level after 15 minutes.',
+	'trio-boost': 'Three selected boosts give ×1.5 per level after 30 minutes.',
+	'plasma-boost': 'Multiply Plasma generation by 1.25 per level.',
+	'calm-dragon-boost': 'Reduce Fury 1.25 times faster per level.',
+	'population-boost': 'Multiply Population growth by 1.25 per level.',
+	'age-boost': 'Your dragon ages 1.1 times faster per level.',
+	'spell-box-boost': 'Spell Box Boost is currently inactive.',
+	'chaos-boost': 'Double Chaos Energy production per level.',
+	'chaos-gambit': 'Multiply Chaos Energy production by 10 per level.',
+	'armory-boost': 'Armory Boost is currently inactive.',
+};
+
 export const POMODORO_BOOST_UPGRADES: UpgradeDefinition[] = pomodoroBoostData.map(([id, name, effect, value, unlockCost, plasmaCost, growth]): UpgradeDefinition => ({
 	id,
 	name,
 	kind: 'pomodoro-boost',
-	description: `${name} applies its listed multiplier to the Pomodoro or offline reward context.`,
+	description: boostDescriptions[id],
 	costs: [
 		{ resource: 'darkEnergy', base: unlockCost, growthFactor: 1 },
 		{ resource: 'plasma', base: plasmaCost, growthFactor: growth },
@@ -462,7 +477,7 @@ export const APOCALYPSE_BOOST_UPGRADES: UpgradeDefinition[] = [
 		id: 'nano-boost',
 		name: 'Nano Boost',
 		kind: 'pomodoro-boost',
-		description: 'Legacy Invasion upgrade retained for respec compatibility; generators ignore production upgrades.',
+		description: 'This retired upgrade has no effect on generators.',
 		costs: [
 			{ resource: 'darkEnergy', base: '10000', growthFactor: 1 },
 			{ resource: 'plasma', base: '400', growthFactor: 4 },
@@ -477,7 +492,7 @@ export const APOCALYPSE_BOOST_UPGRADES: UpgradeDefinition[] = [
 		id: 'shard-boost',
 		name: 'Shard Boost',
 		kind: 'pomodoro-boost',
-		description: 'Grants one Crimson Shard per hour per level. It cannot stack with another shard boost.',
+		description: 'Earn 1 Shard per hour of Pomodoro focus per level.',
 		costs: [
 			{ resource: 'darkEnergy', base: '70000', growthFactor: 1 },
 			{ resource: 'plasma', base: '100000000000', growthFactor: 100000000 },
@@ -490,3 +505,15 @@ export const APOCALYPSE_BOOST_UPGRADES: UpgradeDefinition[] = [
 		value: 1,
 	},
 ];
+
+// Keep retired entries in the catalogue for old saves, outside the purchase list.
+export function shopBoosts(mnemosyne: number) {
+	return [
+		...POMODORO_BOOST_UPGRADES.filter(item => {
+			if (item.id === 'chaos-boost') return mnemosyne >= 1;
+			if (item.id === 'chaos-gambit') return mnemosyne >= 2;
+			return item.id !== 'spell-box-boost' && item.id !== 'armory-boost';
+		}),
+		...APOCALYPSE_BOOST_UPGRADES.filter(item => item.id === 'shard-boost'),
+	];
+}

@@ -10,6 +10,8 @@ import { createMonumentsSlice, type MonumentsStoreState } from './createMonument
 import { createProductionSpecialActionsSlice } from './createProductionSpecialActionsSlice';
 import { createSpellsSlice, type SpellsStoreState } from './createSpellsSlice';
 
+export { effectiveHecateLevel } from './createSpellsSlice';
+
 export interface ProductionSpecialStoreState {
 	convertor: ConvertorStoreState;
 	blackMarket: BlackMarketStoreState;

@@ -23,6 +23,20 @@ const upgradeInfo: Record<string, UpgradeInfo> = {
 	'deity-powered-fuser': { tier: 7, coreName: 'Divine Channeling Conduit', specialName: 'Pantheon Resonance Field' },
 };
 
+const bonusUnits: Record<string, string> = {
+	'solar-panel': 'day in your check-in streak',
+	'lunar-panel': 'day in your check-out streak',
+	'wind-turbine': 'day in your focus streak',
+	'crimson-thermal-plant': 'day across active habit streaks',
+	'hydro-dam': 'collected goal',
+	'bio-reactor': 'tenfold increase in Population above 1B',
+	'energy-donation-center': 'point below the Fury threshold',
+	'dark-nuclear-power-plant': 'unspent Dark Energy',
+	'lightning-rod': 'second in this session',
+	'time-machine': 'second of saved focus',
+	'plasma-accelerator': 'unspent Plasma',
+};
+
 const coreCosts = [
 	{ energy: '100', darkEnergy: '10' },
 	{ energy: '10000', darkEnergy: '100' },
@@ -44,7 +58,7 @@ const coreUpgrade = (producerId: string, producerName: string, info: UpgradeInfo
 		id: `${producerId}-core-upgrade`,
 		name: info.coreName,
 		kind: 'producer-upgrade',
-		description: `Multiplies ${producerName} production by 1.25 and durability by 1.1 per level.`,
+		description: `${producerName} gains ×1.25 output and ×1.1 durability per level.`,
 		costs: [{ resource: 'darkEnergy', base: cost.darkEnergy, growthFactor: 1.1 }],
 		activationCosts: [{ resource: 'energy', base: cost.energy, growthFactor: 1.5 }],
 		oneTimeUntilTranscension: ['darkEnergy'],
@@ -60,9 +74,9 @@ const specialUpgrade = (producerId: string, producerName: string, info: UpgradeI
 	id: `${producerId}-special-upgrade`,
 	name: info.specialName,
 	kind: 'producer-upgrade',
-	description: producerId === 'void-cortex' ? 'Adds 1 to the multiplier on the square root of the Energy ratio.'
-		: producerId === 'deity-powered-fuser' ? 'Adds another doubling per summoned Olympian or Titan each level.'
-		: `Adds ${specialEffectPerLevel} to ${producerName}'s statistic effect per level.`,
+	description: producerId === 'void-cortex' ? 'Void Cortex gains another ×1 of its peak-to-current Energy bonus.'
+		: producerId === 'deity-powered-fuser' ? 'The Fuser doubles again for each summoned Olympian or Titan.'
+		: `${producerName} gains +${specialEffectPerLevel} Energy per ${bonusUnits[producerId]} every 100 ticks.`,
 	costs: [{ resource: 'darkEnergy', base: specialCosts[info.tier], growthFactor: 1.2 }],
 	unlocks: [{ metric: 'milestone', amount: 2 }, requirementFor(producerId, info.tier, 100)],
 	persistsOnArmageddon: true,

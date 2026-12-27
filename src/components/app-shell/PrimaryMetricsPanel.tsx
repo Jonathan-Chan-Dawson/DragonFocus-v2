@@ -30,10 +30,10 @@ export function PrimaryMetricsPanel() {
 	const heartMultiplier = Math.max(0, heart.charge);
 	const maximumHeart = heart.getMaximumCharge();
 	const entries: readonly MetricEntry[] = [
-		{ id: 'shards', label: 'Shards', value: formatDecimal(shards), icon: 'shard', color: colors.gold, description: 'Crimson Shards buy Black Market goods, selected permanent unlocks, and defenses such as Anger Shields.' },
+		{ id: 'shards', label: 'Shards', value: formatDecimal(shards), icon: 'shard', color: colors.gold, description: 'Spend Shards on upgrades, spells and Anger Shields.' },
 		...(milestone >= 0.25 ? [
-			{ id: 'heart', label: 'Heart', value: `${formatDecimal(heartMultiplier, 2)}/s`, icon: 'heart', color: colors.crimsonBright, description: `The Heart is currently driving ${formatDecimal(heartMultiplier, 3)} ticks each real second. It can reach ${maximumHeart.toFixed(1)} ticks per second. It affects Energy, Population, Special Generation, Chaos Energy and Fury.` },
-			{ id: 'fury', label: 'Fury', value: `${furyStage} · ${formatDecimal(fury)}`, icon: 'fire', color: '#FFB5A7', description: `The dragon is ${furyStage} at ${formatDecimal(fury)} / ${formatDecimal(furyThreshold)} Fury. Shields can keep the stage Calm. Angry and Critical Fury stop Population growth and cause losses.` },
+			{ id: 'heart', label: 'Heart', value: `${formatDecimal(heartMultiplier, 2)}/s`, icon: 'heart', color: colors.crimsonBright, description: `The Heart runs at ${formatDecimal(heartMultiplier, 3)} of ${maximumHeart.toFixed(1)} ticks per second. Focus to speed up your buildings.` },
+			{ id: 'fury', label: 'Fury', value: `${furyStage} · ${formatDecimal(fury)}`, icon: 'fire', color: '#FFB5A7', description: `${furyStage} · ${formatDecimal(fury)} / ${formatDecimal(furyThreshold)} Fury. Focus lowers Fury. Shields protect your population.` },
 		] as const : []),
 	];
 	const selectedEntry = entries.find(entry => entry.id === selectedId);

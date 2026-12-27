@@ -1,3 +1,4 @@
+import { SnackboxOdds } from '@/components/pages/archives/SnackboxOdds';
 import { ShellIcon } from '@/components/app-shell/ShellIcon';
 import { DragonAppScreen } from '@/components/app-shell/DragonAppScreen';
 import { ARCHIVE_TABS, type ArchiveTab } from '@/components/pages/archives/archive-tabs';
@@ -6,8 +7,8 @@ import { ActionButton, Card, EmptyState, PageIntro, ProgressBar, SectionTitle, T
 import { dragonTheme } from '@/constants/dragon-theme';
 import { DRAGON_PACT_BENEFITS, DRAGON_PACT_PRODUCTS } from '@/data/premium-data/premium-catalog';
 import { ACHIEVEMENTS } from '@/data/statistics-data/achievements';
-import { FIXED_MARKET_BUNDLES, REWARDED_SHARD_AD, SHARD_PACKS } from '@/data/world-data/black-market';
-import { GOVERNMENT_LOGS } from '@/data/world-data/government-logs';
+import { bundleRewards, FIXED_MARKET_BUNDLES } from '@/data/world-data/black-market';
+import { SecretLogs } from '@/components/pages/archives/SecretLogs';
 import { milestoneForEnergy, milestoneLabel } from '@/data/world-data/milestones';
 import { SPELL_SNACKBOXES } from '@/data/world-data/spell-snackboxes';
 import { usePremiumStore } from '@/store/store-premium/_usePremiumStore';
@@ -46,7 +47,7 @@ export default function ArchivesRoute() {
 				<Chronicles />
 			: tab === 'records' ?
 				<Records />
-			:	<SecretLogs />}
+			:	<SecretLogs milestone={milestone} />}
 		</DragonAppScreen>
 	);
 }
@@ -63,7 +64,7 @@ function DragonPact() {
 	);
 	return (
 		<>
-			<PageIntro eyebrow="Account & premium" title="The Dragon Pact" description="Progress is stored on this device. Cloud sync and new purchases are unavailable in this build." />
+			<PageIntro eyebrow="Account & premium" title="The Dragon Pact" description="Progress saves on this device. Cloud sync and purchases are unavailable." />
 			<Card accent={premium.isPremium ? 'gold' : 'crimson'}>
 				<SectionTitle title="Account" detail={premium.account ? `Signed in as ${premium.account.displayName ?? premium.account.email ?? premium.account.userId}` : 'Playing locally'} />
 				{premium.account ?
@@ -72,10 +73,10 @@ function DragonPact() {
 			</Card>
 			<Card>
 				<SectionTitle title="Benefits" />
-				{['Unlimited Habit and To-Do goals', `Up to ${DRAGON_PACT_BENEFITS.challengeGoalLimit} active Harvest or Quantum challenge goals`, 'Double Crimson Heart charge and maximum', 'Double Dark Energy from every Harvest', 'Double base XP and Fury reduction from every Harvest', 'Five-times goal shard cap', '10% bonus value throughout the Black Market, including shard packs'].map(benefit => (
+				{['Unlimited tasks and habits', `Up to ${DRAGON_PACT_BENEFITS.challengeGoalLimit} active Harvest or Quantum challenge goals`, 'Double Crimson Heart charge and maximum', 'Double Dark Energy from every Harvest', 'Double base XP and Fury reduction from every Harvest', '×5 Shard limit for goals', '10% bonus value throughout the Black Market, including shard packs'].map(benefit => (
 					<View key={benefit} style={styles.benefit}>
 						<ShellIcon name="check" color={colors.gold} size={16} />
-						<Text style={uiStyles.body}>{benefit}</Text>
+						<Text style={[uiStyles.body, { flex: 1 }]}>{benefit}</Text>
 					</View>
 				))}
 			</Card>
@@ -87,12 +88,10 @@ function DragonPact() {
 							<View key={product.id} style={styles.plan}>
 								<Text style={styles.planPeriod}>{product.period}</Text>
 								<Text style={styles.planPrice}>{product.displayPriceUsd}</Text>
-								<ActionButton compact disabled label="Connect store" />
 							</View>
 						))}
 					</View>
 				:	null}
-				<Text style={uiStyles.muted}>Pricing B: $1.99 monthly · $4.99 yearly · $14.99 permanent.</Text>
 			</Card>
 		</>
 	);
@@ -103,21 +102,22 @@ function BlackMarket() {
 	const shards = useWorldStore(state => state.resourceStore.resources.shards);
 	const buyBundle = useProductionSpecialStore(state => state.blackMarket.purchaseFixedBundle);
 	const openSnackbox = useProductionSpecialStore(state => state.spells.openSnackbox);
-	const remainingAds = useProductionSpecialStore(state => state.blackMarket.rewardedShardAdStacks);
+	const premium = usePremiumStore(state => state.isPremium);
+	const [size, setSize] = useState<'small' | 'medium' | 'large'>('small');
 
 	return (
 		<>
-			<PageIntro eyebrow="Shards & scrolls" title="Black Market" description="Choose a guaranteed resource bundle or check the odds before opening a Snackbox." />
+			<PageIntro eyebrow="Shards & scrolls" title="Black Market" description="Trade Shards for a fixed bundle or roll for a random spell." />
 			<TabStrip
 				tabs={[
-					{ id: 'magic', label: 'Magic Spells' },
-					{ id: 'shards', label: 'Shard Conversions' },
+					{ id: 'magic', label: 'Snackboxes' },
+					{ id: 'shards', label: 'Bundles' },
 				]}
 				value={subtab}
 				onChange={setSubtab}
 			/>
 			<Card accent="gold">
-				<SectionTitle title={`${formatDecimal(shards)} Crimson Shards`} detail={subtab === 'magic' ? 'Snackbox odds are shown before every purchase.' : `${remainingAds}/${REWARDED_SHARD_AD.maxStacks} ad charges · one returns every three real-time hours.`} />
+				<SectionTitle title={`${formatDecimal(shards)} Crimson Shards`} />
 			</Card>
 			{subtab === 'magic' ?
 				<>
@@ -125,44 +125,26 @@ function BlackMarket() {
 						{SPELL_SNACKBOXES.map(box => (
 							<Card key={box.id}>
 								<SectionTitle title={box.name} detail={`${box.minimumRolls}–${box.maximumRolls} rolls · ${box.shardCost} shards`} />
-								<Text style={uiStyles.muted}>
-									Standard odds:{' '}
-									{Object.entries(box.standardWeights)
-										.map(([size, weight]) => `S${size} ${weight}%`)
-										.join(' · ')}
-								</Text>
-								<ActionButton cue="purchase" label={`Open Snackbox for ${box.shardCost} shards`} onPress={() => openSnackbox(box.id).length > 0} />
+								<SnackboxOdds box={box} />
+								<ActionButton cue="purchase" disabled={shards.lt(box.shardCost)} label={`Open for ${box.shardCost} Shards`} onPress={() => openSnackbox(box.id).length > 0} />
 							</Card>
 						))}
 					</View>
-					<Text style={styles.disclosure}>Randomized rewards • Exact probabilities displayed • No guaranteed monetary value</Text>
+					<Text style={styles.disclosure}>Rewards are random and have no guaranteed monetary value.</Text>
 				</>
 			:	<>
-					<Card accent="gold">
-						<SectionTitle title="Watch an ad" detail={`${remainingAds}/${REWARDED_SHARD_AD.maxStacks} charges available · refills online or offline`} />
-						<Text style={styles.planPrice}>+{REWARDED_SHARD_AD.shards} shards</Text>
-						<ActionButton disabled label={remainingAds > 0 ? 'Ad provider required' : 'Next charge in under 3 hours'} />
-					</Card>
-					<View style={styles.marketGrid}>
-						{FIXED_MARKET_BUNDLES.map(bundle => (
-							<Card key={bundle.id}>
-								<SectionTitle title={bundle.id.replaceAll('-', ' ')} detail={`${bundle.spellCount} Large ${bundle.spellType.replaceAll('-', ' ')} spells`} />
-								<Text style={styles.planPrice}>{bundle.shardCost} shards</Text>
-								<ActionButton cue="purchase" label="Trade shards" onPress={() => buyBundle(bundle.id)} />
-							</Card>
-						))}
-					</View>
-					<SectionTitle title="Buy Crimson Shards" detail="Checkout activates only after storefront and backend verification are configured." />
-					<View style={styles.planGrid}>
-						{SHARD_PACKS.map(pack => (
-							<View key={pack.id} style={styles.plan}>
-								<Text style={styles.planPeriod}>{pack.shards.toLocaleString()} shards</Text>
-								<Text style={styles.planPrice}>{pack.displayPriceUsd}</Text>
-								{'badge' in pack ? <Text style={uiStyles.muted}>{pack.badge}</Text> : null}
-								<ActionButton compact disabled label="Store required" />
-							</View>
-						))}
-					</View>
+					<TabStrip tabs={[{ id: 'small', label: 'Small' }, { id: 'medium', label: 'Medium' }, { id: 'large', label: 'Large' }]} value={size} onChange={setSize} />
+					{FIXED_MARKET_BUNDLES.filter(bundle => bundle.id.endsWith('-' + size)).map(bundle => {
+						const rewards = bundleRewards(bundle, premium ? DRAGON_PACT_BENEFITS.marketRewardMultiplier : 1);
+						const name = bundle.spellType === 'dark-energy' ? 'Dark Energy' : bundle.spellType === 'energy' ? 'Energy' : bundle.spellType === 'calm' ? 'Calm' : 'Mega';
+						const extra = rewards.shields ? formatDecimal(rewards.shields) + ' Anger Shields'
+							: rewards.resource ? formatDecimal(rewards.resource) + ' ' + name : undefined;
+						return <Card key={bundle.id}>
+							<SectionTitle title={rewards.spells + ' Large ' + name + ' spells'} detail={extra ? 'Includes ' + extra : undefined} />
+							<ActionButton cue="purchase" disabled={shards.lt(bundle.shardCost)} label={`Trade ${bundle.shardCost.toLocaleString('en-US')} Shards`} onPress={() => buyBundle(bundle.id)} />
+						</Card>;
+					})}
+					<Text style={uiStyles.muted}>Earn Shards from milestones and achievements. Ads and purchases are unavailable.</Text>
 				</>
 			}
 		</>
@@ -275,7 +257,7 @@ function Records() {
 			{subtab === 'achievements' ?
 				<>
 					<Card accent="gold">
-						<SectionTitle title={`${unlockedCount} / ${ACHIEVEMENTS.length} achievements earned`} detail="Rewards are granted automatically when a tracked value reaches its target." />
+						<SectionTitle title={`${unlockedCount} / ${ACHIEVEMENTS.length} achievements earned`} detail="Shards are awarded automatically." />
 						<ProgressBar value={unlockedCount} max={ACHIEVEMENTS.length} color={colors.gold} label={`${Math.round((unlockedCount / ACHIEVEMENTS.length) * 100)}% complete`} />
 					</Card>
 					<TabStrip tabs={[{ id: 'all', label: 'All' }, { id: 'earned', label: 'Earned' }, { id: 'locked', label: 'Locked' }]} value={achievementFilter} onChange={setAchievementFilter} />
@@ -293,9 +275,9 @@ function Records() {
 									{hidden ? 'Secret achievement' : achievement.title}
 								</Text>
 								<Text numberOfLines={3} style={uiStyles.muted}>
-									{hidden ? 'Requirement and progress remain encrypted.' : achievement.description}
+									{hidden ? 'Revealed when you earn it.' : achievement.description}
 								</Text>
-								{!hidden ? <><ProgressBar value={progressPercent} color={unlocked ? colors.gold : colors.violet} /><Text style={uiStyles.muted}>{formatDecimal(progress)} / {formatDecimal(achievement.target)} · +{achievement.shards} shards</Text></> : <Text style={uiStyles.muted}>Reward encrypted</Text>}
+								{!hidden ? <><ProgressBar value={progressPercent} color={unlocked ? colors.gold : colors.violet} /><Text style={uiStyles.muted}>{formatDecimal(progress)} / {formatDecimal(achievement.target)} · +{achievement.shards} shards</Text></> : null}
 							</View>
 						);
 					})}
@@ -361,30 +343,3 @@ const formatRecordedDuration = (seconds: number) => {
 	if (minutes) return `${minutes}m`;
 	return `${safeSeconds}s`;
 };
-
-function SecretLogs() {
-	const unlockedIds = useStatsStore(state => state.unlockedAchievementIds);
-	const totalEnergy = useWorldStore(state => state.resourceStore.totalAllTime.energy);
-	const milestone = milestoneForEnergy(totalEnergy);
-	const logs = GOVERNMENT_LOGS.filter(log => milestone >= log.milestone);
-	const recognizedAchievements = ACHIEVEMENTS.filter(achievement => unlockedIds.includes(achievement.id)).length;
-	const nextLog = GOVERNMENT_LOGS.find(log => milestone < log.milestone);
-	return (
-		<>
-			<PageIntro eyebrow="Government archive" title="Secret Logs" description="Each milestone reveals another part of the story." />
-			<Card accent="violet">
-				<SectionTitle title={`${logs.length} / ${GOVERNMENT_LOGS.length} files declassified`} detail={`${recognizedAchievements} / ${ACHIEVEMENTS.length} achievements recognized${nextLog ? ` · next file at Milestone ${milestoneLabel(nextLog.milestone)}` : ''}`} />
-				<ProgressBar value={logs.length} max={GOVERNMENT_LOGS.length} color={colors.violet} label={`Archive clearance through Milestone ${milestoneLabel(milestone)}`} />
-			</Card>
-			{logs.map(log => (
-				<Card key={log.id} accent="violet">
-					<SectionTitle title={log.title} detail={`Declassified at Milestone ${milestoneLabel(log.milestone)}`} />
-					<Text style={uiStyles.body}>{log.body}</Text>
-				</Card>
-			))}
-			{!logs.length ?
-				<EmptyState icon="lock" title="Encrypted" description="Reach milestones and secret achievements to decrypt the archive." />
-			:	null}
-		</>
-	);
-}

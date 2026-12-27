@@ -151,14 +151,14 @@ function CommandCenter() {
 					</View>}
 			</Card>
 			<Card accent="crimson">
-				<SectionTitle title="Dragon’s Fury" detail={`Milestone 1 · ${furyStage} · ${angerShields.toFixed(0)} / ${formatDecimal(furyThreshold, 0)} shields`} />
+				<SectionTitle title="Dragon’s Fury" detail={`${angerShields.toFixed(0)} / ${formatDecimal(furyThreshold, 0)} shields`} />
 				<ProgressBar value={resources.fury.toNumber()} max={furyThreshold} color={colors.crimsonBright} label={`${furyStage} · ${formatDecimal(resources.fury)} / ${formatDecimal(furyThreshold, 0)} Fury`} />
 				<ActionButton compact tone="quiet" label={showFury ? "Hide Fury guide" : "How Fury works"} accessibilityState={{ expanded: showFury }} onPress={() => setShowFury(!showFury)} />
 				{showFury && <>
-				<Text style={uiStyles.muted}>Fury rises when goals are missed or the app is neglected. Shields make the stage Calm, protect against Angry or higher, and absorb Fury temporarily; Calm shield gain is ×½ and shields can stack up to the threshold. Without shields, 0–threshold is Normal, threshold–2× is Angry, and 2×–3× is Critical; exceeding the cap triggers Supernova mass destruction.</Text>
-				<Text style={uiStyles.muted}>Angry stops Population growth and causes 1× population loss per tick; Critical causes 2×. Hard and Hard+ increase Fury gain and the cap in exchange for more Energy, while Invincible and Lock-In pause Fury. Eros can reduce Fury through the Convertor.</Text>
+				<Text style={uiStyles.muted}>Focus lowers Fury. Missed goals raise it. Shields absorb Fury and keep the dragon calm.</Text>
+					<Text style={uiStyles.muted}>At {formatDecimal(furyThreshold)} Fury, Energy stops and Population falls. At {formatDecimal(furyThreshold * 2)}, the loss doubles. Crossing the Fury cap triggers Supernova.</Text>
 				</>}
-				{furyBand === 'supernova' ? <Text style={styles.furyDanger}>Supernova: the dragon has succumbed to mass destruction.</Text> : null}
+				{furyBand === 'supernova' ? <Text style={styles.furyDanger}>Supernova took your dragon. Return to the Nexus.</Text> : null}
 			</Card>
 			<Card accent="blue">
 				<SectionTitle title="Earth Clickers" detail="Keep these upgrades through both resets." />
@@ -271,8 +271,8 @@ function FocusCave() {
 			</Card>
 			<Card>
 				<SectionTitle title="Session boosts" detail={mode === 'lock-in' ? 'Boosts are disabled during Lock-In.' : 'Choose up to 3 owned boosts. Selections lock when your session starts.'} />
-				<View style={uiStyles.wrap}>{selectableBoosts.length ? selectableBoosts.map(boost => <Chip key={boost.id} label={`${boost.name} Lv ${levels[boost.id]}`} selected={pomodoro.activeBoostIds.includes(boost.id)} onPress={() => toggleSessionBoost(boost.id)} disabled={activeSession || mode === 'lock-in'} />) : <Text style={uiStyles.muted}>Purchase Pomodoro boosts in Production to select them here.</Text>}</View>
-				<Text style={uiStyles.muted}>One boost activates after 30 seconds. Dual takes 15 minutes with two selected, Trio takes 30 minutes with three.</Text>
+				<View style={uiStyles.wrap}>{selectableBoosts.length ? selectableBoosts.map(boost => <Chip key={boost.id} label={`${boost.name} Lv ${levels[boost.id]}`} selected={pomodoro.activeBoostIds.includes(boost.id)} onPress={() => toggleSessionBoost(boost.id)} disabled={activeSession || mode === 'lock-in'} />) : <Text style={uiStyles.muted}>Find Boost Upgrades in the Lair at Milestone 3. You’ll need Plasma to buy one.</Text>}</View>
+				{selectableBoosts.length > 0 && mode !== 'lock-in' && <Text style={uiStyles.muted}>Boosts start at 30 seconds. Dual needs two boosts and 15 minutes. Trio needs three and 30 minutes.</Text>}
 			</Card>
 			<Card accent="violet">
 				<SectionTitle title="Pinned session goals" detail={`${goals.filter(goal => pomodoro.pinnedGoalIds.includes(goal.id)).length} pinned · Complete these goals inside the timer.`} />
