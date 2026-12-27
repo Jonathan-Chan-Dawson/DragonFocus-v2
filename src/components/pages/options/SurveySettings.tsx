@@ -34,7 +34,7 @@ export function SurveySettings() {
 			<Card accent="gold">
 				<SectionTitle centered title="Daily requirements" detail={required ? 'Hard and Hard+ require both surveys. Your choices for other modes are saved.' : undefined} />
 				<ToggleRow label="Require daily check-in" detail="Complete today’s check-in to unlock Lair features." value={required || requireCheckIn} disabled={required} onChange={setRequireCheckIn} />
-				<ToggleRow label="Require daily check-out" detail="Complete today’s check-out to open the Lair and collect rewards." value={required || requireCheckOut} disabled={required} onChange={setRequireCheckOut} />
+				<ToggleRow label="Require daily check-out" detail="Complete today’s check-out to open the Lair." value={required || requireCheckOut} disabled={required} onChange={setRequireCheckOut} />
 			</Card>
 			<Card>
 				<SectionTitle centered title="Questions" detail="Check-In creation prompts and the full goal editor are separate. The first survey skips creation prompts." />

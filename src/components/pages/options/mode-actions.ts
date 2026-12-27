@@ -8,7 +8,7 @@ export const modeLabels = {
 } satisfies Record<GameMode, string>;
 
 export const hardPlusRule = 'Until your dragon dies, you can only switch between Hard+ and Lock-In. This applies even after restarting the app.';
-export const nuclearRule = 'You can’t switch modes or stop or replace this timer until it expires or your dragon dies.';
+export const nuclearRule = 'You can’t change modes, restart the timer or stop it until it expires or your dragon dies.';
 export const losses = 'You lose half your population and 90% of your Chaos Energy. Producers can be destroyed and Titanomachy ends.';
 const cancel = { text: 'Cancel', style: 'cancel' } as const;
 
