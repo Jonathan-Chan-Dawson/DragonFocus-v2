@@ -1,3 +1,5 @@
+import { launchFocus } from '@/features/focus/launch';
+import { collectRewards } from '@/features/goals/collect-rewards';
 import { ShellIcon } from '@/components/app-shell/ShellIcon';
 import { CuePressable } from '@/components/ui/CuePressable';
 import { ActionButton, Card, Chip, EmptyState, ProgressBar, SectionTitle, TabStrip, uiStyles } from '@/components/ui/DragonUI';
@@ -77,13 +79,14 @@ export function GoalBoard({ completed, onReview }: { completed: boolean; onRevie
 		/>;
 	};
 	return <>
-		{completed ? lockIn ? <SectionTitle title="Completed goals" detail={`${doneToday} done today`} /> : <>
+		 {completed && <SectionTitle title="Completed" detail={doneToday + ' done today'} action={<ActionButton compact tone="quiet" label="Active goals" onPress={() => onReview?.()} />} />}
+		{completed ? lockIn ? null : <>
 			<TabStrip tabs={rewardViews} value={view} onChange={setView} />
 			{view === 'pending' && <Card accent="gold">
-				<SectionTitle title="Harvest rewards" detail="Undo mistakes before collecting." />
-				<ActionButton cue="reward" label={`Harvest all (${pending.length})`} disabled={!pending.length}
+				<SectionTitle title="Collect rewards" detail="Undo mistakes before collecting." />
+				<ActionButton cue="reward" label={`Collect all (${pending.length})`} disabled={!pending.length}
 					onPress={() => {
-						const rewards = store.harvestAllPending(mode);
+						const rewards = collectRewards();
 						setHarvestSummary(sumRewards(rewards));
 						return rewards.length > 0;
 					}} />
@@ -95,11 +98,11 @@ export function GoalBoard({ completed, onReview }: { completed: boolean; onRevie
 				<Text style={uiStyles.muted}>{store.shardsHarvestedToday}/{isPremium ? 250 : 50} daily shards collected. Challenge bonuses bypass this cap.</Text>
 			</Card>}
 			{view === 'pending' && harvestSummary && <Card accent="green">
-				<SectionTitle title="Harvest collected" /><RewardLine reward={harvestSummary} />
+				<SectionTitle title="Rewards collected" /><RewardLine reward={harvestSummary} />
 			</Card>}
 		</> : <>
 			<SectionTitle title="Tasks & habits" detail={`${doneToday} done today · ${dueCount} due or overdue`}
-				action={!lockIn && onReview && pending.length ? <ActionButton compact tone="secondary" label={`Rewards (${pending.length})`} onPress={onReview} /> : undefined} />
+				action={onReview ? <ActionButton compact tone="secondary" label={pending.length ? 'Completed (' + pending.length + ')' : 'Completed'} onPress={onReview} /> : undefined} />
 			{doneToday + dueCount > 0 && <ProgressBar value={doneToday} max={doneToday + dueCount} color={colors.green} />}
 			<View style={uiStyles.row}>
 				{(['task', 'habit'] as const).map(type => <CuePressable key={type} accessibilityRole="button"
@@ -150,6 +153,7 @@ function GoalCard({ goal, history, reward, onComplete, onUndo, onEdit, onRemove,
 	const lockIn = useWorldStore(state => state.optionsStore.gameMode === 'lock-in');
 	const [expanded, setExpanded] = useState(false);
 	const pinned = useProductivityStore(state => state.pomodoro.pinnedGoalIds.includes(goal.id));
+	const minutes = useProductivityStore(state => state.pomodoro.preferredMinutes);
 	const running = useProductivityStore(state => state.pomodoro.status !== 'idle');
 	const scheduled = goal.type === 'habit' && goal.scheduledFor;
 	const ritual = goal.type === 'special-habit';
@@ -158,7 +162,7 @@ function GoalCard({ goal, history, reward, onComplete, onUndo, onEdit, onRemove,
 	const blocked = Boolean(next);
 	const plannedFor = goal.type === 'task' && goal.plannedFor;
 	const recovering = goal.type === 'habit' && (goal.streakState === 'frozen' || goal.streakState === 'cracked');
-	const meta = goal.type === 'task' ? 'Task · ' + goal.estimatedMinutes + ' min'
+	const meta = goal.type === 'task' ? 'Task · Est. ' + goal.estimatedMinutes + ' min'
 		: ritual ? (goal.lastRewardedOn === new Date().toISOString().slice(0, 10) ? 'Done today' : 'Automatic')
 		: scheduleLabel(goal) + ' · ' + goal.streak + ' streak';
 	return <Card style={styles.card} accent={active && pinned ? 'gold' : undefined}>
@@ -169,7 +173,7 @@ function GoalCard({ goal, history, reward, onComplete, onUndo, onEdit, onRemove,
 			</CuePressable>}
 			<CuePressable accessibilityRole="button" accessibilityState={{ expanded }} accessibilityHint="Show goal details"
 				style={styles.copy} onPress={() => setExpanded(!expanded)}>
-				<Text style={styles.meta}>{meta}{active && pinned ? ' · Pinned' : ''}</Text>
+				<Text style={styles.meta}>{meta}</Text>
 				<Text style={styles.goalTitle}>{goal.title}</Text>
 				{scheduled && <Text style={styles.success}>Next · {shortDate(scheduled, now)}</Text>}
 				{goal.completedAt && <Text style={uiStyles.muted}>{new Date(goal.completedAt).toLocaleString()}</Text>}
@@ -196,14 +200,11 @@ function GoalCard({ goal, history, reward, onComplete, onUndo, onEdit, onRemove,
 		{active && recovering && <Text style={uiStyles.muted}>{goal.streakState === 'frozen'
 			? 'Streak frozen. Your progress is saved. Check in when you’re ready to continue.'
 			: 'Streak cracked. Complete this habit again to continue your streak for free.'}</Text>}
-		{active && (expanded || pinned) && !deleting && <View style={styles.focus}>
-			<Text style={[uiStyles.body, styles.copy]}>{next ? 'Next · ' + next.title : goal.subgoals.length ? 'Steps complete. Check off the goal when ready.' : pinned ? 'Pinned to Today for your next session.' : 'Focus on this goal'}</Text>
-			<ActionButton compact cue={false} tone="secondary" label={running ? 'Return to timer' : 'Focus · 25 min'}
-				accessibilityLabel={running ? 'Return to timer' : 'Focus for 25 minutes on ' + (next?.title ?? goal.title)}
-				onPress={() => {
-					const timer = useProductivityStore.getState().pomodoro;
-					if (timer.status !== 'idle' || (!running && timer.startCountdown(25, 'pomodoro', [goal.id]))) router.push('/focus-session');
-				}} />
+		{active && !running && (expanded || pinned) && !deleting && <View style={styles.focus}>
+			<Text style={[uiStyles.body, styles.copy]}>{next ? 'Next · ' + next.title : goal.subgoals.length ? 'Steps complete. Check off the goal when ready.' : goal.archetype.charAt(0).toUpperCase() + goal.archetype.slice(1)}</Text>
+			<ActionButton compact cue={false} tone="secondary" label={'Focus · ' + minutes + ' min'}
+				accessibilityLabel={'Focus for ' + minutes + ' minutes on ' + (next?.title ?? goal.title)}
+				onPress={() => launchFocus({ goalIds: [goal.id] })} />
 		</View>}
 		<GoalChecklist goal={goal} />
 		{!lockIn && goal.challenge !== 'none' && <Text style={styles.gold}>Challenge · {goal.challenge}</Text>}

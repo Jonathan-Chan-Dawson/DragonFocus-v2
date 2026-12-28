@@ -14,11 +14,11 @@ import { styles } from './options.styles';
 
 const QUESTION_LABELS: Record<SurveyQuestionId, string> = {
 	mood: 'Mood',
-	'create-habit': 'Create a habit',
-	'create-task': 'Create a task',
-	'review-goals': 'Edit / review goals',
-	advice: 'Advice',
-	journal: 'Journal',
+	'create-habit': 'Add a habit · Extra',
+	'create-task': 'New priority task',
+	'review-goals': 'Review goals',
+	advice: 'Advice · Extra',
+	journal: 'Note',
 };
 
 export function SurveySettings() {
@@ -37,9 +37,8 @@ export function SurveySettings() {
 				<ToggleRow label="Require daily check-out" detail="Complete today’s check-out to open the Lair." value={required || requireCheckOut} disabled={required} onChange={setRequireCheckOut} />
 			</Card>
 			<Card>
-				<SectionTitle centered title="Survey style" />
-				<ToggleRow label="Open guided surveys" detail="Take time for each prompt, advice and quotes. Switch to Quick for a single page." value={preferences.guidedByDefault} onChange={preferences.setGuidedByDefault} />
-				<SectionTitle centered title="Questions" detail="Quick uses your task, goal review, mood and journal choices. Guided also follows this order." />
+				<SectionTitle centered title="Questions" detail="Every answer is optional. New tasks and habits appear at check-in." />
+				<ToggleRow label="Expand extra questions by default" detail="Open with writing prompts, quotes and any enabled extras. You can fold them away at any time." value={preferences.guidedByDefault} onChange={preferences.setGuidedByDefault} />
 				{preferences.questionOrder.map((question, index) => (
 					<View key={question} style={styles.orderRow}>
 						<Text style={styles.orderIndex}>{index + 1}</Text>
@@ -63,7 +62,7 @@ export function SurveySettings() {
 			</Card>
 			<EditableOptions
 				title="Goal categories"
-				detail="Pillars of Archetypes remain fixed; custom categories can be added or removed."
+				detail="Add or remove your own categories alongside the built-in choices."
 				fixed={[...DEFAULT_GOAL_CATEGORIES]}
 				items={preferences.customGoalCategories}
 				placeholder="New category"
@@ -73,7 +72,7 @@ export function SurveySettings() {
 			<EditableOptions title="Survey emotions" detail="These choices appear in mood questions." items={preferences.emotions} placeholder="New emotion" onAdd={preferences.addEmotion} onRemove={preferences.removeEmotion} />
 			<EditableOptions title="Advice & quote categories" detail="Choose the themes available to check-in and check-out advice." items={preferences.adviceCategories} placeholder="New advice category" onAdd={preferences.addAdviceCategory} onRemove={preferences.removeAdviceCategory} />
 			<Card>
-				<SectionTitle centered title="Quotes" detail="Choose one to three quotes and whether they appear at the start or end of a survey." />
+				<SectionTitle centered title="Quotes" detail="Choose where quotes appear when extra questions are open." />
 				<View style={styles.choices}>{([1, 2, 3] as const).map(count => <Chip key={count} label={`${count} quote${count === 1 ? '' : 's'}`} selected={preferences.quoteCount === count} onPress={() => preferences.setQuoteCount(count)} />)}</View>
 				<View style={styles.choices}>{(['start', 'end'] as const).map(position => <Chip key={position} label={`At ${position}`} selected={preferences.quotePosition === position} onPress={() => preferences.setQuotePosition(position)} />)}</View>
 			</Card>

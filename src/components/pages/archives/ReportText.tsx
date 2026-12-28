@@ -1,0 +1,59 @@
+import { playCue } from '@/audio/cues';
+import { ShellIcon } from '@/components/app-shell/ShellIcon';
+import { CuePressable } from '@/components/ui/CuePressable';
+import { appFonts, dragonTheme } from '@/constants/dragon-theme';
+import type { GovernmentLog } from '@/data/world-data/government-logs';
+import { useEffect, useState } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+import Animated, { FadeIn, useReducedMotion } from 'react-native-reanimated';
+
+const { colors } = dragonTheme;
+
+/** Shared by the milestone card and the permanent copy in Secrets. */
+export function ReportText({ file }: { file: GovernmentLog }) {
+	const [expanded, setExpanded] = useState(false);
+	const reducedMotion = useReducedMotion();
+	const [label, text] = file.attachment;
+	const firstLight = file.id === 'world-signal';
+	// The egg answers the reader's first tap with two more knocks.
+	useEffect(() => {
+		if (!expanded || !firstLight) return;
+		const second = setTimeout(() => playCue('tap'), 180);
+		const third = setTimeout(() => playCue('tap'), 410);
+		return () => {
+			clearTimeout(second);
+			clearTimeout(third);
+		};
+	}, [expanded, firstLight]);
+	return (
+		<View style={styles.content}>
+			<Text style={styles.body}>{file.body}</Text>
+			<View style={styles.envelope}>
+				<CuePressable cue={expanded || firstLight ? 'tap' : 'gather'} accessibilityRole="button" accessibilityState={{ expanded }}
+					accessibilityLabel={`Attachment, ${label}`} onPress={() => setExpanded(!expanded)}
+					style={({ pressed }) => [styles.toggle, pressed && styles.pressed]}>
+					<ShellIcon name="scrolls" size={17} color={colors.gold} />
+					<Text style={styles.label}>{label}</Text>
+					<ShellIcon name={expanded ? 'up' : 'down'} size={15} color={colors.gold} />
+				</CuePressable>
+				{expanded && (
+					<Animated.View entering={reducedMotion ? undefined : FadeIn.duration(170)} style={styles.attachment}>
+						<Text style={styles.body}>{text}</Text>
+					</Animated.View>
+				)}
+			</View>
+			{file.unlock && <Text style={styles.hint}>{file.unlock}</Text>}
+		</View>
+	);
+}
+
+const styles = StyleSheet.create({
+	content: { gap: 12 },
+	body: { fontFamily: appFonts.regular, color: colors.ink, fontSize: 15, lineHeight: 23 },
+	envelope: { backgroundColor: colors.canvas, borderRadius: 12, borderWidth: 1, borderColor: colors.line, overflow: 'hidden' },
+	toggle: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, minHeight: 46 },
+	pressed: { backgroundColor: colors.goldSoft },
+	label: { flex: 1, fontFamily: appFonts.semibold, color: colors.gold, fontSize: 14 },
+	attachment: { marginHorizontal: 12, paddingVertical: 12, borderTopWidth: StyleSheet.hairlineWidth, borderColor: colors.lineStrong },
+	hint: { fontFamily: appFonts.medium, color: colors.muted, fontSize: 13, lineHeight: 20 },
+});

@@ -1,3 +1,4 @@
+import { visibleDestinations } from '@/features/navigation/discovery';
 import { SectionTabs } from './SectionTabs';
 import { ShellIcon, type ShellIconName } from '@/components/app-shell/ShellIcon';
 import { CuePressable, type CuePressableProps } from './CuePressable';
@@ -92,9 +93,9 @@ export function TabStrip<T extends string>({ tabs: allTabs, value, onChange, mil
 	const noticesInitialized = useAppStore(state => state.pageUnlockNoticesInitialized);
 	const seenNoticeIds = useAppStore(state => state.seenPageUnlockNoticeIds);
 	const dismissNotice = useAppStore(state => state.dismissPageUnlockNotice);
-	const tabs = allTabs.filter(tab => milestone >= (tab.unlockMilestone ?? 0));
+	const tabs = visibleDestinations(allTabs, milestone);
 	const currentTab = tabs.find(tab => tab.id === value);
-	const currentUnlocked = milestone >= (currentTab?.unlockMilestone ?? 0);
+	const currentUnlocked = !!currentTab && milestone >= (currentTab.unlockMilestone ?? 0);
 	const currentNoticeId = currentTab?.noticeId;
 	useEffect(() => {
 		if (noticesInitialized && currentUnlocked && currentNoticeId && !seenNoticeIds.includes(currentNoticeId)) dismissNotice(currentNoticeId);
@@ -151,7 +152,7 @@ export function TabStrip<T extends string>({ tabs: allTabs, value, onChange, mil
 				onScroll={event => setOffset(event.nativeEvent.contentOffset.x)}>
 				{tabs.map(tab => {
 					const locked = milestone < (tab.unlockMilestone ?? 0);
-					const selected = tab.id === value;
+					const selected = !locked && tab.id === value;
 					const rect = positions[tab.id];
 					const clipped = overflow && hasFullTab && rect && rect.width <= width &&
 						(rect.x < offset - 2 || rect.x + rect.width > offset + width + 2);
@@ -171,7 +172,7 @@ export function TabStrip<T extends string>({ tabs: allTabs, value, onChange, mil
 								onChange(tab.id);
 							}}
 							pointerEvents={clipped ? 'none' : 'auto'}
-							style={({ pressed }) => [styles.tab, clipped && styles.offscreen, pressed && styles.pressed]}>
+							style={({ pressed }) => [styles.tab, locked && styles.disabled, clipped && styles.offscreen, pressed && styles.pressed]}>
 							{locked && <ShellIcon name="lock" color={colors.muted} size={13} />}
 							<Text numberOfLines={1} style={[styles.tabLabel, selected && styles.tabLabelActive]}>{tab.label}</Text>
 							{locked && <Text style={styles.unlock}>M{unlock}</Text>}

@@ -10,13 +10,13 @@ import { router } from 'expo-router';
 import { Modal, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import type { EarthTab } from './earth-tabs';
+import type { EarthDestination } from './earth-tabs';
 import { focusTime } from './living/week';
 
 const { colors, radius, space } = dragonTheme;
 
 export function DailySheet({ open, close, seconds, available, pending }: {
-	open: (tab: EarthTab) => void; close: () => void; seconds: number; available: number; pending: number;
+	open: (tab: EarthDestination) => void; close: () => void; seconds: number; available: number; pending: number;
 }) {
 	const survey = useProductivityStore(state => state.surveys);
 	const running = useProductivityStore(state => state.pomodoro.status !== 'idle');
@@ -56,15 +56,19 @@ export function DailySheet({ open, close, seconds, available, pending }: {
 					</CuePressable>} />
 				<ScrollView>
 					<View style={styles.actions}>
-						<ActionButton label={done ? 'Review surveys' : checkedIn ? 'Check out' : 'Check in'}
-							onPress={() => visit(() => done ? open('surveys') : router.push(checkedIn ? '/check-out-survey' : '/check-in-survey'))} />
+						{done && [survey.activeSession.checkIn, survey.activeSession.checkOut].map((entry, index) => entry && <View key={index}>
+							<Text style={styles.label}>{index ? 'Check-out' : 'Check-in'}{entry.mood ? ' · ' + entry.mood : ''}</Text>
+							{!!entry.reflection && <Text style={uiStyles.body}>{entry.reflection}</Text>}
+						</View>)}
+						<ActionButton tone={done ? 'quiet' : 'primary'} label={done ?  'Check in again' : checkedIn ? 'Check out' : 'Check in'}
+							onPress={() => visit(() => router.push(!done && checkedIn ? '/check-out-survey' : '/check-in-survey'))} />
 						{!done && !hard && !checkedIn && !checkInRequired && link('moon', 'Check out', 'Reflect without a check-in', () => router.push('/check-out-survey'))}
 						{!done && checkedIn && link('sun', 'Edit check-in', 'Change your priority, mood or note', () => router.push('/check-in-survey'))}
-						{link('tasks', 'Tasks & habits', available + ' available today', () => open('active'))}
+						{link('tasks', 'Goals', available + ' available today', () => open('active'))}
 						{link('timer', running ? 'Return to session' : 'Focus', focusTime(seconds) + ' focused today', () => running ? router.navigate('/focus-session') : open('focus'))}
 						{pending > 0 && link('check', 'Completed goals', pending + ' to review', () => open('finished'))}
 						{!lockedIn && link('lair', 'Dragon’s Lair', lairHint, () => router.navigate('/(_tabs)/lair?tab=nexus'))}
-						{!lockedIn && milestone >= 1 && link('scrolls', 'Scrolls', 'Records and statistics', () => router.navigate('/(_tabs)/archives'))}
+						{!lockedIn && milestone >= 1 && link('scrolls', 'Archives', 'Records and statistics', () => router.navigate('/(_tabs)/archives?tab=records'))}
 					</View>
 				</ScrollView>
 			</View>

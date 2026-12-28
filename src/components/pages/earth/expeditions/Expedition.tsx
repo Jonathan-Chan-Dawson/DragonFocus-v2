@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { launchFocus } from '@/features/focus/launch';
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { ShellIcon } from '@/components/app-shell/ShellIcon';
@@ -20,7 +20,7 @@ function ChooseGoal() {
 	const choices = rankGoals([...goals.incompleteTasks, ...goals.incompleteHabits], pins, new Date());
 	return <>
 		<Text style={uiStyles.body}>Find the lost bell of Riverside. Choose one goal and save three focus sessions on it, at your own pace. Each session reveals a chapter.</Text>
-		<Text style={uiStyles.muted}>{choices.length ? 'Choose a task or habit to begin.' : 'Add a task or habit in Planner to begin.'}</Text>
+		<Text style={uiStyles.muted}>{choices.length ? 'Choose a task or habit to begin.' : 'Add a task or habit in Goals to begin.'}</Text>
 		{(all ? choices : choices.slice(0, 3)).map(goal =>
 			<CuePressable key={goal.id} accessibilityRole="button" cue="select" onPress={() => select(expeditionId(goal))}
 				style={({ pressed }) => [styles.row, styles.choice, pressed && styles.pressed]}>
@@ -43,13 +43,8 @@ export function Expedition({ onStart }: { onStart?: () => void }) {
 	const active = trip?.active;
 	const step = active && nextStep(active);
 	const status = !trip ? 'Optional' : trip.complete ? 'Complete' : trip.sessions.length + ' of ' + chapters.length;
-	const start = () => {
-		const timer = useProductivityStore.getState().pomodoro;
-		if (active && timer.startCountdown(25, 'pomodoro', [active.id])) {
-			onStart?.();
-			router.push('/focus-session');
-		}
-	};
+	const minutes = useProductivityStore(state => state.pomodoro.preferredMinutes);
+	const start = () => active && launchFocus({ goalIds: [active.id], beforeOpen: onStart });
 	return <View style={styles.panel}>
 		<CuePressable accessibilityRole="button" accessibilityState={{ expanded: open }}
 			style={({ pressed }) => [styles.row, pressed && styles.pressed]} onPress={() => {
@@ -73,7 +68,7 @@ export function Expedition({ onStart }: { onStart?: () => void }) {
 				{!trip.complete && (active ? <>
 					<Text style={uiStyles.muted}>Save a focus session on this goal to reveal the next chapter.</Text>
 					{!!step && <Text style={uiStyles.body}>{step}</Text>}
-					{idle && <ActionButton compact label="Focus for 25 minutes" cue={false} onPress={start} />}
+					{idle && <ActionButton compact label={'Focus for ' + minutes + ' minutes'} cue={false} onPress={start} />}
 				</> : <Text style={uiStyles.muted}>{trip.scheduled?.scheduledFor
 					? 'This habit returns ' + shortDate(trip.scheduled.scheduledFor, new Date()) + '. Your place is saved.'
 					: trip.goal?.type === 'task' ? 'Task complete. You can end the expedition here.' : 'This goal is no longer active. You can choose another.'}</Text>)}

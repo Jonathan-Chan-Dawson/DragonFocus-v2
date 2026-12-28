@@ -14,7 +14,8 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { AppState, type AppStateStatus } from 'react-native';
 import { Modal, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { formatDecimal, setDefaultDecimalFormat } from '@/utils/decimal';
-import { GOVERNMENT_LOGS } from '@/data/world-data/government-logs';
+import { declassifiedLogs } from '@/data/world-data/government-logs';
+import { ReportText } from '@/components/pages/archives/ReportText';
 import { MILESTONES, worldMilestone, milestoneLabel } from '@/data/world-data/milestones';
 import { appFonts, dragonTheme } from '@/constants/dragon-theme';
 import { unlockedPageNoticeIds } from '@/data/world-data/page-unlocks';
@@ -113,7 +114,7 @@ export function AppManagers() {
 		}
 	}, [hasEntered, milestone, unlockStoresHydrated]);
 	const focusing = useProductivityStore(state => state.pomodoro.status !== "idle");
-	const pendingLogs = hasEntered ? GOVERNMENT_LOGS.filter(item => !seen.includes(item.id) && milestone >= item.milestone && (!item.requiresDragon || dragonSpawned)) : [];
+	const pendingLogs = hasEntered ? declassifiedLogs(milestone, dragonSpawned).filter(item => !seen.includes(item.id)) : [];
 	const log = pendingLogs[pendingLogs.length - 1];
 	const closeReport = () => pendingLogs.forEach(item => useAppStore.getState().dismissGovernmentLog(item.id));
 	const deathKey = dragon.lastDeathAt ?? `${dragon.name}-${dragon.ageDays}`;
@@ -170,11 +171,15 @@ export function AppManagers() {
 			<Modal visible={unlockStoresHydrated && !lockedIn && !focusing && !lifecycleCopy && Boolean(log)} transparent animationType="fade" onRequestClose={closeReport}>
 				<ScrollView contentContainerStyle={[managerStyles.scrim, { flex: undefined, flexGrow: 1 }]}>
 					<View style={managerStyles.card}>
-						<Text style={managerStyles.eyebrow}>SECRET LOG · MILESTONE {log ? milestoneLabel(log.milestone) : ''}</Text>
-						<Text style={managerStyles.title}>{log?.title}</Text>
-						<Text style={managerStyles.body}>{log?.body}</Text>
-						{log?.unlock && <Text style={managerStyles.hint}>{log.unlock}</Text>}
-						{pendingLogs.length > 1 && <Text style={managerStyles.body}>{pendingLogs.length} new files saved. {milestone >= 1 ? 'Read them in the Scrolls.' : 'The Scrolls open at Milestone 1.'}</Text>}
+						<View style={managerStyles.reportHeader}>
+							<Text style={[managerStyles.eyebrow, { flex: 1 }]}>SECRET LOG · MILESTONE {log ? milestoneLabel(log.milestone) : ''}</Text>
+							<CuePressable accessibilityLabel="Close report" accessibilityRole="button" onPress={closeReport} hitSlop={10}>
+								<ShellIcon name="close" size={22} color={dragonTheme.colors.muted} />
+							</CuePressable>
+						</View>
+						<Text accessibilityRole="header" style={managerStyles.title}>{log?.title}</Text>
+						{log && <ReportText key={log.id} file={log} />}
+						{pendingLogs.length > 1 && <Text style={managerStyles.body}>{pendingLogs.length} new files saved. {milestone >= 1 ? 'Read them in Archives under Secrets.' : 'Archives open at Milestone 1.'}</Text>}
 						<CuePressable accessibilityRole="button" style={managerStyles.button} onPress={closeReport}>
 							<Text style={managerStyles.buttonText}>Continue</Text>
 						</CuePressable>
@@ -261,6 +266,7 @@ function RewardList({ reward, special = false }: { reward: GoalReward; special?:
 }
 
 const managerStyles = StyleSheet.create({
+	reportHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
 	toast: { position: 'absolute', alignSelf: 'center', zIndex: 100, elevation: 8, maxWidth: '92%', flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, paddingHorizontal: 16, borderRadius: dragonTheme.radius.medium, borderWidth: 1, borderColor: dragonTheme.colors.lineStrong, backgroundColor: dragonTheme.colors.surfaceRaised },
 	toastTitle: { color: dragonTheme.colors.ink, fontFamily: appFonts.semibold, fontSize: 14 },
 	toastDetail: { color: dragonTheme.colors.gold, fontFamily: appFonts.medium, fontSize: 12 },
@@ -271,7 +277,6 @@ const managerStyles = StyleSheet.create({
 	lifecycleIcon: { alignSelf: 'center' },
 	eyebrow: { color: dragonTheme.colors.gold, fontSize: 10, fontWeight: '700', letterSpacing: 1.5 },
 	title: { color: dragonTheme.colors.ink, fontSize: 24, fontWeight: '800' },
-	hint: { color: dragonTheme.colors.gold, fontSize: 14, lineHeight: 21 },
 	body: { color: dragonTheme.colors.muted, fontSize: 15, lineHeight: 23 },
 	rewards: { gap: 8, paddingVertical: 4 },
 	rewardRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },

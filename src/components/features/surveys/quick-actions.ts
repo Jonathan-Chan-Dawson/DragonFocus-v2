@@ -1,12 +1,16 @@
 import { isHardMode } from '@/data/calculations/formula-resources';
+import { collectRewards } from '@/features/goals/collect-rewards';
+import { createTask } from '@/features/goals/create-task';
 import { useProductivityStore } from '@/store/store-productivity/_useProductivityStore';
+import type { SurveyPreferencesStoreState } from '@/store/store-productivity/createSurveyPreferencesSlice';
 import type { SurveyKind, SurveyRewardSummary } from '@/store/store-productivity/createSurveySlice';
+import { canUndoCompletion } from '@/store/store-productivity/habit-schedule';
 import { useWorldStore } from '@/store/store-world/_useWorldStore';
 import { useAppStore } from '@/store/useAppStore';
 import type { GoalArchetype } from '@/types/goals.types';
 import { decimal } from '@/utils/decimal';
 
-export const rewardTotal = (rewards: SurveyRewardSummary[]): SurveyRewardSummary => ({
+const rewardTotal = (rewards: SurveyRewardSummary[]): SurveyRewardSummary => ({
 	xp: rewards.reduce((total, reward) => total.plus(reward.xp), decimal(0)).toString(),
 	darkEnergy: rewards.reduce((total, reward) => total.plus(reward.darkEnergy), decimal(0)).toString(),
 	shards: rewards.reduce((total, reward) => total.plus(reward.shards), decimal(0)).toString(),
@@ -14,19 +18,30 @@ export const rewardTotal = (rewards: SurveyRewardSummary[]): SurveyRewardSummary
 	furyReduction: rewards.reduce((total, reward) => total.plus(reward.furyReduction), decimal(0)).toString(),
 });
 
-interface QuickResponse {
+export function surveyQuestions(kind: SurveyKind, preferences: SurveyPreferencesStoreState, expanded: boolean) {
+	return preferences.questionOrder.filter(question => {
+		if (!preferences.enabledQuestions[question]) return false;
+		if (kind === 'check-out' && (question === 'create-habit' || question === 'create-task')) return false;
+		return expanded || (question !== 'advice' && question !== 'create-habit');
+	});
+}
+
+interface SurveyDraft {
 	kind: SurveyKind;
 	sessionId: string;
 	mood?: string;
 	reflection?: string;
 	priorityGoalId?: string;
 	newTask?: string;
+	prioritizeNewTask?: boolean;
 	pillar?: GoalArchetype;
+	goalsAdded?: number;
 	completedIds?: string[];
+	undoIds?: string[];
 }
 
-// Keep the form provisional until submit, including task creation and checkboxes.
-export function submitQuickSurvey(draft: QuickResponse): string | undefined {
+// Check the entire draft before committing the priority, completions or undos.
+export function submitSurvey(draft: SurveyDraft): string | undefined {
 	const now = new Date();
 	useProductivityStore.getState().surveys.resetDaily(now);
 	const { goals, surveys } = useProductivityStore.getState();
@@ -36,12 +51,12 @@ export function submitQuickSurvey(draft: QuickResponse): string | undefined {
 	const active = [...goals.incompleteHabits, ...goals.incompleteTasks];
 	if (draft.kind === 'check-in') {
 		const title = draft.newTask?.trim();
-		const added = title ? goals.addGoal({ title, type: 'task', archetype: draft.pillar }) : undefined;
+		const added = title ? createTask({ title, archetype: draft.pillar }) : undefined;
 		if (title && !added) return useProductivityStore.getState().goals.lastWarning || 'Could not add this task.';
 		const existing = surveys.checkOutCompleted ? 0 : surveys.activeSession.checkIn?.goalsAdded ?? 0;
 		surveys.completeCheckIn({
-			...answers, goalsAdded: existing + (added ? 1 : 0),
-			priorityGoalId: added?.id ?? active.find(goal => goal.id === draft.priorityGoalId)?.id,
+			...answers, goalsAdded: existing + (draft.goalsAdded ?? 0) + (added ? 1 : 0),
+			priorityGoalId: added && draft.prioritizeNewTask !== false ? added.id : active.find(goal => goal.id === draft.priorityGoalId)?.id,
 		});
 		return;
 	}
@@ -49,6 +64,11 @@ export function submitQuickSurvey(draft: QuickResponse): string | undefined {
 	const required = isHardMode(mode) || useAppStore.getState().requireDailyCheckIn;
 	if (surveys.checkOutCompleted) return 'You’ve already checked out.';
 	if (required && (!surveys.checkInCompleted || !surveys.checkOutAvailable)) return 'Please check in first.';
+	const undos = [...new Set(draft.undoIds)];
+	for (const id of undos) {
+		const goal = goals.completed.find(item => item.id === id);
+		if (!goal || !canUndoCompletion(goal, goals.scheduledHabits)) return 'A completion has changed. Please review your goals.';
+	}
 	const ids = [...new Set(draft.completedIds)];
 	for (const id of ids) {
 		const goal = active.find(item => item.id === id);
@@ -56,10 +76,13 @@ export function submitQuickSurvey(draft: QuickResponse): string | undefined {
 		if (goal.subgoals.some(item => !item.completedAt)) return 'Finish the checklist for “' + goal.title + '” first.';
 	}
 	if (!goals.canCompleteBatch(ids.length, now)) return 'Give it a moment before completing more goals.';
+	for (const id of undos) {
+		if (!goals.restoreGoal(id)) return 'Unable to undo completion. Please review your goals.';
+	}
 	for (const id of ids) {
 		if (!goals.completeGoal(id, now)) return useProductivityStore.getState().goals.lastWarning || 'Review your goals and try again.';
 	}
-	const rewards = mode === 'lock-in' ? [] : goals.harvestAllPending(mode);
+	const rewards = collectRewards();
 	if (!surveys.completeCheckOut({ ...answers, goalsHarvested: rewards.length, rewards: rewardTotal(rewards) }, !required)) {
 		return 'Please reopen check-out.';
 	}

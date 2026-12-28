@@ -3,12 +3,12 @@ const assert = require('node:assert/strict');
 require('./test-runtime.cjs');
 
 const { appStoreSlices: stores, useAppStore } = require('@/store/useAppStore');
-const { submitQuickSurvey } = require('@/components/features/surveys/quick-actions');
+const { submitSurvey, surveyQuestions } = require('@/components/features/surveys/quick-actions');
 const surveys = () => stores.productivity.getState().surveys;
 const goals = () => stores.productivity.getState().goals;
 const wallet = () => stores.world.getState().resourceStore;
 const task = title => goals().addGoal({ type: 'task', title, difficulty: 'easy' }).id;
-const submit = (kind, values) => submitQuickSurvey({ kind, sessionId: surveys().activeSession.id, ...values });
+const submit = (kind, values) => submitSurvey({ kind, sessionId: surveys().activeSession.id, ...values });
 
 beforeEach(() => {
 	for (const store of [useAppStore, ...Object.values(stores)]) store.setState(store.getInitialState(), true);
@@ -21,13 +21,53 @@ function selectMode(mode) {
 	assert.ok(stores.world.getState().optionsStore.setGameMode(mode));
 }
 
-test('a quick check-in needs no mood, note or task', () => {
+test('a check-in needs no mood, note or task', () => {
 	assert.equal(submit('check-in'), undefined);
 	assert.equal(surveys().checkInCompleted, true);
 	assert.equal(surveys().checkOutAvailable, true);
 	assert.equal(surveys().activeSession.checkIn.goalsAdded, 0);
 	assert.equal(surveys().activeSession.checkIn.priorityGoalId, undefined);
 	assert.equal(goals().incompleteTasks.length, 0);
+});
+
+test('extra questions honor the saved order, enabled prompts and previous guided setting', () => {
+	const preferences = () => stores.productivity.getState().surveyPreferences;
+	preferences().setQuestionEnabled('create-habit', true);
+	preferences().setQuestionEnabled('journal', false);
+	preferences().moveQuestion('mood', -1);
+	preferences().setGuidedByDefault(true);
+	assert.deepEqual(surveyQuestions('check-in', preferences(), preferences().guidedByDefault),
+		['mood', 'advice', 'create-habit', 'create-task', 'review-goals']);
+	assert.deepEqual(surveyQuestions('check-in', preferences(), false), ['mood', 'create-task', 'review-goals']);
+	assert.deepEqual(surveyQuestions('check-out', preferences(), true), ['mood', 'advice', 'review-goals']);
+	assert.deepEqual(surveyQuestions('check-out', preferences(), false), ['mood', 'review-goals']);
+	assert.equal(preferences().guidedByDefault, true);
+});
+
+test('expanded check-in counts editor additions alongside a new priority without duplicating edits', () => {
+	const habit = goals().addGoal({ type: 'habit', title: 'Stretch' });
+	assert.equal(submit('check-in', { goalsAdded: 1, newTask: 'Prepare notes', reflection: '  Start early  ' }), undefined);
+	assert.equal(surveys().activeSession.checkIn.goalsAdded, 2);
+	assert.equal(surveys().activeSession.checkIn.reflection, 'Start early');
+	assert.equal(submit('check-in', { priorityGoalId: habit.id }), undefined);
+	assert.equal(surveys().activeSession.checkIn.goalsAdded, 2);
+	assert.equal(surveys().activeSession.checkIn.priorityGoalId, habit.id);
+	assert.equal(stores.stats.getState().checkIns, 1);
+});
+
+test('check-out validates all changes before undoing pending goals and collecting the rest', () => {
+	submit('check-in');
+	const pending = task('Accidental completion');
+	const selected = task('Ready');
+	assert.ok(goals().completeGoal(pending));
+	assert.match(submit('check-out', { undoIds: [pending], completedIds: ['gone'] }), /review/i);
+	assert.match(submit('check-out', { undoIds: ['gone'], completedIds: [selected] }), /review/i);
+	assert.deepEqual(goals().pendingHarvestIds, [pending]);
+	assert.equal(goals().getGoal(selected).status, 'incomplete');
+	assert.equal(submit('check-out', { undoIds: [pending], completedIds: [selected] }), undefined);
+	assert.equal(goals().getGoal(pending).status, 'incomplete');
+	assert.deepEqual(goals().archived.map(goal => goal.id), [selected]);
+	assert.equal(surveys().archived[0].checkOut.goalsHarvested, 1);
 });
 
 test('a new task becomes the priority and editing the plan keeps one check-in', () => {
@@ -47,6 +87,15 @@ test('a new task becomes the priority and editing the plan keeps one check-in', 
 	assert.equal(goals().incompleteTasks.length, 2);
 	assert.equal(stores.stats.getState().checkIns, 1);
 	assert.equal(surveys().checkInStreak, 1);
+});
+
+test('choosing an existing priority keeps the typed task and does not pin either item', () => {
+	const priorityGoalId = task('Stretch');
+	assert.equal(submit('check-in', { newTask: 'Read', prioritizeNewTask: false, priorityGoalId }), undefined);
+	assert.equal(surveys().activeSession.checkIn.priorityGoalId, priorityGoalId);
+	assert.equal(surveys().activeSession.checkIn.goalsAdded, 1);
+	assert.ok(goals().incompleteTasks.some(goal => goal.title === 'Read'));
+	assert.deepEqual(stores.productivity.getState().pomodoro.pinnedGoalIds, []);
 });
 
 test('check-out marks only selected tasks, collects pending rewards and saves the total once', () => {

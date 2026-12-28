@@ -5,6 +5,13 @@ import { StyleSheet } from 'react-native';
 const { colors, radius, space } = dragonTheme;
 
 export const styles = StyleSheet.create({
+	entry: { backgroundColor: colors.surface, borderRadius: radius.medium, overflow: 'hidden' },
+	entryHeader: { flexDirection: 'row', gap: space.md, alignItems: 'center', padding: space.md },
+	entryActive: { backgroundColor: colors.surfaceRaised },
+	entryCaption: { gap: 3, flex: 1 },
+	entryDay: { color: colors.ink, fontFamily: appFonts.semibold, fontSize: 16 },
+	entryNotes: { padding: space.md, gap: space.sm },
+	noteTitle: { color: colors.gold, fontFamily: appFonts.medium, fontSize: 13, lineHeight: 19 },
 	planGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
 	plan: { minWidth: 110, flex: 1, backgroundColor: colors.canvas, borderColor: colors.line, borderWidth: 1, borderRadius: radius.medium, padding: space.md, gap: space.sm },
 	planPeriod: { color: colors.muted, fontFamily: appFonts.semibold, fontSize: 11, textTransform: 'uppercase' },

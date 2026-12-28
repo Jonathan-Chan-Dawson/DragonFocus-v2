@@ -1,3 +1,4 @@
+import { createTask } from '@/features/goals/create-task';
 import { useState } from 'react';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
 import { ActionButton, uiStyles } from '@/components/ui/DragonUI';
@@ -10,13 +11,13 @@ export function CaptureTask({ draft, setDraft }: { draft: string; setDraft: (val
 	const [message, setMessage] = useState('');
 	function save() {
 		if (!draft.trim()) return;
-		const task = useProductivityStore.getState().goals.addGoal({ title: draft.trim(), type: 'task' });
+		const task = createTask({ title: draft });
 		if (!task) {
 			setMessage(useProductivityStore.getState().goals.lastWarning || 'Your task list is full.');
 			return;
 		}
 		setDraft('');
-		setMessage('Saved in Planner. Your focus stays the same.');
+		setMessage('Saved in Goals. Your focus stays the same.');
 	}
 	return <View style={styles.group}>
 		<TextInput accessibilityLabel="Task for later" placeholder="Something to do later" placeholderTextColor={colors.muted}

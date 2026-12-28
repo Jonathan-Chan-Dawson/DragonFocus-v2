@@ -1,3 +1,4 @@
+import { createTask } from '@/features/goals/create-task';
 import { ActionButton, uiStyles } from '@/components/ui/DragonUI';
 import { appFonts, dragonTheme } from '@/constants/dragon-theme';
 import { useProductivityStore } from '@/store/store-productivity/_useProductivityStore';
@@ -14,13 +15,11 @@ export function QuickTask({ onSaved, minutes = 25 }: { minutes?: number; onSaved
 	const [message, setMessage] = useState('');
 	const save = () => {
 		if (!title.trim()) return false;
-		const { goals, pomodoro } = useProductivityStore.getState();
-		const task = goals.addGoal({ title: title.trim(), type: 'task', estimatedMinutes: minutes, archetype: pillar });
+		const task = createTask({ title, estimatedMinutes: minutes, archetype: pillar, pin: true });
 		if (!task) {
 			setMessage(useProductivityStore.getState().goals.lastWarning || 'Check your active task limit.');
 			return false;
 		}
-		pomodoro.pinGoal(task.id);
 		setTitle('');
 		setMessage('Pinned to your focus session.');
 		onSaved?.();

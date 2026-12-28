@@ -1,3 +1,4 @@
+import { createTask } from '@/features/goals/create-task';
 import { ShellIcon } from '@/components/app-shell/ShellIcon';
 import { CuePressable } from '@/components/ui/CuePressable';
 import { Chip, uiStyles } from '@/components/ui/DragonUI';
@@ -29,9 +30,10 @@ export function PillarPicker({ value, onChange, onClear }: { value?: GoalArchety
 	</View>;
 }
 
-// The session selection can differ from the permanent pins in Planner.
+// The session selection can differ from the permanent pins in Goals.
 export function useFocusPlan(initialPillar?: GoalArchetype) {
-	const [minutes, setMinutes] = useState(25);
+	const minutes = useProductivityStore(state => state.pomodoro.preferredMinutes);
+	const setMinutes = useProductivityStore(state => state.pomodoro.setPreferredMinutes);
 	const goals = useProductivityStore(state => state.goals);
 	const pins = useProductivityStore(state => state.pomodoro.pinnedGoalIds);
 	const recent = useProductivityStore(state => state.pomodoro.focusHistory[0]);
@@ -48,9 +50,9 @@ export function useFocusPlan(initialPillar?: GoalArchetype) {
 	const pinned = ordered.filter(goal => pins.includes(goal.id));
 	const priority = !initialPillar && ordered.find(goal => goal.id === priorityId);
 	const suggested = initialPillar ? all.find(goal => goal.archetype === initialPillar)
-		: priority || ordered.find(goal => recent?.goalIds.includes(goal.id)) || ordered[0];
+		: priority || pinned[0] || ordered.find(goal => recent?.goalIds.includes(goal.id)) || ordered[0];
 	const selected = all.find(goal => goal.id === choice);
-	const usePins = !initialPillar && pinned.length > 0 && (choice === 'pins' || (!priority && !choice));
+	const usePins = !initialPillar && pinned.length > 0 && choice === 'pins';
 	const primary = choice === 'new' ? undefined : selected ?? (usePins ? pinned[0] : suggested);
 	const select = (id?: string) => {
 		setExpanded(false);
@@ -59,13 +61,11 @@ export function useFocusPlan(initialPillar?: GoalArchetype) {
 	};
 	const save = () => {
 		if (!title.trim()) return;
-		const { goals, pomodoro } = useProductivityStore.getState();
-		const task = goals.addGoal({ title: title.trim(), type: 'task', estimatedMinutes: minutes, archetype: pillar });
+		const task = createTask({ title, estimatedMinutes: minutes, archetype: pillar, pin: true });
 		if (!task) {
 			setError(useProductivityStore.getState().goals.lastWarning ?? 'Could not add this task.');
 			return;
 		}
-		pomodoro.pinGoal(task.id);
 		setTitle('');
 		select(task.id);
 		return task.id;
@@ -116,7 +116,7 @@ export function useFocusPlan(initialPillar?: GoalArchetype) {
 			{!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
 		</>}
 	</View>;
-	return { minutes, setMinutes, initialPillar, pillar, ordered, pinned, selector, resolve, select, drafting: !primary && !!title.trim() };
+	return { minutes, setMinutes, initialPillar, pillar, ordered, primary, detail, selector, resolve, drafting: !primary && !!title.trim() };
 }
 
 const styles = StyleSheet.create({

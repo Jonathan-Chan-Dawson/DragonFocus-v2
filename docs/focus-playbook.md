@@ -6,19 +6,19 @@ The daily loop should make it easy to **choose one thing, do it, and come back t
 
 | Moment | What the player needs | What the app does |
 | --- | --- | --- |
-| Plan | One achievable next step | Earth opens on Today. Pick a task, write one, or start with a blank timer. Use the button below Earth for surveys and shortcuts. |
-| Focus | A quiet place to work | Put the task and next step beside the clock. Capture saves distractions in Planner. Keep pause, mute and exit within reach. |
+| Plan | One achievable next step | Earth opens on Command Center. Start a session immediately or choose a task in Focus. Use the button below Earth for surveys and shortcuts. |
+| Focus | A quiet place to work | Put the task and next step beside the clock. Capture saves distractions in Goals. Keep pause, mute and exit within reach. |
 | Reflect | A useful record | Show time, tasks and habit checks for the selected week. Pick a pillar for the next session. Never judge an empty day. |
 | Grow | A reason to return | Tap Earth to grow the population after earning 50 Energy. The dragon ages and earns upgrades. Reveal the next discovery, let multipliers compound and keep interruptions out of active sessions. |
 
 ## The daily survey
 
-- **Check in.** Quick opens on a single page. Choose an existing task or habit, add a small task with a life pillar, or go straight to check-in. A priority becomes the default for Focus. Planner pins stay intact.
+- **Check in.** Each survey fits on one page with optional prompts. Choose an existing task or habit, add a small task with a life pillar, or go straight to check-in. A priority becomes the default for Focus. Pinned goals stay intact.
 - **During the day.** Use the shortcut below Earth to edit the plan. Change the priority, feeling or note without earning another daily streak credit. The globe itself always stays separate.
 - **Check out.** See focus time and finished goals. Tick anything else you finished. Closing the quick form discards those selections. Confirming collects pending rewards together and makes those completions final. Lock-In keeps them banked.
 - **Tomorrow.** A check-out note can remind you where to start. If you skipped check-out, the check-in still goes in your journal. Survey days follow local midnight. Game reward limits keep their existing UTC reset.
 
-All answers are optional, including in modes that require survey completion. Use **Guided** for a longer review, quotes, advice and goal editing. Set the default under **Options → Surveys**.
+All answers are optional, including in modes that require survey completion. Expand extra questions for a longer review, quotes, advice and goal editing. Set the default under **Settings → Surveys**.
 
 ## Five life pillars
 

@@ -99,14 +99,16 @@ test('survey retakes and double check-out do not multiply streaks', () => {
 });
 
 test('daily tools are free while the world and offline upgrades stay gated', () => {
-	const { EARTH_TABS } = require('@/components/pages/earth/earth-tabs');
+	const { EARTH_TABS, earthAccess, earthSection } = require('@/components/pages/earth/earth-tabs');
 	const { milestoneForEnergy } = require('@/data/world-data/milestones');
-	const open = energy => EARTH_TABS.filter(item => item.unlockMilestone <= milestoneForEnergy(energy)).map(item => item.id);
-	assert.deepEqual(open(0), ['today', 'active', 'focus', 'finished', 'surveys']);
-	assert.equal(open(49).includes('command'), false);
-	assert.ok(open(50).includes('command'));
-	assert.equal(open(499).includes('hoard'), false);
-	assert.ok(open(500).includes('hoard'));
+	const access = energy => earthAccess(milestoneForEnergy(energy));
+	assert.deepEqual(EARTH_TABS.map(item => item.id), ['command', 'active', 'focus']);
+	assert.equal(earthSection('surveys'), 'command');
+	assert.equal(earthSection('finished'), 'active');
+	assert.equal(access(49).world, false);
+	assert.equal(access(50).world, true);
+	assert.equal(access(499).hoard, false);
+	assert.equal(access(500).hoard, true);
 });
 
 function freshGoals(t) {

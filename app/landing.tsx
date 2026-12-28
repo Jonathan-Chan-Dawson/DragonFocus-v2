@@ -15,7 +15,7 @@ export default function LandingRoute() {
 	const wide = useWindowDimensions().width >= 840;
 	const enter = (play = false) => {
 		useAppStore.getState().startGame();
-		router.replace(play ? '/(_tabs)/lair?tab=nexus' : '/(_tabs)/earth?tab=today');
+		router.replace(play ? '/(_tabs)/lair?tab=nexus' : '/(_tabs)/earth?tab=command');
 	};
 	return <SafeAreaView style={{ flex: 1, backgroundColor: colors.canvas }}>
 		<ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1, justifyContent: 'center' }}>
@@ -26,7 +26,7 @@ export default function LandingRoute() {
 				<Animated.View key={String(planning)} entering={FadeInDown.duration(320)} style={[styles.content, wide && { flex: 1, padding: 36 }]}>
 					<Text style={styles.kicker}>{planning ? 'FIRST TASK' : 'THE AWAKENING'}</Text>
 					<Text accessibilityRole="header" style={styles.title}>{planning ? 'One small win' : 'Dragon Focus'}</Text>
-					<Text style={styles.copy}>{planning ? 'Pick one thing you can finish today. You can check it off inside the timer.' : 'An egg stirs beneath the city. Focus for five minutes to power your first Solar Panel.'}</Text>
+					<Text style={styles.copy}>{planning ? 'Pick one thing you can finish today. You can check it off inside the timer.' : 'Three taps from an egg beneath Riverside. The Ministry needs power. Your first five minutes of focus can light a home.'}</Text>
 					{planning ? <>
 						<QuickTask onSaved={() => enter()} />
 						<ActionButton tone="quiet" label="Choose later" onPress={() => enter()} />

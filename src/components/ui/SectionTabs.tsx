@@ -24,18 +24,21 @@ export function SectionTabs<T extends string>({ tabs, value, onChange }: {
 		onChange(id);
 	};
 	const render = (tab: Section<T>, row = false) => {
-		const selected = tab.id === value;
+		const selected = !tab.lock && tab.id === value;
 		const tint = selected ? colors.gold : colors.muted;
 		const hint = tab.lock ? ', unlocks at milestone ' + tab.lock : tab.warning ? ', needs attention' : '';
 		return <CuePressable key={tab.id} accessibilityRole="tab" accessibilityLabel={tab.label + hint}
 			accessibilityState={{ selected, disabled: !!tab.lock }} disabled={!!tab.lock} cue="select" onPress={() => select(tab.id)}
-			style={({ pressed }) => [row ? styles.row : styles.tab, pressed && styles.pressed]}>
+			style={({ pressed }) => [row ? styles.row : styles.tab, !row && tab.id === 'command' && { flex: 1.5 }, pressed && styles.pressed]}>
 			<View>
-				<ShellIcon name={tab.icon} color={tint} size={20} />
+				 {tab.lock && !row ? <View style={styles.lock}>
+					<ShellIcon name="lock" color={colors.muted} size={14} />
+					<Text style={styles.label}>M{tab.lock}</Text>
+				</View> : <ShellIcon name={tab.icon} color={tint} size={20} />}
 				{tab.warning && <View style={styles.dot} />}
 			</View>
-			<Text numberOfLines={row ? undefined : 1} adjustsFontSizeToFit={!row} style={[styles.label, row && styles.full, selected && styles.active]}>{row ? tab.label : tab.short}</Text>
-			{tab.lock ? <View style={row ? styles.lockRow : styles.lock}>
+			<Text numberOfLines={row ? undefined : 1} adjustsFontSizeToFit={!row} style={[styles.label, row && styles.full, !!tab.lock && { opacity: 0.8 }, selected && styles.active]}>{row ? tab.label : tab.short}</Text>
+			{row && tab.lock ? <View style={styles.lockRow}>
 				<ShellIcon name="lock" size={12} color={colors.muted} />
 				{row && <Text style={styles.label}>M{tab.lock}</Text>}
 			</View> : row && <ShellIcon name={selected ? 'check' : 'right'} size={16} color={tint} />}
@@ -70,7 +73,7 @@ const styles = StyleSheet.create({
 	list: { backgroundColor: colors.surface, borderRadius: radius.medium, marginTop: 6, padding: 5 },
 	row: { flexDirection: 'row', minHeight: 48, gap: 12, paddingHorizontal: 12, alignItems: 'center' },
 	full: { flex: 1, textAlign: 'left', fontSize: 14 },
-	lock: { position: 'absolute', top: 8, right: 5 },
+	lock: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 20 },
 	lockRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
 	chevron: { position: 'absolute', top: 4, right: -15 },
 	moreDot: { right: 23 },

@@ -74,7 +74,7 @@ export default function FocusSessionRoute() {
 					style={({ pressed }) => [styles.muteButton, audioMuted && styles.muted, pressed && styles.pressed]}>
 					<ShellIcon name={audioMuted ? 'muted' : 'speaker'} color={audioMuted ? colors.gold : colors.ink} />
 				</CuePressable>
-				<ActionButton compact tone="quiet" style={styles.headerButton} label="Hide" accessibilityLabel="Minimize session" onPress={() => router.canGoBack() ? router.back() : router.replace("/(_tabs)/earth?tab=today")} />
+				<ActionButton compact tone="quiet" style={styles.headerButton} label="Hide" accessibilityLabel="Minimize session" onPress={() => router.canGoBack() ? router.back() : router.replace("/(_tabs)/earth?tab=command")} />
 			</View>
 			<ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.session}>
 				{stackTitle && sessionTitle}

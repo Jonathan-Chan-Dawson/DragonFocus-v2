@@ -22,14 +22,16 @@ type Context = {
 	status: PomodoroStatus;
 	focused: number;
 	lastDay?: string;
+	session?: { record: FocusRecord; count: number };
 	mood?: string;
 	checkIns: number;
 	recovering: boolean;
 };
 
-export function nexusLine({ stage, status, focused, lastDay, mood, checkIns, recovering }: Context, now: Date) {
+export function nexusLine({ stage, status, focused, lastDay, session, mood, checkIns, recovering }: Context, now: Date) {
 	if (status === 'countdown-break') return 'My turn to keep watch. Rest a little.';
 	if (status !== 'idle') return 'I’ll keep the cave quiet.';
+	if (session && session.record.date === localDay(now)) return savedLine(session.record, session.count);
 	if (focused >= 3600) return 'An hour together today. Time to stretch?';
 	if (focused >= 60) {
 		const minutes = Math.floor(focused / 60);

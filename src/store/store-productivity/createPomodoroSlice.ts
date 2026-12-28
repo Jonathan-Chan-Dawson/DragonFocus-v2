@@ -38,6 +38,8 @@ export interface PomodoroStoreState {
 	secondsRemaining: number;
 	elapsedSeconds: number;
 	activeDurationSeconds: number;
+	preferredMinutes: number;
+	setPreferredMinutes: (minutes: number) => void;
 	shortBreakSeconds: number;
 	longBreakSeconds: number;
 	pinnedGoalIds: string[];
@@ -92,6 +94,7 @@ const resourceGainsSince = (start: SessionResourceGains): SessionResourceGains =
 };
 
 const initialState = () => ({
+	preferredMinutes: 25,
 	status: 'idle' as PomodoroStatus,
 	sessionMode: 'pomodoro' as FocusSessionMode,
 	isPaused: false,
@@ -200,6 +203,7 @@ export const createPomodoroSlice: ProductivitySlice<'pomodoro'> = (set, get) => 
 					: state.focusHistory.reduce((total, item) => item.date === focusDate ? total + item.seconds : total, state.priorFocus?.date === focusDate ? state.priorFocus.seconds : 0);
 				setSlice(current => ({
 					...initialState(),
+					preferredMinutes: current.preferredMinutes,
 					expedition: current.expedition,
 					priorFocus: current.priorFocus,
 					focusHistory: record ? [record, ...current.focusHistory.slice(0, FOCUS_HISTORY_LIMIT - 1)] : current.focusHistory,
@@ -239,6 +243,9 @@ export const createPomodoroSlice: ProductivitySlice<'pomodoro'> = (set, get) => 
 					const activeFocus = state.activeFocus && { ...state.activeFocus, deadlineMs: Date.now() + secondsRemaining * 1000 };
 					return { secondsRemaining, activeDurationSeconds: state.elapsedSeconds + secondsRemaining, activeFocus };
 				}),
+			setPreferredMinutes: minutes => {
+				if (Number.isFinite(minutes)) setSlice({ preferredMinutes: Math.max(1, Math.round(minutes)) });
+			},
 			setBreakDurations: (shortMinutes, longMinutes) => {
 				if (!Number.isFinite(shortMinutes) || !Number.isFinite(longMinutes) || shortMinutes <= 0 || longMinutes < 15 || longMinutes <= shortMinutes) return false;
 				setSlice({ shortBreakSeconds: Math.round(shortMinutes * 60), longBreakSeconds: Math.round(longMinutes * 60) });

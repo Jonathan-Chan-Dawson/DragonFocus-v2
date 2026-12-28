@@ -13,18 +13,18 @@ export const TUTORIAL_CHAPTERS: readonly Chapter[] = [
 	{
 		id: 'start', icon: 'sun', label: 'First steps', title: 'Your first 50 Energy',
 		steps: [
-			['Pick one task', 'On Earth, enter one task like “Read two pages”. Choose a pillar to see where your time goes.'],
+			['Pick one task', 'Check in below Earth and choose one priority, or go straight to Focus.'],
 			['Focus for five minutes', 'Start a timer and save your time. Each full minute earns 10 Energy until you reach 50.'],
-			['Build a Solar Panel', 'Check in, then open Build in the Lair. Spend 10 Energy on a panel and focus again to power it.'],
+			['Build a Solar Panel', 'Check in, then open Production in the Lair. Spend 10 Energy on a panel and focus again to power it.'],
 		],
 		detail: ['When does my dragon hatch?', 'The egg hatches after 25 minutes of active play. You can already tap the egg in the Nexus for Energy.'],
 	},
 	{
 		id: 'goals', icon: 'tasks', label: 'Tasks & habits', title: 'Plan a small win',
 		steps: [
-			['Choose a rhythm', 'In Planner, use a task for a one-time job or a habit for something you repeat.'],
+			['Choose a rhythm', 'In Goals, use a task for a one-time job or a habit for something you repeat.'],
 			['Break it down', 'Add a checklist. Finish each step before marking the goal done. Habit steps reset each time it repeats.'],
-			['Collect your reward', 'Open Rewards on Earth. Undo a mistake here or collect your XP and any Dark Energy you earned.'],
+			['Collect your reward', 'In Goals, open Completed. Undo a mistake here or collect your XP and any Dark Energy you earned.'],
 		],
 		detail: ['Why was a reward skipped?', 'Only the first three goals finished within 15 minutes of creation each day earn rewards. Later quick completions still count in your history. Lock-In pauses harvesting.'],
 	},
@@ -41,14 +41,14 @@ export const TUTORIAL_CHAPTERS: readonly Chapter[] = [
 		id: 'pillars', icon: 'book', label: 'Pillars', title: 'Where did your week go?',
 		steps: [
 			['Give the work a home', 'Choose a pillar for your task. Try Scholar for reading or Fellowship for calling a friend.'],
-			['Stay on track', 'Use Capture during focus to save a new thought in Planner without switching tasks.'],
-			['Make room for what matters', 'On Today, open Week & pillars. Tap any pillar to plan a session. A shared session splits its time evenly across linked goals.'],
+			['Stay on track', 'Use Capture during focus to save a new thought in Goals without switching tasks.'],
+			['Make room for what matters', 'In Command Center, open Week & pillars. Tap any pillar to plan a session. A shared session splits its time evenly across linked goals.'],
 		],
 	},
 	{
 		id: 'modes', icon: 'sliders', label: 'Game modes', title: 'Choose your commitment',
 		steps: [
-			['Change the pace', 'Open Game modes in Settings. Normal and Invincible open at M1. Hard and Lock-In open at M2. Hard+ opens at M3.'],
+			['Change the pace', 'Open Modes in Settings. Normal and Invincible open at M1. Hard and Lock-In open at M2. Hard+ opens at M3.'],
 			['Check in and out', 'Hard and Hard+ need both surveys to open the Lair. Hard+ only lets you switch to Lock-In and back until your dragon dies.'],
 			['Set an end date', 'A standard timer can be stopped. A Nuclear timer locks the mode for up to seven days. Lock-In with a Nuclear timer is Lock-In+.'],
 		],
@@ -66,7 +66,7 @@ export const TUTORIAL_CHAPTERS: readonly Chapter[] = [
 	{
 		id: 'production', icon: 'forge', label: 'Buildings & Amplifiers', title: 'Make a purchase count',
 		steps: [
-			['Compare your buildings', 'Build shows how much each producer contributes. Check-ins strengthen Solar Panels. Wind Turbines double their output during a Pomodoro.'],
+			['Compare your buildings', 'Production shows how much each producer contributes. Check-ins strengthen Solar Panels. Wind Turbines double their output during a Pomodoro.'],
 			['Aim for the next bonus', 'Every 25 levels doubles that producer. At level 500, two bonuses stack for ×10.'],
 			['Boost the whole fleet', 'Amplifiers open at 1,000 lifetime Energy. Buy five of one kind to reveal the next. Selling returns half the price.'],
 		],
@@ -76,7 +76,7 @@ export const TUTORIAL_CHAPTERS: readonly Chapter[] = [
 		id: 'milestones', icon: 'growth', label: 'Milestones', title: 'Follow the gold bar',
 		steps: [
 			['Spend freely', 'Milestones count every Energy you earn. Buying a building never moves the bar backward.'],
-			['Find the next unlock', 'The Nexus shows your next reward. Reach 50 for Build, 200 for Dark Energy and 500 for the Hoard.'],
+			['Find the next unlock', 'The Nexus shows your next reward. Reach 50 for Production, 200 for Dark Energy and 500 for the offline hoard in Focus.'],
 			['Keep the Shards', 'Energy keeps growing while your dragon matures. M2 opens at hatching. Check the next age and Energy targets in the Nexus.'],
 		],
 		detail: ['Why does the bar move unevenly?', 'The bar tracks both lifetime Energy and dragon age. Your dragon keeps growing while you focus. Every milestone pays Shards once.'],
@@ -84,24 +84,24 @@ export const TUTORIAL_CHAPTERS: readonly Chapter[] = [
 	{
 		id: 'fury', icon: 'shield', label: 'Fury & Population', title: 'Calm your dragon',
 		steps: [
-			['Check the warning', 'On Today, open the world details under Earth. Focus lowers Fury. Dragon taps and missed goals can raise it.'],
+			['Check the warning', 'In Command Center, open the world details under Earth. Focus lowers Fury. Dragon taps and missed goals can raise it.'],
 			['Protect the city', 'Shields absorb Fury. Without them, Angry stops Energy and costs lives. Critical doubles that loss.'],
 			['Return to the Nexus', 'Supernova or a lost population can kill your dragon. Bury it, then call it back with Fury cleared.'],
 		],
-		detail: ['What changes in Lock-In?', 'Lock-In pauses Fury, production and population. Your planner and timer stay available. Harvest eligible goals at ×4 after you leave.'],
+		detail: ['What changes in Lock-In?', 'Lock-In pauses Fury, production and population. Your goals and timer stay available. Harvest eligible goals at ×4 after you leave.'],
 	},
 	{
-		id: 'records', icon: 'book', label: 'The Scrolls', title: 'Revisit your progress',
+		id: 'records', icon: 'book', label: 'Archives', title: 'Revisit your progress',
 		steps: [
-			['Check your records', 'At Milestone 1, open Records in the Scrolls for focus totals, personal bests and achievements.'],
+			['Check your records', 'At Milestone 1, open Records in Archives for focus totals, personal bests and achievements.'],
 			['Read the reports', 'Secrets keeps each government file. A report opens at every milestone through 15, then every ten from 20 to 100.'],
-			['Look back on a day', 'At Milestone 2, Logs brings your surveys, moods and journal entries together by date.'],
+			['Look back on a day', 'At Milestone 1, Journal brings your surveys, moods and journal entries together by date.'],
 		],
 	},
 	{
 		id: 'snackboxes', icon: 'backpack', label: 'Spells & Snackboxes', title: 'Choose your reward',
 		steps: [
-			['Visit the Market', 'At Milestone 3, open the Market in the Scrolls. Bundles show exactly what you’ll get. Snackboxes give random spells.'],
+			['Visit the Market', 'At Milestone 3, open the Market in Archives. Bundles show exactly what you’ll get. Snackboxes give random spells.'],
 			['Read the odds', 'Each roll picks a size, then a spell type. Summon Hecate for a chance at Divine I and II.'],
 		],
 	},

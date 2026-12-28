@@ -9,16 +9,18 @@ export function useCompanionName() {
 			? resourceStore.dragon.name : undefined);
 }
 
-export function useNexusLine(stage: DragonStage, focused: number) {
+export function useNexusLine(stage: DragonStage, focused: number, tapped = false) {
 	const name = useCompanionName();
 	const status = useProductivityStore(state => state.pomodoro.status);
-	const lastDay = useProductivityStore(state => state.pomodoro.focusHistory[0]?.date);
+	const latest = useProductivityStore(state => state.pomodoro.focusHistory[0]);
+	const sessionCount = useProductivityStore(state => state.pomodoro.completedSessionCount);
 	const surveys = useProductivityStore(state => state.surveys);
 	const recovering = useProductivityStore(state => state.goals.incompleteHabits.some(habit =>
 		habit.streakState === 'cracked' || habit.streakState === 'frozen'));
 	const response = surveys.checkOutCompleted ? surveys.activeSession.checkOut : surveys.checkInCompleted ? surveys.activeSession.checkIn : undefined;
 	return name && nexusLine({
-		stage, status, focused, lastDay, recovering,
+		stage, status, focused, lastDay: latest?.date, recovering,
+		session: tapped && latest ? { record: latest, count: sessionCount } : undefined,
 		mood: response?.mood,
 		checkIns: surveys.checkInCompleted ? surveys.checkInStreak : 0,
 	}, new Date());
