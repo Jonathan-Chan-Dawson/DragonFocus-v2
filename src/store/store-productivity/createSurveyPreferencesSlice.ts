@@ -15,6 +15,8 @@ const LEGACY_SURVEY_EMOTIONS = ['great', 'good', 'calm', 'content', 'okay', 'une
 export const DEFAULT_ADVICE_CATEGORIES = ['focus', 'habits', 'growth', 'rest'] as const;
 
 export interface SurveyPreferencesStoreState {
+	guidedByDefault: boolean;
+	setGuidedByDefault: (value: boolean) => void;
 	enabledQuestions: Record<SurveyQuestionId, boolean>;
 	questionOrder: SurveyQuestionId[];
 	customGoalCategories: string[];
@@ -46,6 +48,7 @@ const SURVEY_QUESTION_IDS: readonly SurveyQuestionId[] = ['mood', 'create-habit'
 const isSurveyQuestionId = (value: unknown): value is SurveyQuestionId => typeof value === 'string' && SURVEY_QUESTION_IDS.includes(value as SurveyQuestionId);
 
 const initialState = () => ({
+	guidedByDefault: false,
 	enabledQuestions: { mood: true, 'create-habit': false, 'create-task': true, 'review-goals': true, advice: true, journal: true } satisfies Record<SurveyQuestionId, boolean>,
 	questionOrder: ['advice', 'mood', 'create-habit', 'create-task', 'review-goals', 'journal'] as SurveyQuestionId[],
 	customGoalCategories: [] as string[],
@@ -79,6 +82,7 @@ export const createSurveyPreferencesSlice: ProductivitySlice<'surveyPreferences'
 	return {
 		surveyPreferences: {
 			...initialState(),
+			setGuidedByDefault: guidedByDefault => setSlice({ guidedByDefault }),
 			setQuestionEnabled: (question, enabled) => setSlice(state => ({ enabledQuestions: { ...state.enabledQuestions, [question]: enabled } })),
 			moveQuestion: (question, delta) => {
 				const order = [...getSlice().questionOrder];

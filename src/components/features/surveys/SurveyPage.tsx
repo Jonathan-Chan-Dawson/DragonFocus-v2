@@ -12,7 +12,10 @@ import { useStatsStore } from '@/store/useStatsStore';
 import { useWorldStore } from '@/store/store-world/_useWorldStore';
 import type { Goal } from '@/types/goals.types';
 import type { GameMode } from '@/types/world.types';
-import { decimal, formatDecimal } from '@/utils/decimal';
+import { formatDecimal } from '@/utils/decimal';
+import { QuickSurvey } from './QuickSurvey';
+import { rewardTotal } from './quick-actions';
+import { isFuryPaused } from '@/data/calculations/formula-resources';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Modal, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
@@ -40,15 +43,14 @@ const surveyFuryLoss = (mood: string) => {
 	const medium = new Set(['fulfilled', 'calm', 'content', 'uneasy', 'confused', 'anxious']);
 	return high.has(mood) ? 5 : medium.has(mood) ? 3 : 1;
 };
-const rewardTotal = (rewards: SurveyRewardSummary[]): SurveyRewardSummary => ({
-	xp: rewards.reduce((total, reward) => total.plus(reward.xp), decimal(0)).toString(),
-	darkEnergy: rewards.reduce((total, reward) => total.plus(reward.darkEnergy), decimal(0)).toString(),
-	shards: rewards.reduce((total, reward) => total.plus(reward.shards), decimal(0)).toString(),
-	quarks: rewards.reduce((total, reward) => total.plus(reward.quarks), decimal(0)).toString(),
-	furyReduction: rewards.reduce((total, reward) => total.plus(reward.furyReduction), decimal(0)).toString(),
-});
-
 export function SurveyPage({ kind }: { kind: SurveyKind }) {
+	const day = useProductivityStore(state => state.surveys.activeSession.date);
+	return <SurveyForm key={day} kind={kind} />;
+}
+
+function SurveyForm({ kind }: { kind: SurveyKind }) {
+	const guidedByDefault = useProductivityStore(state => state.surveyPreferences.guidedByDefault);
+	const [guided, setGuided] = useState(guidedByDefault);
 	const survey = useProductivityStore(useShallow(state => ({
 		checkInCompleted: state.surveys.checkInCompleted,
 		previous: state.surveys.activeSession.checkIn,
@@ -171,7 +173,7 @@ export function SurveyPage({ kind }: { kind: SurveyKind }) {
 			<SafeAreaView style={styles.safe}>
 				<View style={styles.blocked}>
 					<Text style={styles.title}>Check-in comes first</Text>
-					<Text style={uiStyles.muted}>Complete today’s check-in before closing the day, or disable this requirement in Settings.</Text>
+					<Text style={uiStyles.muted}>Check in before closing the day. You can leave every question blank.</Text>
 					<ActionButton tone="quiet" label="Close" onPress={closeSurvey} />
 					<ActionButton label="Go to check-in" onPress={() => router.replace('/check-in-survey')} />
 				</View>
@@ -182,11 +184,14 @@ export function SurveyPage({ kind }: { kind: SurveyKind }) {
 			<SafeAreaView style={styles.safe}>
 				<View style={styles.blocked}>
 					<Text style={styles.title}>Check-out complete</Text>
-					<Text style={uiStyles.muted}>Fill in another check-in before starting a new check-out cycle.</Text>
+					<Text style={uiStyles.muted}>Today’s reflection is saved. You’re all set.</Text>
 					<ActionButton label="Close" onPress={() => closeSurvey()} />
 				</View>
 			</SafeAreaView>
 		);
+
+	if (!guided) return <QuickSurvey kind={kind} mood={mood} setMood={setMood} reflection={reflection} setReflection={setReflection}
+		onClose={closeSurvey} onGuided={() => setGuided(true)} />;
 
 	return (
 		<SafeAreaView style={styles.safe}>
@@ -197,7 +202,9 @@ export function SurveyPage({ kind }: { kind: SurveyKind }) {
 					<Text style={styles.eyebrow}>{isCheckIn ? 'BEGIN THE DAY' : 'CLOSE THE DAY'}</Text>
 					<Text style={styles.headerTitle}>{isCheckIn ? 'Check-in' : 'Check-out'}</Text>
 				</View>
-				<Text style={styles.step}>{step + 1}/{totalSteps}</Text>
+				{step === 0 && !hasDraft && !harvested
+					? <ActionButton compact tone="quiet" label="Quick" onPress={() => setGuided(false)} />
+					: <Text style={styles.step}>{step + 1}/{totalSteps}</Text>}
 			</View>
 			<ProgressBar value={step + 1} max={totalSteps} color={isCheckIn ? colors.gold : colors.crimsonBright} />
 			<ScrollView key={step} automaticallyAdjustKeyboardInsets contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
@@ -223,7 +230,7 @@ export function SurveyPage({ kind }: { kind: SurveyKind }) {
 									</CuePressable>
 								))}
 							</View>
-							<Text accessibilityLiveRegion="polite" style={styles.moodGroupLabel}>{mood ? titleCase(mood) + ' · −' + surveyFuryLoss(mood) + ' Fury' : 'Optional'}</Text>
+							<Text accessibilityLiveRegion="polite" style={styles.moodGroupLabel}>{mood ? titleCase(mood) + (isFuryPaused(gameMode) ? '' : ' · −' + surveyFuryLoss(mood) + ' Fury') : 'Optional'}</Text>
 						</View>
 					: question === 'create-habit' || question === 'create-task' ?
 						<>
@@ -316,6 +323,7 @@ function SurveyResults({ isCheckIn, mood, goalsAdded, pendingGoalCount, harveste
 }
 
 function RewardPopup({ visible, isCheckIn, mood, rewards, onClose }: { visible: boolean; isCheckIn: boolean; mood: string; rewards: SurveyRewardSummary; onClose: () => void }) {
+	const paused = useWorldStore(state => isFuryPaused(state.optionsStore.gameMode));
 	return (
 		<Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
 			<CuePressable style={styles.rewardScrim} onPress={onClose}>
@@ -325,7 +333,7 @@ function RewardPopup({ visible, isCheckIn, mood, rewards, onClose }: { visible: 
 						<View><Text style={styles.rewardEyebrow}>SURVEY REWARDS</Text><Text style={styles.rewardTitle}>{isCheckIn ? 'Check-In Results' : 'Check-Out Results'}</Text></View>
 						<CuePressable accessibilityRole="button" accessibilityLabel="Close rewards" onPress={onClose}><Text style={styles.rewardClose}>×</Text></CuePressable>
 					</View>
-					<RewardRow label="Mood · Fury change" value={mood ? `-${surveyFuryLoss(mood)}` : "0"} />
+					{!paused && <RewardRow label="Mood · Fury change" value={mood ? `-${surveyFuryLoss(mood)}` : "0"} />}
 					{!isCheckIn ?
 						<>
 							<RewardRow label="Goal experience" value={rewards.xp} />

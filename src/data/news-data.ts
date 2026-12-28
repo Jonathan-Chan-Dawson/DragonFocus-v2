@@ -14,7 +14,7 @@ export interface NewsItem {
 export const NEWS_DATA: readonly NewsItem[] = [
 	{ id: 'welcome', kind: 'news', text: 'The night watch heard a heartbeat in the power station.', minimumMilestone: 0 },
 	{ id: 'dragon-click-tip', kind: 'tip', text: 'Tap the egg or dragon in the Nexus for Energy.', minimumMilestone: 0 },
-	{ id: 'earth-click-tip', kind: 'tip', text: 'Tap Grow on Today to increase the population.', minimumMilestone: 0.25 },
+	{ id: 'earth-click-tip', kind: 'tip', text: 'Tap Earth on Today to grow your population.', minimumMilestone: 0.25 },
 	{ id: 'first-shard', kind: 'news', text: 'The first Solar Panel lit a kitchen across the river.', minimumMilestone: 0.25 },
 	{ id: 'survey-tip', kind: 'tip', text: 'Check in to power Solar Panels. Check out to power Lunar Panels.', minimumMilestone: 0.5 },
 	{ id: 'heart-news', kind: 'news', text: 'The city lights now pulse with the Crimson Heart.', minimumMilestone: 0.25 },

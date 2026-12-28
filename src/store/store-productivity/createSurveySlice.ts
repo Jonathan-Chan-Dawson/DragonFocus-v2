@@ -8,6 +8,7 @@ import { useWorldStore } from '../store-world/_useWorldStore';
 import { useStatsStore } from '../useStatsStore';
 import { scopeNestedSlice } from '../nested-slice';
 import type { ProductivitySlice } from './_useProductivityStore';
+import { localDay } from './focus-history';
 
 export type SurveyKind = 'check-in' | 'check-out';
 type QuoteTopic = 'focus' | 'habits' | 'growth' | 'rest';
@@ -25,6 +26,7 @@ const surveyAdvice = ['Name the next action before making the plan.', 'Choose a 
 export interface SurveyResponse {
 	mood?: string;
 	moodFuryApplied?: number;
+	priorityGoalId?: string;
 	goalsAdded: number;
 	goalsHarvested: number;
 	reflection?: string;
@@ -43,6 +45,7 @@ export interface SurveyRewardSummary {
 export interface SurveySession {
 	id: string;
 	date: string;
+	dateBasis?: 'local';
 	checkIn?: SurveyResponse;
 	checkOut?: SurveyResponse;
 }
@@ -57,7 +60,7 @@ export interface SurveyStoreState {
 	archived: SurveySession[];
 	completeCheckIn: (response?: Partial<SurveyResponse>) => void;
 	completeCheckOut: (response?: Partial<SurveyResponse>, allowWithoutCheckIn?: boolean) => boolean;
-	resetDaily: () => void;
+	resetDaily: (now?: Date) => void;
 	getSuggestions: (type: GoalType, count?: number) => Suggestion[];
 	getAdvice: (count?: number) => string[];
 	getQuote: (topic?: QuoteTopic, count?: number) => (typeof QUOTES)[number][];
@@ -67,16 +70,27 @@ export interface SurveyStoreState {
 	reset: () => void;
 }
 
-const today = () => new Date().toISOString().slice(0, 10);
-const newSession = (): SurveySession => ({ id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, date: today() });
+const newSession = (date: string): SurveySession => ({ id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, date, dateBasis: 'local' });
 
-const initialState = () => ({
+// Older saves used the UTC day. Keep new date keys stable when travelling.
+const sessionDay = (session: SurveySession) => {
+	const completedAt = session.checkOut?.completedAt ?? session.checkIn?.completedAt;
+	return session.dateBasis || !completedAt ? session.date : localDay(new Date(completedAt));
+};
+
+// Starting another cycle clears checkOutCompleted but keeps the finished cycle.
+const checkedOutOn = (state: SurveyStoreState, date: string) => {
+	const latest = state.archived[0];
+	return state.checkOutCompleted || (latest?.checkOut && sessionDay(latest) === date);
+};
+
+const initialState = (date = localDay(new Date())) => ({
 	checkInCompleted: false,
 	checkOutCompleted: false,
 	checkOutAvailable: false,
 	checkInStreak: 0,
 	checkOutStreak: 0,
-	activeSession: newSession(),
+	activeSession: newSession(date),
 	archived: [] as SurveySession[],
 });
 
@@ -87,23 +101,26 @@ export const createSurveySlice: ProductivitySlice<'surveys'> = (set, get) => {
 		surveys: {
 			...initialState(),
 			completeCheckIn: response => {
+				const now = new Date();
+				getSlice().resetDaily(now);
 				const current = getSlice();
-				const previousCheckIn = current.activeSession.checkIn;
 				const startsNewCycle = current.checkOutCompleted;
-				const completedAt = new Date().toISOString();
+				const previousCheckIn = startsNewCycle ? undefined : current.activeSession.checkIn;
+				const completedAt = now.toISOString();
 				const mood = response?.mood;
 				const world = useWorldStore.getState();
 				const paused = isFuryPaused(world.optionsStore.gameMode);
-				const previousReduction = !startsNewCycle && previousCheckIn?.mood ? previousCheckIn.moodFuryApplied ?? moodFuryReduction(previousCheckIn.mood) : 0;
+				const previousReduction = previousCheckIn?.mood ? previousCheckIn.moodFuryApplied ?? moodFuryReduction(previousCheckIn.mood) : 0;
 				const reduction = paused ? previousReduction : mood ? moodFuryReduction(mood) : 0;
 				if (!paused) world.resourceStore.addResource('fury', previousReduction - reduction);
-				if (!previousCheckIn || startsNewCycle) {
+				if (!current.checkInCompleted || startsNewCycle) {
 					useProductionStore.getState().updateUnlockState({ checkInCompleted: true });
 					useStatsStore.getState().recordSurvey('check-in');
 				}
 				const checkIn: SurveyResponse = {
 					mood,
 					moodFuryApplied: reduction,
+					priorityGoalId: response && 'priorityGoalId' in response ? response.priorityGoalId : previousCheckIn?.priorityGoalId,
 					goalsAdded: response?.goalsAdded ?? previousCheckIn?.goalsAdded ?? 0,
 					goalsHarvested: 0,
 					reflection: response?.reflection,
@@ -113,16 +130,18 @@ export const createSurveySlice: ProductivitySlice<'surveys'> = (set, get) => {
 					checkInCompleted: true,
 					checkOutCompleted: false,
 					checkOutAvailable: true,
-					checkInStreak: previousCheckIn && !startsNewCycle ? state.checkInStreak : state.checkInStreak + 1,
-					activeSession: startsNewCycle ? { ...newSession(), checkIn } : { ...state.activeSession, checkIn },
+					checkInStreak: state.checkInCompleted ? state.checkInStreak : state.checkInStreak + 1,
+					activeSession: { ...(startsNewCycle ? newSession(state.activeSession.date) : state.activeSession), checkIn },
 				}));
 				getRoot().goals.completeSpecialHabit('survey-check-in');
 			},
 			completeCheckOut: (response, allowWithoutCheckIn = false) => {
+				const now = new Date();
+				getSlice().resetDaily(now);
 				const world = useWorldStore.getState();
 				if (isHardMode(world.optionsStore.gameMode) && !getSlice().checkInCompleted) return false;
 				if ((!getSlice().checkOutAvailable && !allowWithoutCheckIn) || getSlice().checkOutCompleted) return false;
-				const completedAt = new Date().toISOString();
+				const completedAt = now.toISOString();
 				const mood = response?.mood;
 				if (mood && !isFuryPaused(world.optionsStore.gameMode)) world.resourceStore.addResource('fury', -moodFuryReduction(mood));
 				useProductionStore.getState().updateUnlockState({ checkOutCompleted: true });
@@ -135,7 +154,7 @@ export const createSurveySlice: ProductivitySlice<'surveys'> = (set, get) => {
 					return {
 						checkOutCompleted: true,
 						checkOutAvailable: false,
-						checkOutStreak: state.checkOutStreak + 1,
+						checkOutStreak: checkedOutOn(state, state.activeSession.date) ? state.checkOutStreak : state.checkOutStreak + 1,
 						activeSession: completedSession,
 						archived: [completedSession, ...state.archived],
 					};
@@ -143,14 +162,23 @@ export const createSurveySlice: ProductivitySlice<'surveys'> = (set, get) => {
 				getRoot().goals.completeSpecialHabit('survey-check-out');
 				return true;
 			},
-			// A streak advances only when its matching survey was completed that day.
-			resetDaily: () =>
-				setSlice(state => ({
-					...initialState(),
-					checkInStreak: state.checkInCompleted ? state.checkInStreak : 0,
-					checkOutStreak: state.checkOutCompleted ? state.checkOutStreak : 0,
-					archived: state.archived,
-				})),
+			resetDaily: (now = new Date()) => {
+				const state = getSlice();
+				const today = localDay(now);
+				const date = sessionDay(state.activeSession);
+				const session: SurveySession = state.activeSession.dateBasis ? state.activeSession : { ...state.activeSession, date, dateBasis: 'local' };
+				if (date === today) {
+					if (session !== state.activeSession) setSlice({ activeSession: session });
+					return;
+				}
+				const yesterday = localDay(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1));
+				setSlice({
+					...initialState(today),
+					checkInStreak: date === yesterday && state.checkInCompleted ? state.checkInStreak : 0,
+					checkOutStreak: date === yesterday && checkedOutOn(state, date) ? state.checkOutStreak : 0,
+					archived: state.checkInCompleted && !state.checkOutCompleted ? [session, ...state.archived] : state.archived,
+				});
+			},
 			getSuggestions: (type, count = 1) =>
 				select(
 					GOAL_SUGGESTIONS.filter(suggestion => suggestion.type === type),
@@ -159,8 +187,12 @@ export const createSurveySlice: ProductivitySlice<'surveys'> = (set, get) => {
 			getAdvice: (count = 1) => select(surveyAdvice, count),
 			getQuote: (_topic, count = 1) => select(QUOTES, count),
 			getFunFact: (count = 1) => select(FUN_FACTS, count),
-			setGoalsAdded: count => setSlice(state => ({ activeSession: { ...state.activeSession, checkIn: { mood: state.activeSession.checkIn?.mood, goalsAdded: Math.max(0, count), goalsHarvested: 0, completedAt: state.activeSession.checkIn?.completedAt ?? new Date().toISOString() } } })),
-			setGoalsHarvested: count => setSlice(state => ({ activeSession: { ...state.activeSession, checkOut: { mood: state.activeSession.checkOut?.mood, goalsAdded: 0, goalsHarvested: Math.max(0, count), completedAt: state.activeSession.checkOut?.completedAt ?? new Date().toISOString() } } })),
+			setGoalsAdded: count => setSlice(({ activeSession }) => ({
+				activeSession: { ...activeSession, checkIn: { goalsHarvested: 0, completedAt: new Date().toISOString(), ...activeSession.checkIn, goalsAdded: Math.max(0, count) } },
+			})),
+			setGoalsHarvested: count => setSlice(({ activeSession }) => ({
+				activeSession: { ...activeSession, checkOut: { goalsAdded: 0, completedAt: new Date().toISOString(), ...activeSession.checkOut, goalsHarvested: Math.max(0, count) } },
+			})),
 			reset: () => setSlice(initialState()),
 		},
 	};

@@ -49,8 +49,8 @@ export function DailySheet({ open, close, seconds, available, pending }: {
 		<View style={styles.scrim}>
 			<CuePressable accessible={false} style={StyleSheet.absoluteFill} onPress={close} />
 			<View style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, space.lg) }]}>
-				<SectionTitle title={done ? 'Day complete' : checkedIn ? 'Evening check-out' : 'Daily check-in'}
-					detail={done ? 'Your reflections are saved.' : hard ? 'Complete both surveys to open the Lair.' : checkedIn ? 'Reflect on what you finished.' : 'Set an intention for today.'}
+				<SectionTitle title={done ? 'Day complete' : checkedIn ? 'Daily check-out' : 'Daily check-in'}
+					detail={done ? 'Your reflections are saved.' : hard ? 'Complete both surveys to open the Lair.' : checkedIn ? 'Review your focus time and finished goals.' : 'Pick one priority or just check in.'}
 					action={<CuePressable accessibilityRole="button" accessibilityLabel="Close daily overview" onPress={close} style={styles.close}>
 						<ShellIcon name="close" color={colors.ink} />
 					</CuePressable>} />
@@ -59,7 +59,7 @@ export function DailySheet({ open, close, seconds, available, pending }: {
 						<ActionButton label={done ? 'Review surveys' : checkedIn ? 'Check out' : 'Check in'}
 							onPress={() => visit(() => done ? open('surveys') : router.push(checkedIn ? '/check-out-survey' : '/check-in-survey'))} />
 						{!done && !hard && !checkedIn && !checkInRequired && link('moon', 'Check out', 'Reflect without a check-in', () => router.push('/check-out-survey'))}
-						{!done && checkedIn && link('sun', 'Edit check-in', survey.activeSession.checkIn?.reflection || 'Update your plan', () => router.push('/check-in-survey'))}
+						{!done && checkedIn && link('sun', 'Edit check-in', 'Change your priority, mood or note', () => router.push('/check-in-survey'))}
 						{link('tasks', 'Tasks & habits', available + ' available today', () => open('active'))}
 						{link('timer', running ? 'Return to session' : 'Focus', focusTime(seconds) + ' focused today', () => running ? router.navigate('/focus-session') : open('focus'))}
 						{pending > 0 && link('check', 'Completed goals', pending + ' to review', () => open('finished'))}

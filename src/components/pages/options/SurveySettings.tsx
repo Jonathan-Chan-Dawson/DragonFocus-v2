@@ -37,7 +37,9 @@ export function SurveySettings() {
 				<ToggleRow label="Require daily check-out" detail="Complete today’s check-out to open the Lair." value={required || requireCheckOut} disabled={required} onChange={setRequireCheckOut} />
 			</Card>
 			<Card>
-				<SectionTitle centered title="Questions" detail="Check-In creation prompts and the full goal editor are separate. The first survey skips creation prompts." />
+				<SectionTitle centered title="Survey style" />
+				<ToggleRow label="Open guided surveys" detail="Take time for each prompt, advice and quotes. Switch to Quick for a single page." value={preferences.guidedByDefault} onChange={preferences.setGuidedByDefault} />
+				<SectionTitle centered title="Questions" detail="Quick uses your task, goal review, mood and journal choices. Guided also follows this order." />
 				{preferences.questionOrder.map((question, index) => (
 					<View key={question} style={styles.orderRow}>
 						<Text style={styles.orderIndex}>{index + 1}</Text>

@@ -171,6 +171,7 @@ const calculateGoalReward = (
 
 export interface SpecialRewardNotification {
 	id: string;
+	specialKind?: SpecialHabitKind;
 	title: string;
 	streak: number;
 	reward: GoalReward;
@@ -208,6 +209,7 @@ export interface GoalStoreState {
 	updateGoal: (id: string, changes: Partial<Goal>) => void;
 	toggleSubgoal: (id: string, itemId: string) => boolean;
 	setGoalChallenge: (id: string, challenge: Goal['challenge']) => boolean;
+	canCompleteBatch: (count: number, now: Date) => boolean;
 	completeGoal: (id: string, now?: Date, automaticSpecial?: boolean) => boolean;
 	completeSpecialHabit: (kind: SpecialHabitKind, now?: Date) => boolean;
 	dismissSpecialRewardNotification: () => void;
@@ -476,6 +478,7 @@ export const createGoalSlice: ProductivitySlice<'goals'> = (set, get) => {
 				}));
 				return true;
 			},
+			canCompleteBatch: (count, now) => count === 0 || getSlice().recentCompletionTimes.filter(time => now.getTime() - time < 30_000).length + count <= 20,
 			completeGoal: (id, now = new Date(), automaticSpecial = false) => {
 				const state = getSlice();
 				const goal = [...state.incompleteHabits, ...state.incompleteTasks, ...state.specialHabits.filter(candidate => candidate.status === 'incomplete')].find(candidate => candidate.id === id);
@@ -493,7 +496,7 @@ export const createGoalSlice: ProductivitySlice<'goals'> = (set, get) => {
 				const time = now.getTime();
 
 				const recent = state.recentCompletionTimes.filter(timestamp => time - timestamp < 30_000);
-				if (recent.length >= 20) {
+				if (!state.canCompleteBatch(1, now)) {
 					setSlice({ recentCompletionTimes: recent, lastWarning: 'Spam detection is active. Please wait before completing more goals.' });
 					return false;
 				}
@@ -581,7 +584,9 @@ export const createGoalSlice: ProductivitySlice<'goals'> = (set, get) => {
 				const reward = getSlice().harvestGoal(completed.id, useWorldStore.getState().optionsStore.gameMode);
 				if (!reward) return false;
 				setSlice(state => ({
-					specialRewardNotifications: [...state.specialRewardNotifications, { id: `${completed.id}-${now.getTime()}`, title: completed.title, streak: completed.streak, reward }],
+					specialRewardNotifications: [...state.specialRewardNotifications, {
+						id: `${completed.id}-${now.getTime()}`, specialKind: completed.specialKind, title: completed.title, streak: completed.streak, reward,
+					}],
 				}));
 				return true;
 			},
@@ -678,6 +683,7 @@ export const createGoalSlice: ProductivitySlice<'goals'> = (set, get) => {
 				const previousMidnightDate = getSlice().lastMidnightDate;
 				const nowMs = now.getTime();
 				// This runs on each tick. Local midnight may differ from the UTC reward reset.
+				getRoot().surveys.resetDaily(now);
 				const scheduled = getSlice().scheduledHabits;
 				const due = scheduled.filter(item => item.scheduledFor && Date.parse(item.scheduledFor) <= nowMs);
 				if (due.length) {
@@ -730,7 +736,6 @@ export const createGoalSlice: ProductivitySlice<'goals'> = (set, get) => {
 					shardsHarvestedToday: 0,
 				}));
 				if (challengeFuryPenalty) applyChallengeFury(challengeFuryPenalty);
-				if (previousMidnightDate) getRoot().surveys.resetDaily();
 			},
 			repairHabitStreak: id => {
 				const habit = getSlice().incompleteHabits.find(goal => goal.id === id) ?? getSlice().specialHabits.find(goal => goal.id === id);

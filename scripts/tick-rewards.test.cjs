@@ -22,6 +22,20 @@ beforeEach(() => {
 	special().crimsonHeart.setCharge(20);
 });
 
+test("each Earth tap reports the population it adds before and after Gaia's Gift", () => {
+	const population = () => world().resourceStore.resources.population;
+	const tap = expected => {
+		const before = population();
+		const gain = world().dragonStore.clickWorld();
+		assert.equal(gain, String(expected));
+		assert.ok(population().eq(before.plus(gain)));
+	};
+	tap(1_000_000);
+	tap(1_000_000);
+	shop().setLevel('gaias-gift', 3);
+	tap(10_000_000);
+});
+
 test('True Dragon Clicks pays a fraction of one active tick without consuming time', () => {
 	shop().setLevel('amplifier', 5);
 	timer().startCountdown(1);

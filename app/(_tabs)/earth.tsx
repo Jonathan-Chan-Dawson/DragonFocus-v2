@@ -25,9 +25,8 @@ import { useStatsStore } from '@/store/useStatsStore';
 import { formatDecimal } from '@/utils/decimal';
 import { Today } from '@/components/pages/earth/Today';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState, type PropsWithChildren } from 'react';
+import { useState, type PropsWithChildren } from 'react';
 import { Text, View } from 'react-native';
-import Animated, { FadeOutUp, useReducedMotion } from 'react-native-reanimated';
 import { useShallow } from 'zustand/react/shallow';
 
 const { colors } = dragonTheme;
@@ -44,7 +43,7 @@ export default function EarthRoute() {
 	// Command is a section of Today. Old bookmarks still reach the world controls.
 	const tabs = EARTH_TABS.filter(item => {
 		if (item.id === 'command' || (lockIn && item.id === 'hoard')) return false;
-		// Keep every tool reachable from the globe or Planner, including direct links.
+		// Keep every tool reachable from the daily shortcuts or Planner, including direct links.
 		if (item.id === params.tab) return true;
 		if (item.id === 'finished') return hasHistory || hasHarvestableGoals || worldAvailable;
 		if (item.id === 'surveys') return hasSurvey || worldAvailable || lockIn;
@@ -63,7 +62,7 @@ export default function EarthRoute() {
 		<DragonAppScreen key={tab === 'focus' ? 'today' : tab} title={lockIn ? 'Today' : 'Earth'} scrollProps={{ automaticallyAdjustKeyboardInsets: true }} simple={tab !== 'hoard'} panel={tab === 'active' || tab === 'finished' || tab === 'surveys' ? 'goals' : 'population'}>
 			<TabStrip tabs={tabs} value={tab} onChange={setTab} milestone={milestone} />
 			{tab === 'today' || tab === 'focus' ?
-				<FocusTools key={pillar} tab={tab} open={setTab} pillar={pillar}>
+				<FocusTools key={pillar} worldAvailable={worldAvailable} tab={tab} open={setTab} pillar={pillar}>
 					{worldAvailable && <CommandCenter key={params.tab} initiallyOpen={params.tab === 'command'} />}
 				</FocusTools>
 			: milestone < requiredMilestone ?
@@ -80,25 +79,16 @@ export default function EarthRoute() {
 }
 
 // Switching from the quick launcher to a different timer keeps the draft, goal and duration.
-function FocusTools({ tab, open, pillar, children }: PropsWithChildren<{
-	tab: 'today' | 'focus'; open: (tab: EarthTab) => void; pillar?: (typeof pillars)[number]['id'];
+function FocusTools({ tab, open, pillar, children, worldAvailable }: PropsWithChildren<{
+	worldAvailable: boolean; tab: 'today' | 'focus'; open: (tab: EarthTab) => void; pillar?: (typeof pillars)[number]['id'];
 }>) {
 	const plan = useFocusPlan(pillar);
-	return tab === 'today' ? <Today open={open} plan={plan}>{children}</Today> : <FocusCave plan={plan} />;
+	return tab === 'today' ? <Today open={open} plan={plan} worldAvailable={worldAvailable}>{children}</Today> : <FocusCave plan={plan} />;
 }
 
 function CommandCenter({ initiallyOpen }: { initiallyOpen: boolean }) {
 	const [expanded, setExpanded] = useState(initiallyOpen);
-	const reduced = useReducedMotion();
-	const [gain, setGain] = useState<{ amount: string }>();
 	const population = useWorldStore(state => formatDecimal(state.resourceStore.resources.population, 2, 'short'));
-	const alive = useWorldStore(state => state.resourceStore.dragon.isAlive);
-	const clickWorld = useWorldStore(state => state.dragonStore.clickWorld);
-	useEffect(() => {
-		if (!gain) return;
-		const timeout = setTimeout(() => setGain(undefined), 500);
-		return () => clearTimeout(timeout);
-	}, [gain]);
 	return <>
 		<View style={styles.populationStrip}>
 			<CuePressable accessibilityRole="button" accessibilityState={{ expanded }} onPress={() => setExpanded(!expanded)} style={styles.command}>
@@ -108,16 +98,6 @@ function CommandCenter({ initiallyOpen }: { initiallyOpen: boolean }) {
 					<Text style={uiStyles.muted}>{population} people</Text>
 				</View>
 				<ShellIcon name={expanded ? 'up' : 'down'} color={colors.muted} size={16} />
-			</CuePressable>
-			<CuePressable accessibilityRole="button" accessibilityLabel="Grow the world" cue="gather" disabled={!alive}
-				style={({ pressed }) => [styles.grow, (pressed || !alive) && { opacity: 0.65 }]} onPress={() => {
-					const amount = clickWorld();
-					if (amount) setGain({ amount });
-					return !!amount;
-				}}>
-				<ShellIcon name="tap" color={colors.gold} size={18} />
-				<Text style={styles.growLabel}>Grow</Text>
-				{gain && <Animated.Text pointerEvents="none" exiting={reduced ? undefined : FadeOutUp.duration(300)} style={styles.clickFeedback}>+{formatDecimal(gain.amount, 2, 'short')}</Animated.Text>}
 			</CuePressable>
 		</View>
 		{expanded && <WorldDetails />}
@@ -199,21 +179,26 @@ function SurveyCenter() {
 	const hard = mode === 'hard' || mode === 'hard-plus';
 	const requireCheckIn = useAppStore(state => state.requireDailyCheckIn);
 	const canCheckOut = !(requireCheckIn || hard) || survey.checkOutAvailable;
+	const priorityId = survey.activeSession.checkIn?.priorityGoalId;
+	const priority = useProductivityStore(state => priorityId && state.goals.getGoal(priorityId)?.title);
 	const pending = useProductivityStore(state => state.goals.pendingHarvestIds.length);
 	return (
 		<>
-			<PageIntro eyebrow="Daily routine" title="Surveys" description={hard ? 'Check in and check out to open the Lair each day.' : 'Choose your goals, then return to reflect on your day.'} />
+			<PageIntro eyebrow="Daily routine" title="Surveys" description={hard ? 'Check in and check out to open the Lair each day.' : 'Pick a priority now and review your day later. Every question is optional.'} />
 			<Card accent="gold">
-				<SectionTitle title="Check in" detail={survey.checkInCompleted ? `Complete · ${survey.checkInStreak} day streak` : 'Set an intention and plan your day.'} />
+				<SectionTitle title="Check in" detail={survey.checkInCompleted ? `Complete · ${survey.checkInStreak} day streak` : 'Choose what to focus on first.'} />
+				{priority && <Text style={uiStyles.body} numberOfLines={2}>Priority · {priority}</Text>}
+				{survey.activeSession.checkIn?.mood && <Text style={uiStyles.muted}>Feeling {survey.activeSession.checkIn.mood}</Text>}
 				{survey.activeSession.checkIn?.reflection ? <Text style={uiStyles.body}>{survey.activeSession.checkIn.reflection}</Text> : null}
-				<ActionButton tone={survey.checkInCompleted ? 'quiet' : 'primary'} label={survey.checkOutCompleted ? 'Start a new cycle' : survey.checkInCompleted ? 'Edit check-in' : 'Check in'} onPress={() => router.push('/check-in-survey')} />
+				<ActionButton tone={survey.checkInCompleted || survey.checkOutCompleted ? 'quiet' : 'primary'} label={survey.checkOutCompleted ? 'Check in again' : survey.checkInCompleted ? 'Edit check-in' : 'Check in'} onPress={() => router.push('/check-in-survey')} />
 			</Card>
 			<Card accent="violet">
 				<SectionTitle title="Check out" detail={survey.checkOutCompleted ? `Complete · ${survey.checkOutStreak} day streak` : !canCheckOut ? 'Check in first to unlock your reflection.' : mode === 'lock-in' ? 'Review your goals and reflect on the day.' : `Review goals and collect rewards · ${pending} ready`} />
+				{survey.activeSession.checkOut?.mood && <Text style={uiStyles.muted}>Feeling {survey.activeSession.checkOut.mood}</Text>}
 				{survey.activeSession.checkOut?.reflection ? <Text style={uiStyles.body}>{survey.activeSession.checkOut.reflection}</Text> : null}
 				<ActionButton label={survey.checkOutCompleted ? 'Checked out' : 'Check out'} disabled={survey.checkOutCompleted || !canCheckOut} onPress={() => router.push('/check-out-survey')} />
 			</Card>
-			<Text style={uiStyles.muted}>Change the questions and their order in Options.</Text>
+			<Text style={uiStyles.muted}>Set Quick or Guided as your default in Options → Surveys.</Text>
 		</>
 	);
 }

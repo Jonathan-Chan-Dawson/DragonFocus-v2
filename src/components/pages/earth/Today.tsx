@@ -29,10 +29,10 @@ function Shortcut({ name, label, onPress }: { name: ShellIconName; label: string
 	</CuePressable>;
 }
 
-export function Today({ open, children, plan }: PropsWithChildren<{ open: (tab: EarthTab) => void; plan: ReturnType<typeof useFocusPlan> }>) {
+export function Today({ open, children, plan, worldAvailable }: PropsWithChildren<{ worldAvailable: boolean; open: (tab: EarthTab) => void; plan: ReturnType<typeof useFocusPlan> }>) {
 	const [overview, setOverview] = useState(false);
 	const { height, width } = useWindowDimensions();
-	const globeSize = Math.min(width - 64, Math.max(128, Math.min(208, height - 632)));
+	const globeSize = Math.min(width - 72, Math.max(128, Math.min(208, height - 654)));
 	const minimal = useMinimalArtwork();
 	const goals = useProductivityStore(state => state.goals);
 	const survey = useProductivityStore(state => state.surveys);
@@ -56,14 +56,12 @@ export function Today({ open, children, plan }: PropsWithChildren<{ open: (tab: 
 					</View>
 					<LivingEarth compact />
 				</View>
+				<EarthGlobe size={globeSize} unlocked={worldAvailable} minimal={minimal} />
 				<CuePressable accessibilityRole="button" accessibilityLabel={'Open daily survey and shortcuts. ' + surveyLabel}
-					onPress={() => setOverview(true)} style={({ pressed }) => [styles.planet, pressed && styles.pressed]}>
-					{!minimal && <EarthGlobe size={globeSize} />}
-					<View style={[styles.hint, !minimal && styles.overlay]}>
-						<ShellIcon name={survey.checkOutCompleted ? 'check' : survey.checkInCompleted ? 'moon' : 'sun'} color={colors.gold} size={17} />
-						<Text style={[styles.highlight, { flexShrink: 1 }]}>{surveyLabel} & shortcuts</Text>
-						<ShellIcon name="up" color={colors.gold} size={14} />
-					</View>
+					onPress={() => setOverview(true)} style={({ pressed }) => [styles.hint, pressed && styles.pressed]}>
+					<ShellIcon name={survey.checkOutCompleted ? 'check' : survey.checkInCompleted ? 'moon' : 'sun'} color={colors.gold} size={17} />
+					<Text style={[styles.highlight, { flexShrink: 1 }]}>{surveyLabel} & shortcuts</Text>
+					<ShellIcon name="up" color={colors.gold} size={14} />
 				</CuePressable>
 			</View>
 			{!running && <View style={styles.launcher}>
@@ -86,7 +84,7 @@ export function Today({ open, children, plan }: PropsWithChildren<{ open: (tab: 
 					const ids = plan.resolve();
 					if (ids && timer.startCountdown(minutes, 'pomodoro', ids, ids.length ? undefined : plan.pillar)) router.push('/focus-session');
 				}} />
-				{!lockIn && openingBonus && <Text style={styles.bonus}>10 Energy per full minute until you reach 50.</Text>}
+				{!lockIn && openingBonus && <Text style={styles.bonus}>Earn 50 Energy to unlock Earth taps · 10 per full minute.</Text>}
 			</View>}
 		</View>
 		{children}
@@ -141,9 +139,7 @@ const styles = StyleSheet.create({
 	summary: { width: '100%', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 4, paddingHorizontal: space.lg, paddingTop: space.sm, paddingBottom: 4, backgroundColor: '#100C1890' },
 	date: { color: colors.gold, fontFamily: appFonts.bold, fontSize: 11, textTransform: 'uppercase', letterSpacing: 1.3 },
 	caption: { color: colors.ink, fontFamily: appFonts.semibold, fontSize: 14 },
-	planet: { alignItems: 'center' },
-	hint: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#10091FF2', borderWidth: 1, borderColor: '#936F49', borderRadius: radius.pill, paddingVertical: 8, paddingHorizontal: space.md, minHeight: 44 },
-	overlay: { marginTop: -26 },
+	hint: { marginHorizontal: space.md, marginTop: 4, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#10091FF2', borderWidth: 1, borderColor: '#936F49', borderRadius: radius.pill, paddingVertical: 8, paddingHorizontal: space.md, minHeight: 44 },
 	launcher: { paddingHorizontal: space.lg, paddingVertical: space.md, gap: space.sm },
 	presets: { flexDirection: 'row', backgroundColor: colors.canvas, padding: 3, borderRadius: radius.medium },
 	preset: { flex: 1, minHeight: 44, paddingVertical: 6, justifyContent: 'center', alignItems: 'center', borderRadius: radius.small },

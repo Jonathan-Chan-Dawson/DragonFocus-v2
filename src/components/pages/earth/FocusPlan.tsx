@@ -35,7 +35,9 @@ export function useFocusPlan(initialPillar?: GoalArchetype) {
 	const goals = useProductivityStore(state => state.goals);
 	const pins = useProductivityStore(state => state.pomodoro.pinnedGoalIds);
 	const recent = useProductivityStore(state => state.pomodoro.focusHistory[0]);
-	const [choice, setChoice] = useState<string>();
+	const priorityId = useProductivityStore(state => state.surveys.activeSession.checkIn?.priorityGoalId);
+	const [selection, setSelection] = useState<{ id?: string; priorityId?: string }>({});
+	const choice = selection.priorityId === priorityId ? selection.id : undefined;
 	const [title, setTitle] = useState('');
 	const [pillar, setPillar] = useState<GoalArchetype | undefined>(initialPillar);
 	const [error, setError] = useState('');
@@ -44,15 +46,16 @@ export function useFocusPlan(initialPillar?: GoalArchetype) {
 	const all = rankGoals([...goals.incompleteTasks, ...goals.incompleteHabits], pins, today);
 	const ordered = all.filter(goal => pins.includes(goal.id) || plannerSection(goal, today) !== 'Upcoming');
 	const pinned = ordered.filter(goal => pins.includes(goal.id));
+	const priority = !initialPillar && ordered.find(goal => goal.id === priorityId);
 	const suggested = initialPillar ? all.find(goal => goal.archetype === initialPillar)
-		: ordered.find(goal => recent?.goalIds.includes(goal.id)) ?? ordered[0];
+		: priority || ordered.find(goal => recent?.goalIds.includes(goal.id)) || ordered[0];
 	const selected = all.find(goal => goal.id === choice);
-	const usePins = !initialPillar && pinned.length > 0 && !choice;
+	const usePins = !initialPillar && pinned.length > 0 && (choice === 'pins' || (!priority && !choice));
 	const primary = choice === 'new' ? undefined : selected ?? (usePins ? pinned[0] : suggested);
 	const select = (id?: string) => {
 		setExpanded(false);
 		setError('');
-		setChoice(id);
+		setSelection({ id, priorityId });
 	};
 	const save = () => {
 		if (!title.trim()) return;
@@ -74,7 +77,7 @@ export function useFocusPlan(initialPillar?: GoalArchetype) {
 		const id = save();
 		return id ? [id] : undefined;
 	};
-	const detail = primary && [capitalized(primary.archetype), usePins && pinned.length > 1 ? '+' + (pinned.length - 1) + ' more pinned' : nextStep(primary)].filter(Boolean).join(' · ');
+	const detail = primary && [primary.id === priorityId && !usePins && 'Today’s priority', capitalized(primary.archetype), usePins && pinned.length > 1 ? '+' + (pinned.length - 1) + ' more pinned' : nextStep(primary)].filter(Boolean).join(' · ');
 	const selector = <View>
 		{all.length > 0 && <CuePressable accessibilityRole="button" accessibilityState={{ expanded }}
 			accessibilityHint="Choose a task or habit for this session" style={styles.row} onPress={() => setExpanded(!expanded)}>
@@ -89,7 +92,7 @@ export function useFocusPlan(initialPillar?: GoalArchetype) {
 				<ShellIcon name="add" color={colors.gold} size={17} />
 				<Text style={styles.label}>New task or open focus</Text>
 			</CuePressable>
-			{!initialPillar && pinned.length > 1 && <CuePressable accessibilityRole="button" style={styles.row} onPress={() => select()}>
+			{!initialPillar && pinned.length > 1 && <CuePressable accessibilityRole="button" style={styles.row} onPress={() => select('pins')}>
 				<Text style={styles.label}>All pinned goals ({pinned.length})</Text>
 			</CuePressable>}
 			{all.map(goal => <CuePressable key={goal.id} accessibilityRole="button" accessibilityState={{ selected: primary?.id === goal.id }}

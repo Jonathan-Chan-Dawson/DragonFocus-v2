@@ -13,7 +13,7 @@ export const PAGE_UNLOCK_NOTICES: readonly PageUnlockNoticeDefinition[] = [
 	{ id: 'crimson-heart', title: 'Crimson Heart', destination: "Open it from the Dragon's Lair to inspect real-time tick speed and Heart upgrades.", milestone: 0.25, requiresDragon: true },
 	{ id: 'energy-production', title: 'Energy Production', destination: "Open it from the Dragon's Lair to purchase producers.", milestone: 0.25, requiresDragon: true },
 	{ id: 'producers', title: 'Production', destination: 'Open Energy Production, then choose Production to purchase producers.', milestone: 0.25, requiresDragon: true },
-	{ id: 'command-center', title: 'World details', destination: 'On Today, use Grow under Earth to increase the population.', milestone: 0.25, requiresDragon: true },
+	{ id: 'command-center', title: 'World details', destination: 'Tap the globe on Today to grow your population.', milestone: 0.25, requiresDragon: true },
 	{ id: 'surveys', title: 'Surveys', destination: 'Open it from The Earth to manage check-in and check-out surveys.', milestone: 0 },
 	{ id: 'energy-upgrades', title: 'Energy Upgrades', destination: "Open it from the Dragon's Lair to improve production systems.", milestone: 1, requiresDragon: true },
 	{ id: 'amplifier-efficiency', title: 'Amplifier Efficiency', destination: 'Open Energy Upgrades, then choose Amplifier Efficiency.', milestone: 1, requiresDragon: true },

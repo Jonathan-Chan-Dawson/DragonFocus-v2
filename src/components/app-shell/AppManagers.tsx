@@ -7,13 +7,16 @@ import { useOnlineProgressStore } from '@/store/store-online-progress/_useOnline
 import { useWorldStore } from '@/store/store-world/_useWorldStore';
 import { appStoreSlices, useAppStore } from '@/store/useAppStore';
 import { useProductivityStore } from '@/store/store-productivity/_useProductivityStore';
+import type { SpecialRewardNotification } from '@/store/store-productivity/createGoalSlice';
+import { useSegments } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { AppState, type AppStateStatus } from 'react-native';
 import { Modal, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { formatDecimal, setDefaultDecimalFormat } from '@/utils/decimal';
 import { GOVERNMENT_LOGS } from '@/data/world-data/government-logs';
 import { MILESTONES, worldMilestone, milestoneLabel } from '@/data/world-data/milestones';
-import { dragonTheme } from '@/constants/dragon-theme';
+import { appFonts, dragonTheme } from '@/constants/dragon-theme';
 import { unlockedPageNoticeIds } from '@/data/world-data/page-unlocks';
 
 // A foreground tick must never overwrite a partially restored timer or world.
@@ -118,6 +121,11 @@ export function AppManagers() {
 		: !dragonSpawned ? 'spawn'
 		: !dragon.isAlive ? buriedDeathKey === deathKey ? 'respawn' : 'bury'
 		: undefined;
+	const showSpecialReward = unlockStoresHydrated && !lockedIn && !focusing && !lifecyclePhase && !log && !!specialReward;
+	// Older queued notifications only identified the habit in their ID.
+	const surveyKind = (['survey-check-in', 'survey-check-out'] as const).find(kind =>
+		specialReward?.specialKind ? specialReward.specialKind === kind : specialReward?.id.startsWith(`special-${kind}-`),
+	);
 	const lifecycleCopy = lifecyclePhase === 'spawn' ? {
 		eyebrow: 'YOUR COMPANION',
 		title: 'A spark in the shell',
@@ -173,7 +181,10 @@ export function AppManagers() {
 					</View>
 				</ScrollView>
 			</Modal>
-			<Modal visible={unlockStoresHydrated && !lockedIn && !focusing && !lifecycleCopy && Boolean(specialReward) && !log} transparent animationType="fade" onRequestClose={() => useProductivityStore.getState().goals.dismissSpecialRewardNotification()}>
+			{showSpecialReward && surveyKind && (
+				<SurveyRewardToast key={specialReward.id} notification={specialReward} title={surveyKind === 'survey-check-in' ? 'Check-in saved' : 'Check-out saved'} />
+			)}
+			<Modal visible={showSpecialReward && !surveyKind} transparent animationType="fade" onRequestClose={() => useProductivityStore.getState().goals.dismissSpecialRewardNotification()}>
 				<View style={managerStyles.scrim}>
 					<View style={managerStyles.card}>
 						<Text style={managerStyles.eyebrow}>SPECIAL REWARD HARVESTED</Text>
@@ -196,6 +207,32 @@ export function AppManagers() {
 				</View>
 			</Modal>
 		</>
+	);
+}
+
+function SurveyRewardToast({ notification, title }: { notification: SpecialRewardNotification; title: string }) {
+	const [section] = useSegments();
+	const insets = useSafeAreaInsets();
+	const { id, reward, streak } = notification;
+	// Wait until the full-screen survey has closed before starting the timer.
+	const visible = section === '(_tabs)';
+	useEffect(() => {
+		if (!visible) return;
+		const timeout = setTimeout(() => {
+			const goals = useProductivityStore.getState().goals;
+			if (goals.specialRewardNotifications[0]?.id === id) goals.dismissSpecialRewardNotification();
+		}, 3500);
+		return () => clearTimeout(timeout);
+	}, [id, visible]);
+	if (!visible) return null;
+	return (
+		<View pointerEvents="none" accessible accessibilityLiveRegion="polite" style={[managerStyles.toast, { top: insets.top + 8 }]}>
+			<ShellIcon name="check" color={dragonTheme.colors.green} size={21} />
+			<View style={{ flexShrink: 1 }}>
+				<Text style={managerStyles.toastTitle}>{title}{streak > 1 ? ` · ${streak}-day streak` : ''}</Text>
+				<Text style={managerStyles.toastDetail}>+{formatDecimal(reward.darkEnergy)} Dark Energy · +{formatDecimal(reward.shards)} {reward.shards === '1' ? 'Shard' : 'Shards'}</Text>
+			</View>
+		</View>
 	);
 }
 
@@ -224,6 +261,9 @@ function RewardList({ reward, special = false }: { reward: GoalReward; special?:
 }
 
 const managerStyles = StyleSheet.create({
+	toast: { position: 'absolute', alignSelf: 'center', zIndex: 100, elevation: 8, maxWidth: '92%', flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, paddingHorizontal: 16, borderRadius: dragonTheme.radius.medium, borderWidth: 1, borderColor: dragonTheme.colors.lineStrong, backgroundColor: dragonTheme.colors.surfaceRaised },
+	toastTitle: { color: dragonTheme.colors.ink, fontFamily: appFonts.semibold, fontSize: 14 },
+	toastDetail: { color: dragonTheme.colors.gold, fontFamily: appFonts.medium, fontSize: 12 },
 	scrim: { flex: 1, backgroundColor: '#050308E8', justifyContent: 'center', padding: 24 },
 	name: { padding: 14, fontSize: 16, color: dragonTheme.colors.ink, borderRadius: 14, backgroundColor: dragonTheme.colors.surfaceRaised },
 	card: { width: '100%', maxWidth: 440, alignSelf: 'center', backgroundColor: dragonTheme.colors.canvasRaised, borderColor: dragonTheme.colors.gold, borderWidth: 1, borderRadius: 20, padding: 24, gap: 16 },
