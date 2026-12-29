@@ -2,13 +2,12 @@ import { CuePressable } from '@/components/ui/CuePressable';
 import { ShellIcon, type ShellIconName } from './ShellIcon';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { spellSizeIcon } from '@/components/app-shell/spell-icons';
-import { PrimaryMetricsPanel } from '@/components/app-shell/PrimaryMetricsPanel';
 import { displayFuryStage } from '@/components/ui/fury-display';
 import { appFonts, dragonTheme } from '@/constants/dragon-theme';
 import { WORLD_CONSTANTS } from '@/constants/world.constants';
 import { calculateAverageCrimsonHeartCharge, calculateFuryChange } from '@/data/calculations/formula-resources';
 import { calculateProgressionPreview } from '@/data/calculations/progression-preview';
-import { worldMilestone, milestoneLabel } from '@/data/world-data/milestones';
+import { worldMilestone } from '@/data/world-data/milestones';
 import { SPELL_SIZES } from '@/data/world-data/spells';
 import { useOfflineProgressStore } from '@/store/store-offline-progress/_useOfflineProgressStore';
 
@@ -50,15 +49,7 @@ const FURY_RATES: Record<AppActivity, number> = {
 };
 const activityLabel = (activity: AppActivity) => activity.replaceAll('-', ' ');
 const durationLabel = (seconds: number) => `${(seconds / 3600).toFixed(1)}h`;
-const PANEL_COPY: Record<PanelMode, string> = {
-	world: 'World overview',
-	population: 'Population',
-	goals: 'Goals & rituals',
-	resources: 'Production',
-	spells: 'Spell inventory',
-};
-
-export function SecondaryPanel({ mode, configure }: { mode: PanelMode; configure: () => void }) {
+export function SecondaryPanel({ mode }: { mode: PanelMode }) {
 	const { resources, totalAllTime, deaths, dragon, hostiles, angerShields, getFuryBand } = useWorldStore(useShallow(state => ({ resources: state.resourceStore.resources, totalAllTime: state.resourceStore.totalAllTime, deaths: state.resourceStore.populationDead, dragon: state.resourceStore.dragon, hostiles: state.populationStore, angerShields: state.dragonStore.angerShields, getFuryBand: state.dragonStore.getFuryBand })));
 	const goals = useProductivityStore(state => state.goals);
 	const surveys = useProductivityStore(state => state.surveys);
@@ -82,59 +73,53 @@ export function SecondaryPanel({ mode, configure }: { mode: PanelMode; configure
 	const pendingGoals = mode === 'world' ? [...goals.completed, ...goals.specialHabits.filter(goal => goal.status === 'completed')].filter(goal => goals.pendingHarvestIds.includes(goal.id)) : [];
 	const offlineSeconds = offline.offAppSeconds + offline.allowedAppSeconds + offline.blockedAppSeconds;
 	const [selectedId, setSelectedId] = useState<string>();
-	const panelCopy = PANEL_COPY[mode];
 
 	const entries: PanelEntry[] = mode === 'resources' ?
 		RESOURCE_TILES.filter(tile => tile.id === 'energy' || totalAllTime[tile.id as ResourcePanelId].gt(0)).map(tile => {
 			const amount = formatDecimal(resources[tile.id as ResourcePanelId]);
 			if (tile.id !== 'energy') return { ...tile, value: amount };
 			const rate = formatDecimal(progression!.energyPerTick.times(progression!.heartTicksPerSecond));
-			return { ...tile, value: `${amount} · ${rate}/s`, description: `You’re gaining ${rate} Energy per second. ${tile.description}` };
+			return { ...tile, label: 'Production', value: `${rate}/s`, description: `You’re gaining ${rate} Energy per second. ${tile.description}` };
 		})
 	: mode === 'goals' ?
 		[
 			{ id: 'habits', label: 'Habits', value: `${goals.incompleteHabits.length}`, icon: 'loop', color: colors.gold, description: 'Complete a habit on schedule to keep its streak.' },
 			{ id: 'tasks', label: 'Tasks', value: `${goals.incompleteTasks.length}`, icon: 'tasks', color: colors.blue, description: 'Finish a task once, then collect its reward on Earth.' },
-			{ id: 'special', label: 'Dragon Rituals', value: `${goals.specialHabits.filter(goal => goal.status === 'incomplete').length}`, icon: 'spark', color: colors.crimsonBright, description: 'Focus and surveys complete these rituals automatically.' },
-			{ id: 'check-in-streak', label: 'Check-In streak', value: `${surveys.checkInStreak}`, icon: 'sun', color: colors.gold, description: 'Consecutive daily check-in cycles completed.' },
-			{ id: 'check-out-streak', label: 'Check-Out streak', value: `${surveys.checkOutStreak}`, icon: 'moon', color: colors.violet, description: 'Consecutive daily check-out cycles completed.' },
+			{ id: 'special', label: 'Rituals', value: `${goals.specialHabits.filter(goal => goal.status === 'incomplete').length}`, icon: 'spark', color: colors.crimsonBright, description: 'Focus and surveys complete these rituals automatically.' },
+			{ id: 'streaks', label: 'Streaks', value: `${surveys.checkInStreak} · ${surveys.checkOutStreak}`, icon: 'sun', color: colors.gold, description: `Check-in streak ${surveys.checkInStreak} days · Check-out streak ${surveys.checkOutStreak} days` },
 		]
 	: mode === 'spells' ?
 		[
-			{ id: 'backpack', label: 'Backpack', value: `${spells.length}`, icon: 'backpack', color: colors.gold, description: 'Your current spell inventory. Open the backpack in the Effects panel to inspect or activate spells.' },
+			{ id: 'backpack', label: 'Backpack', value: `${spells.length}`, icon: 'backpack', color: colors.gold, description: 'Your current spell inventory. Open the backpack beside the stats to inspect or activate spells.' },
 			...SPELL_SIZES.map(size => ({ id: `spell-${size.size}`, label: size.name, value: `${spells.filter(spell => spell.size === size.size).length}`, icon: spellSizeIcon(size.size), color: colors.violet, description: `${size.name} spells have a ×${size.multiplier} base effect and can be combined through the Convertor when their recipe allows it.` })),
 		]
 	: mode === 'population' ?
 		[
-			{ id: 'population', label: 'Population', value: formatDecimal(resources.population), icon: 'people', color: colors.blue, description: 'The number of people alive on Earth. Focus to help them grow.' },
-			{ id: 'population-growth', label: 'Growth', value: `+${formatDecimal(progression!.populationPerTick)} / tick`, icon: 'growth', color: colors.green, description: `${formatDecimal(progression!.populationPerTick)} people per tick at ${formatDecimal(progression!.heartTicksPerSecond, 3)} ticks per second. High Fury costs lives.` },
-			{ id: 'threats', label: 'Threats', value: `${formatDecimal(hostiles.zombies)} · ${formatDecimal(hostiles.cyborgs)}`, icon: 'warning', color: colors.crimsonBright, description: 'Zombies and cyborgs are population threats. Their growth and effects change with Fury stages and world modifiers.' },
+			{ id: 'population', label: 'Population', value: formatDecimal(resources.population, 3, 'short'), icon: 'people', color: colors.blue, description: 'The number of people alive on Earth. Focus to help them grow.' },
+			{ id: 'population-growth', label: 'Per tick', value: `+${formatDecimal(progression!.populationPerTick, 1, 'short')}`, icon: 'growth', color: colors.green, description: `${formatDecimal(progression!.populationPerTick)} people per tick at ${formatDecimal(progression!.heartTicksPerSecond, 3)} ticks per second. High Fury costs lives.` },
+			...(hostiles.zombies.gt(0) || hostiles.cyborgs.gt(0) ? [
+				{ id: 'threats', label: 'Threats', value: `${formatDecimal(hostiles.zombies)} · ${formatDecimal(hostiles.cyborgs)}`, icon: 'warning', color: colors.crimsonBright, description: 'Zombies and cyborgs threaten the population.' },
+			] as const : []),
 			{ id: 'deaths', label: 'Deaths', value: formatDecimal(deaths), icon: 'skull', color: colors.muted, description: 'The total population lost to threats and Fury effects during this run.' },
 		]
 	: [
 			...(milestone >= 0.25 ? [
-				{ id: 'milestone', label: 'Milestone', value: milestoneLabel(milestone), icon: 'trophy', color: colors.gold, description: 'Lifetime Energy unlocks new features and Shards. Spending it won’t set you back.' },
-				{ id: 'fury', label: 'Fury Trend', value: estimatedFuryPerHour ? `${estimatedFuryPerHour.gte(0) ? '+' : ''}${formatDecimal(estimatedFuryPerHour)} / hr` : 'Paused', icon: 'fire', color: colors.crimsonBright, description: `The dragon is currently ${furyStage}. This estimate assumes ${activityLabel(activity)} and factors in Heart speed, game mode and active goals.` },
+				{ id: 'heart', label: 'Heart', value: formatDecimal(heart.charge, 2) + '/s', icon: 'heart', color: colors.crimsonBright, description: 'Focus to charge the Heart. Each tick powers buildings and grows the population.' },
+				{ id: 'fury', label: 'Fury', value: formatDecimal(resources.fury), icon: 'fire', color: colors.crimsonBright, description: `${furyStage} · ${estimatedFuryPerHour ? formatDecimal(estimatedFuryPerHour) + ' Fury per hour while ' + activityLabel(activity) : 'Paused'}. Shields protect your population.` },
 			] as const : []),
 			...(milestone >= 0.5 ? [
 				{ id: 'streak', label: 'Streak', value: `${surveys.checkInStreak} · ${surveys.checkOutStreak}`, icon: 'loop', color: colors.gold, description: `Survey streaks: ${surveys.checkInStreak} check-in and ${surveys.checkOutStreak} check-out. Complete the daily survey cycle to keep both streaks moving.` },
 			] as const : []),
-				{ id: 'important', label: 'World Status', value: `${dragon.ageDays.toFixed(1)}d · ${durationLabel(offlineSeconds)}`, icon: 'info', color: colors.violet, description: `Current activity: ${activityLabel(activity)}. Stored offline time: ${durationLabel(offlineSeconds)}. ${pendingGoals.length} completed goal${pendingGoals.length === 1 ? '' : 's'} waiting to be harvested.` },
+				{ id: 'important', label: 'Age', value: `${dragon.ageDays.toFixed(1)}d`, icon: 'info', color: colors.violet, description: `Current activity: ${activityLabel(activity)}. Stored offline time: ${durationLabel(offlineSeconds)}. ${pendingGoals.length} completed goal${pendingGoals.length === 1 ? '' : 's'} waiting to be harvested.` },
 	];
 	const selectedEntry = entries.find(entry => entry.id === selectedId);
 
 	return (
 		<View style={styles.panel}>
-			<CuePressable accessibilityRole="button" accessibilityLabel="Configure information panel" onPress={configure}
-				style={({ pressed }) => [styles.heading, pressed && styles.pressed]}>
-				<Text style={styles.headingTitle}>{panelCopy}</Text>
-				<View style={styles.configure}><Text style={styles.change}>Switch panel</Text><ShellIcon name="sliders" color={colors.gold} size={17} /></View>
-			</CuePressable>
 			<View style={styles.entryContent}>
-				{entries.map(entry => <PanelItem key={entry.id} entry={entry} selected={selectedId === entry.id} vertical={panelLayout === 'vertical'} compact={mode === 'goals' || mode === 'spells'} onPress={() => setSelectedId(current => current === entry.id ? undefined : entry.id)} />)}
+				{entries.map(entry => <PanelItem key={entry.id} entry={entry} selected={selectedId === entry.id} vertical={panelLayout === 'vertical'} compact={entries.length > 3} onPress={() => setSelectedId(current => current === entry.id ? undefined : entry.id)} />)}
 			</View>
 			{selectedEntry ? <PanelDescription entry={selectedEntry} /> : null}
-			<PrimaryMetricsPanel />
 		</View>
 	);
 }
@@ -142,7 +127,7 @@ export function SecondaryPanel({ mode, configure }: { mode: PanelMode; configure
 function PanelItem({ entry, selected, vertical = false, compact = false, onPress }: { entry: PanelEntry; selected: boolean; vertical?: boolean; compact?: boolean; onPress: () => void }) {
 	return (
 		<CuePressable accessibilityRole="button" accessibilityLabel={`${entry.label}, ${entry.value ?? ''}`} accessibilityState={{ expanded: selected }} onPress={onPress} style={({ pressed }) => [styles.panelItem, compact && styles.compact, vertical && styles.panelItemColumn, selected && { borderColor: entry.color }, (pressed || selected) && styles.pressed]}>
-			<ShellIcon name={entry.icon} color={entry.color} size={18} />
+			<ShellIcon name={entry.icon} color={entry.color} size={compact ? 14 : 16} />
 			<View style={[styles.panelCopy, vertical && styles.panelCopyColumn]}>
 			<Text numberOfLines={2} adjustsFontSizeToFit style={[styles.panelLabel, vertical && styles.centered]}>{entry.label}</Text>
 			<Text numberOfLines={1} adjustsFontSizeToFit style={[styles.panelValue, vertical && styles.centered, { color: entry.color }]}>{entry.value ?? ''}</Text>
@@ -161,14 +146,10 @@ function PanelDescription({ entry }: { entry: PanelEntry }) {
 }
 
 const styles = StyleSheet.create({
-	panel: { backgroundColor: colors.surface, borderColor: colors.line, borderWidth: 1, borderRadius: 20, paddingHorizontal: space.md, paddingBottom: space.sm, gap: 6 },
-	heading: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm },
-	headingTitle: { color: colors.ink, fontFamily: appFonts.semibold, fontSize: 15, flexShrink: 1 },
-	configure: { flexDirection: 'row', gap: 7, alignItems: 'center' },
-	change: { color: colors.gold, fontFamily: appFonts.medium, fontSize: 11 },
-	entryContent: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-	panelItem: { flexGrow: 1, flexBasis: 128, minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 8, paddingVertical: 6, backgroundColor: '#171121', borderRadius: 12, borderWidth: 1, borderColor: 'transparent' },
-	compact: { flexBasis: 98 },
+	panel: { width: '100%' },
+	entryContent: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center' },
+	panelItem: { flexGrow: 1, flexBasis: 82, minHeight: 51, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 5, paddingHorizontal: 3, paddingVertical: 4, borderRadius: 8, borderWidth: 1, borderColor: 'transparent' },
+	compact: { flexBasis: 72 },
 	panelItemColumn: { flexDirection: 'column', justifyContent: 'center', gap: 1 },
 	pressed: { backgroundColor: colors.surfaceRaised },
 	panelCopy: { flexShrink: 1, gap: 1 },

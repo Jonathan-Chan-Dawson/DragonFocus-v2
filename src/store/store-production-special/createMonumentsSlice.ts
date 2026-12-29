@@ -115,6 +115,7 @@ export const createMonumentsSlice: ProductionSpecialSlice<'monuments'> = (set, g
 			},
 			tickMonuments: seconds => {
 				if (!Number.isFinite(seconds) || seconds <= 0) return;
+				if (!FUELABLE_MONUMENT_IDS.some(id => getSlice().fuelSeconds[id] > 0)) return;
 				setSlice(state => ({
 					fuelSeconds: Object.fromEntries(FUELABLE_MONUMENT_IDS.map(monument => [monument, Math.max(0, state.fuelSeconds[monument] - seconds)])) as Record<FuelableMonumentId, number>,
 				}));

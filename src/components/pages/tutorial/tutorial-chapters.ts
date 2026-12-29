@@ -13,7 +13,7 @@ export const TUTORIAL_CHAPTERS: readonly Chapter[] = [
 	{
 		id: 'start', icon: 'sun', label: 'First steps', title: 'Your first 50 Energy',
 		steps: [
-			['Pick one task', 'Check in below Earth and choose one priority, or go straight to Focus.'],
+			['Pick one task', 'Choose a priority at check-in beneath Earth or go straight to Focus. Switch to a one-page survey in Settings → Surveys.'],
 			['Focus for five minutes', 'Start a timer and save your time. Each full minute earns 10 Energy until you reach 50.'],
 			['Build a Solar Panel', 'Check in, then open Production in the Lair. Spend 10 Energy on a panel and focus again to power it.'],
 		],
@@ -84,7 +84,7 @@ export const TUTORIAL_CHAPTERS: readonly Chapter[] = [
 	{
 		id: 'fury', icon: 'shield', label: 'Fury & Population', title: 'Calm your dragon',
 		steps: [
-			['Check the warning', 'In Command Center, open the world details under Earth. Focus lowers Fury. Dragon taps and missed goals can raise it.'],
+			['Check the warning', 'In Command Center, scroll past Earth upgrades to Dragon’s Fury. Focus lowers Fury. Dragon taps and missed goals can raise it.'],
 			['Protect the city', 'Shields absorb Fury. Without them, Angry stops Energy and costs lives. Critical doubles that loss.'],
 			['Return to the Nexus', 'Supernova or a lost population can kill your dragon. Bury it, then call it back with Fury cleared.'],
 		],

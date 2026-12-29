@@ -14,25 +14,23 @@ export function RoostMemories() {
 	const name = useCompanionName();
 	const history = useProductivityStore(state => state.pomodoro.focusHistory);
 	const memories = useMemo(() => roostMemories(history), [history]);
-	const [index, setIndex] = useState<number>();
+	const [index, setIndex] = useState(0);
 	if (!name || !memories.length) return null;
-	const memory = index === undefined ? undefined : memories[index];
+	const memory = memories[index % memories.length];
 	return <View style={styles.panel}>
-		<CuePressable accessibilityRole="button" accessibilityState={{ expanded: !!memory }}
-			onPress={() => setIndex(memory ? undefined : 0)} style={styles.row}>
+		<View style={styles.row}>
 			<ShellIcon name="spark" size={17} color={colors.gold} />
-			<Text style={styles.title}>What {name} remembers</Text>
-			<ShellIcon name={memory ? 'up' : 'down'} size={16} color={colors.muted} />
-		</CuePressable>
-		{memory && <View accessibilityLiveRegion="polite" style={styles.body}>
+			<Text accessibilityRole="header" style={styles.title}>What {name} remembers</Text>
+		</View>
+		<View accessibilityLiveRegion="polite" style={styles.memory}>
 			<Text style={styles.stamp}>{tapeDate(memory.record.date)}  ·  {tapeLength(memory.record.seconds)}</Text>
 			<Text style={styles.quote}>“{memory.line}”</Text>
 			{memories.length > 1 && <CuePressable cue="select" accessibilityRole="button" style={styles.link}
-				onPress={() => setIndex(((index ?? 0) + 1) % memories.length)}>
+				onPress={() => setIndex((index + 1) % memories.length)}>
 				<Text style={styles.action}>Another memory</Text>
 				<ShellIcon name="right" size={15} color={colors.gold} />
 			</CuePressable>}
-		</View>}
+		</View>
 	</View>;
 }
 
@@ -93,7 +91,8 @@ const styles = StyleSheet.create({
 	lamp: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.canvas, borderColor: colors.gold, borderWidth: 1 },
 	lit: { backgroundColor: colors.gold, boxShadow: '0 0 9px 1px #FFB96799' },
 	body: { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 12, gap: 6, backgroundColor: colors.surface },
-	stamp: { color: colors.gold, fontFamily: appFonts.mono, fontSize: 11, letterSpacing: 0.8 },
+	memory: { paddingHorizontal: 14, paddingBottom: 12, gap: 6 },
+	stamp: { color: colors.gold, fontFamily: appFonts.medium, fontSize: 12 },
 	heading: { fontFamily: appFonts.display, fontSize: 23, color: colors.ink },
 	quote: { color: colors.ink, fontFamily: appFonts.regular, fontSize: 15, lineHeight: 23 },
 	links: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 6 },

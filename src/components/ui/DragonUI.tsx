@@ -73,7 +73,7 @@ export function ActionButton({ label, icon, tone = 'primary', compact = false, d
 					scale.value = withSpring(1, { damping: 18, stiffness: 320 });
 				}}
 				style={state => [styles.button, styles[`button_${tone}`], compact && styles.buttonCompact, state.pressed && styles.pressed, typeof style === 'function' ? style(state) : style]}>
-				{icon && <ShellIcon name={icon} size={17} color={tone === 'primary' ? colors.onApricot : tone === 'secondary' ? colors.gold : colors.ink} />}
+				{icon && <ShellIcon name={icon} size={17} color={tone === 'secondary' ? colors.gold : colors.ink} />}
 				<Text style={[styles.buttonText, tone === 'primary' && styles.buttonPrimaryText, tone === 'secondary' && styles.buttonGoldText]}>{label}</Text>
 			</CuePressable>
 		</Animated.View>
@@ -250,11 +250,11 @@ const styles = StyleSheet.create({
 	sectionDetail: { color: colors.muted, fontFamily: appFonts.regular, fontSize: 12, lineHeight: 18 },
 	button: { flexDirection: 'row', gap: 8, minHeight: 48, borderRadius: radius.medium, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 18, paddingVertical: 12, borderWidth: 1 },
 	buttonCompact: { minHeight: 42, paddingHorizontal: 12, paddingVertical: 8, borderRadius: radius.small },
-	button_primary: { backgroundColor: colors.apricot, borderColor: colors.apricot },
+	button_primary: { backgroundColor: colors.crimson, borderColor: colors.crimsonBright },
 	button_secondary: { backgroundColor: colors.goldSoft, borderColor: '#715139' },
 	button_danger: { backgroundColor: '#461C25', borderColor: colors.danger },
 	button_quiet: { backgroundColor: colors.surfaceRaised, borderColor: colors.line },
-	buttonPrimaryText: { color: colors.onApricot },
+	buttonPrimaryText: { color: colors.ink },
 	buttonText: { flexShrink: 1, textAlign: 'center', color: '#FFF9F0', fontFamily: appFonts.semibold, fontSize: 13 },
 	buttonGoldText: { color: colors.gold },
 	pressed: { opacity: 0.72 },

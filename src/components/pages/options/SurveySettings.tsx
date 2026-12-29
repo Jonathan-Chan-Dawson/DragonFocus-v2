@@ -30,8 +30,15 @@ export function SurveySettings() {
 	const preferences = useProductivityStore(state => state.surveyPreferences);
 	return (
 		<>
-			<PageIntro centered title="Your surveys" description="Choose which prompts appear and in what order." />
+			<PageIntro centered title="Your surveys" />
 			<Card accent="gold">
+				<SectionTitle centered title="Survey layout" detail="Use short steps or scroll through all your questions on one page." />
+				<View style={styles.choices}>
+					<Chip label="Guided steps" selected={preferences.layout === 'guided'} onPress={() => preferences.setLayout('guided')} />
+					<Chip label="One page" selected={preferences.layout === 'scroll'} onPress={() => preferences.setLayout('scroll')} />
+				</View>
+			</Card>
+			<Card>
 				<SectionTitle centered title="Daily requirements" detail={required ? 'Hard and Hard+ require both surveys. Your choices for other modes are saved.' : undefined} />
 				<ToggleRow label="Require daily check-in" detail="Complete today’s check-in to unlock Lair features." value={required || requireCheckIn} disabled={required} onChange={setRequireCheckIn} />
 				<ToggleRow label="Require daily check-out" detail="Complete today’s check-out to open the Lair." value={required || requireCheckOut} disabled={required} onChange={setRequireCheckOut} />

@@ -20,7 +20,7 @@ export const styles = StyleSheet.create({
 	itemRow: { flexDirection: 'row', gap: space.md, alignItems: 'center' },
 	itemRowReversed: { flexDirection: 'row-reverse' },
 	itemCopy: { flex: 1, minWidth: 0, gap: 2 },
-	itemLevel: { color: colors.apricot, fontFamily: appFonts.semibold, fontSize: 11, letterSpacing: 1 },
+	itemLevel: { color: colors.crimsonBright, fontFamily: appFonts.semibold, fontSize: 12 },
 	itemName: { color: colors.ink, fontFamily: appFonts.semibold, fontSize: 17 },
 	metric: { color: colors.blue, fontFamily: appFonts.semibold, fontSize: 11, maxWidth: '100%' },
 	cost: { flexGrow: 1, flexBasis: 100, color: colors.gold, fontFamily: appFonts.semibold, fontSize: 13, maxWidth: '100%' },

@@ -14,7 +14,7 @@ export default function OptionsRoute() {
 	const tab = OPTIONS_TABS.find(item => item.id === params.tab)?.id ?? 'general';
 	const setTab = (next: OptionsTab) => router.setParams({ tab: next });
 	return (
-		<DragonAppScreen title="Settings" simple panel="world">
+		<DragonAppScreen title="Settings" panel="world">
 			<TabStrip tabs={OPTIONS_TABS} value={tab} onChange={setTab} />
 			<View style={styles.page}>
 				{tab === 'general' && <GeneralSettings />}

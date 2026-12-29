@@ -40,17 +40,17 @@ export function SurveyGoals({ morning, goals, priority, completed, onChoose, onE
 							accessibilityHint={blocked ? 'Open the checklist to finish the remaining steps' : undefined}
 							onPress={() => blocked && !selected ? setDetails(open ? undefined : goal.id) : onChoose(goal.id)} style={styles.pick}>
 							<View style={[styles.box, morning && styles.round, selected && styles.filled]}>
-								{selected && <ShellIcon name="check" size={14} color={colors.paper} />}
+								{selected && <ShellIcon name="check" size={14} color={colors.canvas} />}
 							</View>
 							<View style={styles.copy}>
-								<Text style={[styles.name, styles.taskName]} numberOfLines={open ? undefined : 2}>{goal.title}</Text>
+								<Text style={styles.name} numberOfLines={open ? undefined : 2}>{goal.title}</Text>
 								{blocked ? <Text style={styles.detail}>Finish checklist</Text>
 									: !morning && priority === goal.id && <Text style={styles.detail}>Today’s priority</Text>}
 							</View>
 						</CuePressable>
 						<CuePressable accessibilityRole="button" accessibilityLabel={'Details for ' + goal.title}
 							accessibilityState={{ expanded: open }} onPress={() => setDetails(open ? undefined : goal.id)} style={styles.details}>
-							<ShellIcon name={open ? 'up' : 'down'} size={17} color={colors.paperMuted} />
+							<ShellIcon name={open ? 'up' : 'down'} size={17} color={colors.muted} />
 						</CuePressable>
 					</View>
 					{open && <View style={styles.body}>
@@ -100,15 +100,14 @@ const styles = StyleSheet.create({
 	card: { borderRadius: radius.medium, backgroundColor: colors.surface, borderColor: colors.line, borderWidth: 1, paddingHorizontal: space.md },
 	row: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
 	pick: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 50, paddingVertical: space.sm },
-	page: { backgroundColor: colors.paper, borderRadius: radius.medium, overflow: 'hidden' },
+	page: { backgroundColor: colors.surface, borderColor: colors.line, borderWidth: 1, borderRadius: radius.medium, overflow: 'hidden' },
 	item: { paddingHorizontal: space.md },
-	rule: { borderTopWidth: 1, borderColor: colors.paperLine },
-	taskName: { color: colors.paperInk },
-	detail: { color: colors.paperMuted, fontFamily: appFonts.medium, fontSize: 12 },
-	box: { borderColor: colors.paperMuted, borderWidth: 1.5, width: 20, height: 20, borderRadius: 6, alignItems: 'center', justifyContent: 'center' },
+	rule: { borderTopWidth: 1, borderColor: colors.line },
+	detail: { color: colors.muted, fontFamily: appFonts.medium, fontSize: 12 },
+	box: { borderColor: colors.muted, borderWidth: 1.5, width: 20, height: 20, borderRadius: 6, alignItems: 'center', justifyContent: 'center' },
 	round: { borderRadius: 10 },
-	selected: { backgroundColor: '#DEE6D1' },
-	filled: { backgroundColor: colors.paperInk, borderColor: colors.paperInk },
+	selected: { backgroundColor: colors.goldSoft },
+	filled: { backgroundColor: colors.gold, borderColor: colors.gold },
 	copy: { flex: 1, minWidth: 0 },
 	name: { fontFamily: appFonts.medium, color: colors.ink, fontSize: 15 },
 	details: { minHeight: 44, minWidth: 44, alignItems: 'center', justifyContent: 'center' },

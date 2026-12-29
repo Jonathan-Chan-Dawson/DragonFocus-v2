@@ -1,5 +1,6 @@
 import { Scenery, DragonSprite } from '@/components/ui/Scenery';
 import { CuePressable } from '@/components/ui/CuePressable';
+import { localTestingEnabled } from '@/store/store-development/local-testing';
 import { TemporaryCheats } from '@/components/features/development/TemporaryCheats';
 import { SettingSlider, ToggleRow } from '@/components/pages/options/SettingsControls';
 import { ActionButton, Card, Chip, SectionTitle, uiStyles } from '@/components/ui/DragonUI';
@@ -16,6 +17,7 @@ const GROUPS = [
 	{ id: 'appearance', label: 'Appearance' },
 	{ id: 'audio', label: 'Audio' },
 	{ id: 'device', label: 'Device' },
+	{ id: 'cheats', label: 'Cheats' },
 ] as const;
 
 export function GeneralSettings() {
@@ -25,7 +27,7 @@ export function GeneralSettings() {
 	return (
 		<>
 			<View style={styles.groups} accessibilityRole="tablist">
-				{GROUPS.map(({ id, label }) => (
+				{GROUPS.filter(item => item.id !== 'cheats' || localTestingEnabled()).map(({ id, label }) => (
 					<CuePressable key={id} cue="select" accessibilityRole="tab" accessibilityState={{ selected: group === id }}
 						onPress={() => setGroup(id)}
 						style={[styles.group, group === id && styles.activeGroup]}>
@@ -69,13 +71,13 @@ export function GeneralSettings() {
 				<Text style={[uiStyles.muted, styles.centerText]}>At 100× or 1,000×, the screen updates once per frame to save battery. Calculations still use the full elapsed time.</Text>
 			</Card>}
 			{group === "appearance" && <Card>
-				<SectionTitle centered title="Resource panel" detail="Choose how expanded resource details appear." />
+				<SectionTitle centered title="Resource panel" detail="Switch stats with the sliders beside your Energy balance." />
 				<View style={styles.choices}>
 					<Chip label="Across" selected={app.secondaryPanelLayout === 'horizontal'} onPress={() => app.setSecondaryPanelLayout('horizontal')} />
 					<Chip label="Columns" selected={app.secondaryPanelLayout === 'vertical'} onPress={() => app.setSecondaryPanelLayout('vertical')} />
 				</View>
 			</Card>}
-			{__DEV__ && group === 'device' && <TemporaryCheats />}
+			{localTestingEnabled() && group === 'cheats' && <TemporaryCheats />}
 			{group === "device" && <Card accent="crimson">
 				<SectionTitle centered title="Reset all data" detail="Permanently erase your goals, game progress, records, saved account details and settings on this device." />
 				<ActionButton tone="danger" label="Reset everything" onPress={() => confirmFullReset(app.resetEverything)} />

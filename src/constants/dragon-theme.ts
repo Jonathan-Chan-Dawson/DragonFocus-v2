@@ -1,26 +1,18 @@
-import { Platform } from 'react-native';
-
 export const dragonTheme = {
 	colors: {
 		ink: '#F8F3E8',
 		muted: '#C9C1CE',
-		canvas: '#15121D',
-		canvasRaised: '#191622',
-		surface: '#221F2C',
-		surfaceRaised: '#312C3B',
-		line: '#423A4A',
-		lineStrong: '#625264',
-		apricot: '#FFBF89',
-		onApricot: '#321C24',
-		paper: '#F5EFDE',
-		paperInk: '#243C34',
-		paperMuted: '#54685D',
-		paperLine: '#D5D4C3',
-		crimson: '#AE354B',
+		canvas: '#09070D',
+		canvasRaised: '#100D17',
+		surface: '#191223',
+		surfaceRaised: '#251A31',
+		line: '#40304E',
+		lineStrong: '#654674',
+		crimson: '#A9354D',
 		crimsonBright: '#F06A62',
 		crimsonSoft: '#3A171F',
-		gold: '#FFD296',
-		goldSoft: '#3E3027',
+		gold: '#FFC469',
+		goldSoft: '#392619',
 		violet: '#A985E8',
 		green: '#61C69D',
 		blue: '#66A7E8',
@@ -31,7 +23,7 @@ export const dragonTheme = {
 } as const;
 
 export const appFonts = {
-	display: Platform.select({ ios: 'Georgia', web: 'Georgia, serif', default: 'serif' }),
+	display: 'Poppins-Bold',
 	regular: 'Poppins-Regular',
 	medium: 'Poppins-Medium',
 	semibold: 'Poppins-SemiBold',

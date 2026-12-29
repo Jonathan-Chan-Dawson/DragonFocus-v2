@@ -1,6 +1,7 @@
 import { useWorldStore } from '@/store/store-world/_useWorldStore';
 import { dragonArt } from '@/constants/dragon-art';
 import { useAppStore } from '@/store/useAppStore';
+import { useIsFocused } from 'expo-router';
 import { useEffect } from 'react';
 import { Image, StyleSheet, View } from 'react-native';
 import Animated, { cancelAnimation, Easing, FadeInUp, interpolate, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
@@ -38,6 +39,7 @@ export function useMinimalArtwork() {
 }
 
 export function Scenery({ dim = false, sky }: { dim?: boolean; sky?: 'dawn' | 'night' }) {
+	const focused = useIsFocused();
 	const landscape = useAppStore(state => state.backgroundStyle);
 	const visible = useAppStore(state => state.showScenery);
 	const cosmetic = useAppStore(state => state.dragonCosmetic);
@@ -47,7 +49,7 @@ export function Scenery({ dim = false, sky }: { dim?: boolean; sky?: 'dawn' | 'n
 		<Image accessible={false} source={sky === 'dawn' ? require('@/assets/images/dawn.png') : sky === 'night' ? require('@/assets/images/world/observatory.png') : landscapes[landscape]}
 			style={{ width: '100%', height: '100%', opacity: dim ? 0.16 : 1 }} />
 		{!dim && cosmetic !== 'classic' && <View style={[StyleSheet.absoluteFill, { backgroundColor: cosmetic === 'astral' ? '#37229166' : '#F64E133D' }]} />}
-		{!dim && !reduceMotion && [7, 16, 28, 37, 63, 76, 83, 94].map((offset, index) =>
+		{focused && !dim && !reduceMotion && [9, 27, 72, 92].map((offset, index) =>
 			<Ember key={offset} offset={offset} phase={index * .37 % 1} />)}
 	</View>;
 }

@@ -95,7 +95,8 @@ export function AppManagers() {
 	const seen = useAppStore(state => state.seenGovernmentLogIds);
 	const noticesInitialized = useAppStore(state => state.pageUnlockNoticesInitialized);
 	const dragonSpawned = useWorldStore(state => state.dragonStore.dragonSpawned);
-	const dragon = useWorldStore(state => state.resourceStore.dragon);
+	// The lifecycle prompt only needs the dragon's changing stats after death.
+	const dragon = useWorldStore(state => state.resourceStore.dragon.isAlive ? undefined : state.resourceStore.dragon);
 	const milestone = useWorldStore(worldMilestone);
 	const unlockStoresHydrated = useSyncExternalStore(subscribeHydration, hydrated, () => false);
 	const lockedIn = useWorldStore(state => state.optionsStore.gameMode === 'lock-in');
@@ -117,10 +118,10 @@ export function AppManagers() {
 	const pendingLogs = hasEntered ? declassifiedLogs(milestone, dragonSpawned).filter(item => !seen.includes(item.id)) : [];
 	const log = pendingLogs[pendingLogs.length - 1];
 	const closeReport = () => pendingLogs.forEach(item => useAppStore.getState().dismissGovernmentLog(item.id));
-	const deathKey = dragon.lastDeathAt ?? `${dragon.name}-${dragon.ageDays}`;
+	const deathKey = dragon && (dragon.lastDeathAt ?? `${dragon.name}-${dragon.ageDays}`);
 	const lifecyclePhase = !unlockStoresHydrated || !hasEntered ? undefined
 		: !dragonSpawned ? 'spawn'
-		: !dragon.isAlive ? buriedDeathKey === deathKey ? 'respawn' : 'bury'
+		: dragon ? buriedDeathKey === deathKey ? 'respawn' : 'bury'
 		: undefined;
 	const showSpecialReward = unlockStoresHydrated && !lockedIn && !focusing && !lifecyclePhase && !log && !!specialReward;
 	// Older queued notifications only identified the habit in their ID.
@@ -132,7 +133,7 @@ export function AppManagers() {
 		title: 'A spark in the shell',
 		body: 'The shell is warm. Give your dragon a name, or keep Ember. It hatches after 25 minutes of active play.',
 		button: 'Begin together',
-	} : lifecyclePhase === 'bury' ? {
+	} : lifecyclePhase === 'bury' && dragon ? {
 		eyebrow: 'DRAGON FALLEN',
 		title: `Bury ${dragon.name}`,
 		body: `${dragon.name} fell at age ${dragon.ageDays.toFixed(1)} days${dragon.deathReason === 'manual' ? ' when you ended your commitment' : dragon.deathReason ? ` after ${dragon.deathReason === 'fury' ? 'a Supernova' : 'the population collapsed'}` : ''}. Their name lives on in the Dragon Graveyard.`,
@@ -281,6 +282,6 @@ const managerStyles = StyleSheet.create({
 	rewards: { gap: 8, paddingVertical: 4 },
 	rewardRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
 	reward: { flexShrink: 1, color: dragonTheme.colors.ink, fontSize: 16, fontWeight: '700' },
-	button: { backgroundColor: dragonTheme.colors.apricot, borderRadius: 12, padding: 14, alignItems: 'center' },
-	buttonText: { color: dragonTheme.colors.onApricot, fontWeight: '700' },
+	button: { backgroundColor: dragonTheme.colors.crimson, borderRadius: 12, padding: 14, alignItems: 'center' },
+	buttonText: { color: dragonTheme.colors.ink, fontWeight: '700' },
 });

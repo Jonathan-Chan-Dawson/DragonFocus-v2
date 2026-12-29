@@ -4,27 +4,43 @@ import { GoalEditorModal, type EditorTarget } from '@/components/pages/earth/Goa
 import { focusTime } from '@/components/pages/earth/living/week';
 import { plannerSection, rankGoals, shiftDate } from '@/components/pages/earth/planner';
 import { CuePressable } from '@/components/ui/CuePressable';
+import { confirmAction } from '@/components/ui/confirmAction';
 import { ActionButton, uiStyles } from '@/components/ui/DragonUI';
+import { Scenery, useMinimalArtwork } from '@/components/ui/Scenery';
 import { appFonts, dragonTheme } from '@/constants/dragon-theme';
 import { isHardMode } from '@/data/calculations/formula-resources';
 import { DRAGON_QUOTES } from '@/data/statistics-data/dragon-quotes';
 import { useProductivityStore } from '@/store/store-productivity/_useProductivityStore';
+import type { SurveyQuestionId } from '@/store/store-productivity/createSurveyPreferencesSlice';
 import type { SurveyKind } from '@/store/store-productivity/createSurveySlice';
 import { localDay } from '@/store/store-productivity/focus-history';
 import { useWorldStore } from '@/store/store-world/_useWorldStore';
 import { useAppStore } from '@/store/useAppStore';
 import type { GoalArchetype } from '@/types/goals.types';
-import { router } from 'expo-router';
-import { useRef, useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useRef, useState } from 'react';
+import { BackHandler, Keyboard, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { QuickMood } from './QuickMood';
 import { CompletedGoals, SurveyGoals } from './SurveyGoals';
-import { submitSurvey, surveyQuestions } from './quick-actions';
+import { submitSurvey, surveySteps } from './quick-actions';
 
 const { colors, radius, space } = dragonTheme;
 const closeSurvey = () => router.canGoBack() ? router.back() : router.replace('/(_tabs)/earth?tab=command');
 const toggle = (ids: string[], id: string) => ids.includes(id) ? ids.filter(item => item !== id) : [...ids, id];
+const stepAnchor = (questions: SurveyQuestionId[]) => questions.find(question => question !== 'advice' && question !== 'create-habit') ?? questions[0];
+
+function useSurveyBack(previous: SurveyQuestionId | undefined, changeStep: (step: SurveyQuestionId) => void, exit: () => void) {
+	useFocusEffect(useCallback(() => {
+		if (Platform.OS !== 'android') return;
+		const back = BackHandler.addEventListener('hardwareBackPress', () => {
+			if (previous) changeStep(previous);
+			else exit();
+			return true;
+		});
+		return () => back.remove();
+	}, [previous, exit, changeStep]));
+}
 
 export function SurveyPage({ kind }: { kind: SurveyKind }) {
 	const { activeSession, checkOutAvailable, checkOutCompleted, checkInCompleted } = useProductivityStore(state => state.surveys);
@@ -48,10 +64,12 @@ function SurveyForm({ kind }: { kind: SurveyKind }) {
 	const { pinnedGoalIds, dailyFocusDate, dailyFocusedSeconds } = useProductivityStore(state => state.pomodoro);
 	const preferences = useProductivityStore(state => state.surveyPreferences);
 	const lockedIn = useWorldStore(state => state.optionsStore.gameMode === 'lock-in');
+	const minimal = useMinimalArtwork();
 	const morning = kind === 'check-in';
 	const previous = checkOutCompleted ? undefined : activeSession.checkIn;
 	const initial = morning ? previous : undefined;
 	const [extras, setExtras] = useState(preferences.guidedByDefault);
+	const [anchor, setAnchor] = useState<SurveyQuestionId>();
 	const [mood, setMood] = useState(initial?.mood ?? '');
 	const [reflection, setReflection] = useState(initial?.reflection ?? '');
 	const [priority, setPriority] = useState(previous?.priorityGoalId);
@@ -75,7 +93,6 @@ function SurveyForm({ kind }: { kind: SurveyKind }) {
 	const now = new Date();
 	const day = localDay(now);
 	const note = morning ? !previous && archived[0]?.date === localDay(shiftDate(now, -1)) && archived[0].checkOut?.reflection : previous?.reflection;
-	const questions = surveyQuestions(kind, preferences, extras);
 	const today = rankGoals([...goals.incompleteTasks, ...goals.incompleteHabits], pinnedGoalIds, now)
 		.filter(goal => plannerSection(goal, now) !== 'Upcoming' || priority === goal.id || completed.includes(goal.id));
 	const suggested = today.find(goal => goal.id === previous?.priorityGoalId);
@@ -84,6 +101,32 @@ function SurveyForm({ kind }: { kind: SurveyKind }) {
 	const finished = morning ? [] : goals.archived.filter(goal => goal.type !== 'special-habit' && goal.completedAt && localDay(new Date(goal.completedAt)) === day);
 	// Pending completions are still reversible, even with optional goal prompts turned off.
 	const review = preferences.enabledQuestions['review-goals'] ? [...pending, ...finished] : pending;
+	const steps = surveySteps(kind, preferences, extras, choices.length + review.length > 0);
+	const index = anchor ? Math.max(0, steps.findIndex(step => step.includes(anchor))) : 0;
+	const questions = steps[index];
+	const first = index === 0;
+	const last = index === steps.length - 1;
+	const guided = preferences.layout === 'guided';
+	const reviewing = questions.includes('review-goals') || (!preferences.enabledQuestions['review-goals'] && first);
+	const title = guided && questions.includes('journal') ? 'Leave a note'
+		: guided && questions.some(id => id === 'create-habit' || id === 'create-task' || id === 'review-goals')
+			? morning ? 'Plan your day' : 'Review your goals'
+			: morning ? previous ? 'Update your plan' : 'Start your day' : 'Today in review';
+	const previousStep = !first ? stepAnchor(steps[index - 1]) : undefined;
+	const changeStep = useCallback((question?: SurveyQuestionId) => {
+		Keyboard.dismiss();
+		setAnchor(question);
+	}, []);
+	const dirty = mood !== (initial?.mood ?? '') || reflection !== (initial?.reflection ?? '') ||
+		priority !== previous?.priorityGoalId || !!newTask.trim() || completed.length > 0 || undoIds.length > 0;
+	const exit = useCallback(() => {
+		if (!dirty) return closeSurvey();
+		confirmAction('Discard your answers?', 'Goals already saved in the editor will stay in your list.', [
+			{ text: 'Keep editing', style: 'cancel' },
+			{ text: 'Discard', style: 'destructive', onPress: closeSurvey },
+		]);
+	}, [dirty]);
+	useSurveyBack(previousStep, changeStep, exit);
 	const seconds = dailyFocusDate === day ? dailyFocusedSeconds : 0;
 	const count = finished.length + completed.length + pending.filter(goal => !undoIds.includes(goal.id) && goal.completedAt && localDay(new Date(goal.completedAt)) === day).length;
 	const collect = !morning && !lockedIn && (completed.length > 0 || goals.pendingHarvestIds.some(id => !undoIds.includes(id)));
@@ -98,6 +141,8 @@ function SurveyForm({ kind }: { kind: SurveyKind }) {
 		});
 		if (!warning) return closeSurvey();
 		saving.current = false;
+		const target = morning ? 'create-task' : 'review-goals';
+		if (steps.some(step => step.includes(target))) changeStep(target);
 		setError(warning);
 	};
 	const choose = (id: string) => {
@@ -118,30 +163,36 @@ function SurveyForm({ kind }: { kind: SurveyKind }) {
 
 	return <KeyboardAvoidingView style={styles.shell} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
 		<View style={styles.bar}>
-			<CuePressable accessibilityRole="button" accessibilityLabel="Exit survey" onPress={closeSurvey} style={styles.touch}>
+			<CuePressable accessibilityRole="button" accessibilityLabel="Exit survey" onPress={exit} style={styles.touch}>
 				<ShellIcon name="close" size={20} color={colors.ink} />
 			</CuePressable>
 			<Text style={styles.barTitle}>{morning ? 'Check-in' : 'Check-out'}</Text>
 			<CuePressable accessibilityRole="button" accessibilityState={{ expanded: extras }} style={styles.link}
 				onPress={() => setExtras(!extras)}>
-				<Text style={styles.action}>{extras ? 'Quick view' : 'More prompts'}</Text>
+				<Text style={styles.action}>{extras ? 'Fewer prompts' : 'More prompts'}</Text>
 				<ShellIcon name={extras ? 'up' : 'down'} color={colors.gold} size={15} />
 			</CuePressable>
 		</View>
-		<ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
+		<ScrollView key={index} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
 			<View style={styles.intro}>
+				{!minimal && !lockedIn && <Scenery dim sky={morning ? 'dawn' : 'night'} />}
 				<View style={styles.date}>
 					<ShellIcon name={morning ? 'sun' : 'moon'} color={colors.gold} size={19} />
 					<Text style={styles.dateText}>{now.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })}</Text>
+					{steps.length > 1 && <Text style={styles.action} accessibilityLiveRegion="polite">Step {index + 1} of {steps.length}</Text>}
 				</View>
-				<Text accessibilityRole="header" style={styles.title}>{morning ? previous ? 'Update your plan' : 'Start your day' : 'Today in review'}</Text>
+				<Text accessibilityRole="header" style={styles.title}>{title}</Text>
 				<Text style={uiStyles.muted}>{morning
 					? questions.includes('create-task') || (questions.includes('review-goals') && choices.length)
-						? 'Pick a priority for Focus or skip straight to check-in.' : 'Every answer is optional.'
+						? 'Choose a priority for Focus or leave it open.' : 'Every answer is optional.'
 					: focusTime(seconds) + ' focused  ·  ' + count + (count === 1 ? ' goal done' : ' goals done') + '  ·  All answers optional'}</Text>
+				{steps.length > 1 && <View style={styles.track} accessibilityRole="progressbar" accessibilityLabel="Survey progress"
+					accessibilityValue={{ min: 0, now: index + 1, max: steps.length }}>
+					{steps.map((step, i) => <View key={stepAnchor(step)} style={[styles.segment, i <= index && styles.lit]} />)}
+				</View>}
 			</View>
-			{preferences.quotePosition === 'start' && quoteList}
-			{!morning && <CompletedGoals goals={review} undoIds={undoIds}
+			{first && preferences.quotePosition === 'start' && quoteList}
+			{!morning && reviewing && <CompletedGoals goals={review} undoIds={undoIds}
 				onToggle={id => { setError(''); setUndoIds(current => toggle(current, id)); }} />}
 			{questions.map(question => {
 				switch (question) {
@@ -150,9 +201,9 @@ function SurveyForm({ kind }: { kind: SurveyKind }) {
 					case 'create-task':
 						return <View key={question} style={styles.group}>
 							<View style={styles.inputRow}>
-								<ShellIcon name="edit" color={colors.paperMuted} size={19} />
+								<ShellIcon name="edit" color={colors.muted} size={19} />
 								<TextInput accessibilityLabel="New priority task" value={newTask} placeholder="Add a task for today"
-									style={[styles.field, styles.entry]} placeholderTextColor={colors.paperMuted} maxLength={100} returnKeyType="done"
+									style={[styles.field, styles.entry]} placeholderTextColor={colors.muted} maxLength={100} returnKeyType="done"
 									onChangeText={text => {
 										if (!newTask.trim()) setPrioritizeNewTask(true);
 										setError('');
@@ -189,21 +240,27 @@ function SurveyForm({ kind }: { kind: SurveyKind }) {
 								<Text style={styles.action}>{morning ? 'From yesterday' : 'From check-in'}</Text>
 								<Text style={uiStyles.body} numberOfLines={extras ? undefined : 3}>{note}</Text>
 							</View>}
-							{extras && <Text style={styles.heading}>{morning ? 'What would make today worthwhile?' : 'What would you like to remember tomorrow?'}</Text>}
-							{writing || extras || !!reflection ? <TextInput autoFocus={writing} accessibilityLabel="Reflection" multiline value={reflection} onChangeText={setReflection}
-								placeholder={morning ? 'A note for later today' : 'A note for tomorrow'} placeholderTextColor={colors.paperMuted} style={[styles.field, styles.entry, styles.journal]} />
+							{(guided || extras) && <Text style={styles.heading}>{morning ? 'What would make today worthwhile?' : 'What would you like to remember tomorrow?'}</Text>}
+							{guided || writing || extras || !!reflection ? <TextInput autoFocus={writing} accessibilityLabel="Reflection" multiline value={reflection} onChangeText={setReflection}
+								placeholder={morning ? 'A note for later today' : 'A note for tomorrow'} placeholderTextColor={colors.muted} style={[styles.field, styles.entry, styles.journal]} />
 								: <CuePressable style={styles.link} accessibilityRole="button" onPress={() => setWriting(true)}>
 									<ShellIcon name="edit" color={colors.gold} size={16} /><Text style={styles.action}>Add a note</Text>
 								</CuePressable>}
 						</View>;
 				}
 			})}
-			{preferences.quotePosition === 'end' && quoteList}
+			{last && preferences.quotePosition === 'end' && quoteList}
 		</ScrollView>
 		<View style={styles.footer}>
 			{!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
-			{collect && <Text style={styles.collect}>Collects all pending rewards and makes completions final.</Text>}
-			<ActionButton label={label} cue="select" onPress={save} />
+			{last && collect && <Text style={styles.collect}>Collects all pending rewards and makes completions final.</Text>}
+			<View style={uiStyles.row}>
+				{previousStep && <ActionButton label="Back" tone="quiet" icon="left" onPress={() => changeStep(previousStep)} />}
+				<View style={styles.primary}>
+					{last ? <ActionButton label={label} cue="select" onPress={save} />
+						: <ActionButton label="Next" onPress={() => changeStep(stepAnchor(steps[index + 1]))} />}
+				</View>
+			</View>
 		</View>
 		{editor && <GoalEditorModal target={editor} customCategories={preferences.customGoalCategories}
 			onSaved={() => {
@@ -222,19 +279,23 @@ const styles = StyleSheet.create({
 	barTitle: { flex: 1, fontFamily: appFonts.semibold, fontSize: 16, color: colors.ink },
 	link: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44 },
 	action: { color: colors.gold, fontFamily: appFonts.medium, fontSize: 13 },
-	content: { paddingHorizontal: space.lg, paddingTop: space.lg, paddingBottom: space.xl, gap: space.md },
-	intro: { gap: space.xs },
+	content: { paddingHorizontal: space.lg, paddingBottom: space.xl, gap: space.lg },
+	intro: { overflow: 'hidden', backgroundColor: colors.canvasRaised, gap: space.xs, marginHorizontal: -space.lg, padding: space.lg },
 	date: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-	dateText: { color: colors.gold, fontFamily: appFonts.semibold, fontSize: 13 },
-	title: { fontFamily: appFonts.display, fontSize: 32, color: colors.ink },
+	dateText: { flex: 1, color: colors.gold, fontFamily: appFonts.semibold, fontSize: 13 },
+	title: { fontFamily: appFonts.display, fontSize: 26, color: colors.ink },
+	track: { flexDirection: 'row', gap: space.sm, marginTop: space.md },
+	segment: { flex: 1, height: 4, backgroundColor: colors.lineStrong, borderRadius: radius.pill },
+	lit: { backgroundColor: colors.gold },
+	primary: { flex: 1 },
 	group: { gap: space.sm },
 	heading: { fontFamily: appFonts.semibold, fontSize: 16, color: colors.ink },
 	note: { paddingLeft: space.md, borderLeftColor: colors.gold, borderLeftWidth: 2, gap: space.xs },
 	advice: { borderRadius: radius.medium, backgroundColor: colors.surface, padding: space.md, gap: space.xs },
-	inputRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, borderRadius: radius.medium, backgroundColor: colors.paper, paddingHorizontal: space.md, minHeight: 50 },
+	inputRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, borderRadius: radius.medium, backgroundColor: colors.surface, borderColor: colors.line, borderWidth: 1, paddingHorizontal: space.md, minHeight: 50 },
 	field: { flex: 1, minWidth: 0, fontFamily: appFonts.regular, color: colors.ink, fontSize: 15, minHeight: 46, paddingVertical: space.sm },
-	entry: { color: colors.paperInk, fontSize: 16 },
-	journal: { borderRadius: radius.medium, backgroundColor: colors.paper, padding: space.md, minHeight: 90, textAlignVertical: 'top' },
+	entry: { fontSize: 16 },
+	journal: { flex: 0, borderRadius: radius.medium, backgroundColor: colors.surface, borderColor: colors.line, borderWidth: 1, padding: space.md, minHeight: 124, textAlignVertical: 'top' },
 	footer: { padding: space.lg, gap: space.sm, borderTopWidth: 1, borderColor: colors.line, backgroundColor: colors.canvasRaised },
 	collect: { fontFamily: appFonts.regular, fontSize: 12, color: colors.muted, textAlign: 'center' },
 	error: { color: colors.crimsonBright, fontFamily: appFonts.medium, fontSize: 13 },

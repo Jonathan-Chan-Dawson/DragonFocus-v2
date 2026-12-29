@@ -1,3 +1,4 @@
+import { localTestingEnabled } from '@/store/store-development/local-testing';
 import { WORLD_CONSTANTS } from '@/constants/world.constants';
 import type { AppActivity } from '@/types/world.types';
 import { scopeNestedSlice } from '../nested-slice';
@@ -47,7 +48,7 @@ const maximumCharge = () => {
 
 const crimsonHeartTarget = (activity: AppActivity) => {
 	const cheats = useDevelopmentStore.getState().temporaryCheats;
-	if (__DEV__ && activity === 'idle' && cheats.enabled && cheats.crimsonHeartOnAppPercent !== undefined) return Math.min(maximumCharge(), Math.max(0, cheats.crimsonHeartOnAppPercent));
+	if (localTestingEnabled() && activity === 'idle' && cheats.enabled && cheats.crimsonHeartOnAppPercent !== undefined) return Math.min(maximumCharge(), Math.max(0, cheats.crimsonHeartOnAppPercent));
 	const targets = rawHeartTargets();
 
 	const target =
@@ -92,7 +93,7 @@ export const createCrimsonHeartSlice: ProductionSpecialSlice<'crimsonHeart'> = (
 			tick: (activity, seconds) => {
 				if (!Number.isFinite(seconds) || seconds <= 0) return getSlice().charge;
 				const charge = moveCrimsonHeartCharge(getSlice().charge, crimsonHeartTarget(activity), maximumCharge(), seconds, activity);
-				setSlice({ charge });
+				if (charge !== getSlice().charge) setSlice({ charge });
 				return charge;
 			},
 			reset: () => setSlice(initialState()),

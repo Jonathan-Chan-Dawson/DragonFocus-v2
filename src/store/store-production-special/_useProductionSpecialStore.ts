@@ -39,7 +39,16 @@ export const useProductionSpecialStore = create<ProductionSpecialStoreState>()(
 		{
 			name: 'dragonfocus:production-special',
 			storage: createJSONStorage(() => AsyncStorage),
-			merge: (persisted, current) => mergePersistedNestedState(persisted, current, ['convertor', 'blackMarket', 'crimsonHeart', 'incinerator', 'spells', 'monuments']),
+			partialize: state => {
+				const { armageddonMonuments: _armageddon, transcensionMonuments: _transcension, ...monuments } = state.monuments;
+				return { ...state, monuments };
+			},
+			merge: (persisted, current) => {
+				const merged = mergePersistedNestedState(persisted, current, ['convertor', 'blackMarket', 'crimsonHeart', 'incinerator', 'spells', 'monuments']);
+				// Older saves included a copy of both catalogues. Keep today's definitions.
+				const { armageddonMonuments, transcensionMonuments } = current.monuments;
+				return { ...merged, monuments: { ...merged.monuments, armageddonMonuments, transcensionMonuments } };
+			},
 		},
 	),
 );

@@ -1,4 +1,5 @@
-import { ActionButton, Card, Chip, PageIntro, SectionTitle, uiStyles } from '@/components/ui/DragonUI';
+import { ActionButton, Card, Chip, SectionTitle, uiStyles } from '@/components/ui/DragonUI';
+import { previewMilestones } from '@/store/store-development/preview-milestones';
 import { WORLD_CONSTANTS } from '@/constants/world.constants';
 import { appFonts, dragonTheme } from '@/constants/dragon-theme';
 import { useDevelopmentStore } from '@/store/store-development/_useDevelopmentStore';
@@ -60,7 +61,8 @@ export function TemporaryCheats() {
 	const [hours, setHours] = useState('0');
 	const [minutes, setMinutes] = useState('0');
 	const [seconds, setSeconds] = useState('0');
-	const [notice, setNotice] = useState('Cheats reset when the app reloads.');
+	const [notice, setNotice] = useState('');
+	const [confirm, setConfirm] = useState(false);
 
 	const currentValue =
 		valueId === 'dragonAge' ? `${dragon.ageDays.toLocaleString()} days`
@@ -132,11 +134,21 @@ export function TemporaryCheats() {
 
 	return (
 		<>
-			<PageIntro eyebrow="Development only" title="Temporary Cheats" description="Typed controls for progression testing. This entire tab is excluded from production builds." />
 			<Card accent="crimson">
-				<SectionTitle title="Enable Dev Mode" detail="Every cheat stays greyed out until enabled and returns to normal after reloading the app." />
-				<Chip label={cheats.enabled ? 'Dev Mode Enabled' : 'Dev Mode Disabled'} selected={cheats.enabled} onPress={() => cheats.setEnabled(!cheats.enabled)} />
-				<Text style={styles.notice}>{notice}</Text>
+				<SectionTitle title="Local test tools" detail="Dev Mode switches off on reload. Changes to your save will remain." />
+				<Chip label={cheats.enabled ? 'Dev Mode Enabled' : 'Dev Mode Disabled'} selected={cheats.enabled} onPress={() => { cheats.setEnabled(!cheats.enabled); setConfirm(false); setNotice(''); }} />
+				{cheats.enabled && <>
+					<Text style={uiStyles.muted}>Advance to Milestone 100 with lifetime Energy and dragon age. Story, survey, purchase and prestige requirements still apply.</Text>
+					{confirm && <Text style={styles.notice}>This permanently advances this save. Use a test save only.</Text>}
+					<ActionButton tone={confirm ? 'danger' : 'primary'} label={confirm ? 'Confirm permanent advance' : 'Unlock all milestone tabs'}
+						onPress={() => {
+							if (!confirm) return setConfirm(true);
+							setConfirm(false);
+							setNotice(previewMilestones() ? 'Milestone 100 reached.' : 'You need a living dragon outside Lock-In.');
+						}} />
+					{confirm && <ActionButton label="Cancel" tone="quiet" onPress={() => setConfirm(false)} />}
+				</>}
+				{!!notice && <Text accessibilityLiveRegion="polite" style={styles.notice}>{notice}</Text>}
 			</Card>
 
 			<View pointerEvents={cheats.enabled ? 'auto' : 'none'} style={[styles.cheatGroup, !cheats.enabled && styles.disabledGroup]}>
@@ -146,7 +158,7 @@ export function TemporaryCheats() {
 				</Card>
 
 				<Card>
-					<SectionTitle title="Add or remove" detail={`Selected value: ${currentValue}. Positive numbers add; negative numbers remove. Values are clamped to their valid boundaries.`} />
+					<SectionTitle title="Add or remove" detail={`Selected value: ${currentValue}. This adjusts the balance only. Use the milestone tool for unlocks.`} />
 					<View style={uiStyles.wrap}>
 						{CHEAT_VALUES.map(([id, label]) => <Chip key={id} label={label} selected={valueId === id} onPress={() => setValueId(id)} />)}
 					</View>
@@ -165,10 +177,10 @@ export function TemporaryCheats() {
 					<ActionButton label="Simulate offline time" onPress={simulateOfflineTime} />
 				</Card>
 
-				<Card>
+				{__DEV__ && <Card>
 					<SectionTitle title="Premium Dragon Pact" detail="Creates a local development entitlement without contacting a storefront or server." />
 					<Chip label={isPremium ? 'Development Pact Enabled' : 'Development Pact Disabled'} selected={isPremium} onPress={togglePremium} />
-				</Card>
+				</Card>}
 			</View>
 		</>
 	);

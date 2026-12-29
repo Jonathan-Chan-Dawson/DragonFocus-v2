@@ -1,6 +1,7 @@
 import { CuePressable } from '@/components/ui/CuePressable';
 import { ActionButton, uiStyles } from '@/components/ui/DragonUI';
 import { appFonts, dragonTheme } from '@/constants/dragon-theme';
+import { useWorldStore } from '@/store/store-world/_useWorldStore';
 import type { ResourceAmounts } from '@/types/resources.types';
 import { formatDecimal } from '@/utils/decimal';
 import type Decimal from 'break_infinity.js';
@@ -34,24 +35,34 @@ export const missingPurchaseCosts = (costs: PurchaseCosts, resources: ResourceAm
 		return [`Need ${formatDecimal(amount.minus(current))} more ${resourceNames[resource] ?? resource}`];
 	});
 
-export function LairPurchaseButton({ label, itemName, compact = false, disabled = false, missing, onPress }: { label: string; itemName?: string; compact?: boolean; disabled?: boolean; missing: readonly string[]; onPress: () => boolean }) {
+type PurchaseButtonProps = {
+	label: string;
+	itemName?: string;
+	compact?: boolean;
+	disabled?: boolean;
+	onPress: () => boolean;
+} & ({ costs: PurchaseCosts; missing?: never } | { missing: readonly string[]; costs?: never });
+
+export function LairPurchaseButton({ label, itemName, compact = false, disabled = false, missing, costs, onPress }: PurchaseButtonProps) {
 	const [visible, setVisible] = useState(false);
-	const reason = missing.length ? missing : ['This purchase is not available right now.'];
+	const resources = useWorldStore(state => visible && costs ? state.resourceStore.resources : undefined);
+	const reason = resources && costs ? missingPurchaseCosts(costs, resources) : missing;
 	return (
 		<>
 			<ActionButton accessibilityLabel={itemName ? label + ', ' + itemName : label} cue="purchase" compact={compact} label={label} disabled={disabled} onDisabledPress={() => setVisible(true)} onPress={onPress} />
-			<Modal visible={visible} transparent animationType="fade" onRequestClose={() => setVisible(false)}>
+			{visible && <Modal transparent animationType="fade" onRequestClose={() => setVisible(false)}>
 				<CuePressable style={styles.scrim} onPress={() => setVisible(false)}>
 					<CuePressable cue={false} style={styles.dialog} onPress={event => event.stopPropagation()}>
-						<Text style={styles.title}>Cannot purchase yet</Text>
+						<Text style={styles.title}>{disabled ? 'Cannot purchase yet' : 'Ready to purchase'}</Text>
 						<Text style={uiStyles.muted}>{itemName || 'Purchase requirements'}</Text>
 						<View style={styles.requirements}>
-							{reason.map(requirement => <Text key={requirement} style={styles.requirement}>• {requirement}</Text>)}
+							{reason?.length ? reason.map(requirement => <Text key={requirement} style={styles.requirement}>• {requirement}</Text>)
+								: disabled && <Text style={styles.requirement}>This purchase is not available right now.</Text>}
 						</View>
 						<ActionButton compact label="Close" onPress={() => setVisible(false)} />
 					</CuePressable>
 				</CuePressable>
-			</Modal>
+			</Modal>}
 		</>
 	);
 }

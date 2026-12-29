@@ -27,12 +27,11 @@ export default function LairRoute() {
 	const checkedIn = useProductivityStore(state => state.surveys.checkInCompleted);
 	const checkedOut = useProductivityStore(state => state.surveys.checkOutCompleted);
 	const mode = useWorldStore(state => state.optionsStore.gameMode);
-	const panel = tab === 'nexus' ? 'world' : 'resources';
 	if (mode === 'lock-in') return <Redirect href="/(_tabs)/earth?tab=command" />;
 	const strict = mode === 'hard' || mode === 'hard-plus';
 	const needsCheckIn = (checkInRequired || strict) && !checkedIn;
 	if (needsCheckIn || (checkOutRequired || strict) && !checkedOut) {
-		return <DragonAppScreen title="Dragon's Lair" simple panel="world">
+		return <DragonAppScreen title="Dragon's Lair" panel="world">
 			<Card accent="gold">
 				<ShellIcon name={needsCheckIn ? 'sun' : 'moon'} size={34} color={colors.gold} />
 				<SectionTitle title={needsCheckIn ? 'Plan your day' : 'Review your day'}
@@ -46,7 +45,7 @@ export default function LairRoute() {
 	const access = tab === 'prestige' && veteran ? Infinity : milestone;
 	const locked = (level: number) => <EmptyState icon="lock" title="Lair chamber sealed" description={`Unlocks at Milestone ${milestoneLabel(level)}.`} />;
 	return (
-		<DragonAppScreen title="Dragon's Lair" simple panel={panel}>
+		<DragonAppScreen title="Dragon's Lair" panel="resources">
 			<TabStrip tabs={LAIR_TABS} value={tab} onChange={setTab} milestone={milestone} />
 			{milestone < required ? locked(required) : tab === 'nexus' ? <Nexus /> : <>
 				<TabStrip tabs={tab === 'production' ? PRODUCTION_TABS : tab === 'upgrades' ? UPGRADE_TABS : PRESTIGE_TABS}

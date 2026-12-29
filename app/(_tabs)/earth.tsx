@@ -34,7 +34,7 @@ function EarthContent({ tab, pillar }: { tab?: EarthDestination; pillar?: (typeo
 		noticeId: lockIn || (item.id === 'command' && !earthAccess(milestone).world) ? undefined : item.noticeId,
 		actionWarning: item.id === 'active' && !lockIn && pending > 0,
 	}));
-	return <DragonAppScreen title={lockIn ? 'Focus' : 'Earth'} simple panel={section === 'active' ? 'goals' : 'population'}
+	return <DragonAppScreen title={lockIn ? 'Focus' : 'Earth'} panel={section === 'active' ? 'goals' : section === 'command' ? 'population' : 'world'}
 		scrollProps={{ automaticallyAdjustKeyboardInsets: true }}>
 		<TabStrip tabs={tabs} value={section} onChange={open} milestone={milestone} />
 		{section === 'command' && <CommandCenter plan={plan} open={open} milestone={milestone} showReview={tab === 'surveys'} />}

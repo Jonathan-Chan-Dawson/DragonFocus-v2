@@ -27,9 +27,9 @@ export default function LandingRoute() {
 					<Image source={require('@/assets/images/dawn.png')} style={{ width: '100%', height: '100%', position: 'absolute' }} />
 				</Animated.View>
 				<Animated.View key={String(planning)} entering={reduced ? undefined : FadeInDown.duration(280)} style={[styles.content, wide && { flex: 1, padding: 36 }]}>
-					<Text style={styles.kicker}>{planning ? 'FIELD NOTES  /  01' : 'RIVERSIDE POWER STATION'}</Text>
+					<Text style={styles.kicker}>{planning ? 'FIRST ASSIGNMENT' : 'RIVERSIDE POWER STATION'}</Text>
 					<Text accessibilityRole="header" style={styles.title}>{planning ? 'Begin with five minutes' : 'Dragon Focus'}</Text>
-					<Text style={styles.copy}>{planning ? 'Pick something to start. You can adjust the timer or work without a task.' : 'An egg is tapping beneath the power station. Give it five minutes of your attention and the lights in Riverside will come back on.'}</Text>
+					<Text style={styles.copy}>{planning ? 'Pick something to start. You can adjust the timer or work without a task.' : 'The Ministry has a secret beneath Riverside. You’ve been chosen to raise a cosmic dragon. Your focus powers the city and keeps its Fury in check.'}</Text>
 					{planning ? <>
 						<QuickTask minutes={5} onSaved={() => enter()} />
 						<ActionButton tone="quiet" label="Continue without a task" onPress={() => enter()} />

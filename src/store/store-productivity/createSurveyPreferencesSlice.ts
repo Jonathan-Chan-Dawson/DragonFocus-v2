@@ -3,6 +3,7 @@ import type { ProductivitySlice, ProductivityStoreState } from './_useProductivi
 
 export type SurveyQuestionId = 'mood' | 'create-habit' | 'create-task' | 'review-goals' | 'advice' | 'journal';
 export type QuotePosition = 'start' | 'end';
+export type SurveyLayout = 'guided' | 'scroll';
 
 export const DEFAULT_GOAL_CATEGORIES = ['personal', 'mental-health', 'fun', 'intellectual', 'educational', 'health', 'fitness', 'diet', 'family', 'relationships', 'community', 'spiritual', 'financial', 'career', 'custom'] as const;
 export const DEFAULT_SURVEY_EMOTIONS = [
@@ -15,6 +16,8 @@ const LEGACY_SURVEY_EMOTIONS = ['great', 'good', 'calm', 'content', 'okay', 'une
 export const DEFAULT_ADVICE_CATEGORIES = ['focus', 'habits', 'growth', 'rest'] as const;
 
 export interface SurveyPreferencesStoreState {
+	layout: SurveyLayout;
+	setLayout: (layout: SurveyLayout) => void;
 	guidedByDefault: boolean;
 	setGuidedByDefault: (value: boolean) => void;
 	enabledQuestions: Record<SurveyQuestionId, boolean>;
@@ -48,6 +51,7 @@ const SURVEY_QUESTION_IDS: readonly SurveyQuestionId[] = ['mood', 'create-habit'
 const isSurveyQuestionId = (value: unknown): value is SurveyQuestionId => typeof value === 'string' && SURVEY_QUESTION_IDS.includes(value as SurveyQuestionId);
 
 const initialState = () => ({
+	layout: 'guided' as SurveyLayout,
 	guidedByDefault: false,
 	enabledQuestions: { mood: true, 'create-habit': false, 'create-task': true, 'review-goals': true, advice: true, journal: true } satisfies Record<SurveyQuestionId, boolean>,
 	questionOrder: ['advice', 'mood', 'create-habit', 'create-task', 'review-goals', 'journal'] as SurveyQuestionId[],
@@ -73,7 +77,8 @@ export const migrateSurveyPreferences = (preferences: SurveyPreferencesStoreStat
 	);
 	const questionOrder = [...new Set([...migratedOrder, ...defaults.questionOrder])];
 	const emotions = preferences.emotions.length === LEGACY_SURVEY_EMOTIONS.length && preferences.emotions.every((emotion, index) => emotion === LEGACY_SURVEY_EMOTIONS[index]) ? [...DEFAULT_SURVEY_EMOTIONS] : preferences.emotions;
-	return { ...preferences, enabledQuestions, questionOrder, emotions };
+	const layout = preferences.layout === 'scroll' ? 'scroll' : defaults.layout;
+	return { ...preferences, layout, enabledQuestions, questionOrder, emotions };
 };
 
 /** Persisted customization for check-in/check-out content and goal taxonomy. */
@@ -82,6 +87,7 @@ export const createSurveyPreferencesSlice: ProductivitySlice<'surveyPreferences'
 	return {
 		surveyPreferences: {
 			...initialState(),
+			setLayout: layout => setSlice({ layout }),
 			setGuidedByDefault: guidedByDefault => setSlice({ guidedByDefault }),
 			setQuestionEnabled: (question, enabled) => setSlice(state => ({ enabledQuestions: { ...state.enabledQuestions, [question]: enabled } })),
 			moveQuestion: (question, delta) => {

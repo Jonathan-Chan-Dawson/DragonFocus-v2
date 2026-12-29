@@ -2,7 +2,7 @@ import { isHardMode } from '@/data/calculations/formula-resources';
 import { collectRewards } from '@/features/goals/collect-rewards';
 import { createTask } from '@/features/goals/create-task';
 import { useProductivityStore } from '@/store/store-productivity/_useProductivityStore';
-import type { SurveyPreferencesStoreState } from '@/store/store-productivity/createSurveyPreferencesSlice';
+import type { SurveyPreferencesStoreState, SurveyQuestionId } from '@/store/store-productivity/createSurveyPreferencesSlice';
 import type { SurveyKind, SurveyRewardSummary } from '@/store/store-productivity/createSurveySlice';
 import { canUndoCompletion } from '@/store/store-productivity/habit-schedule';
 import { useWorldStore } from '@/store/store-world/_useWorldStore';
@@ -24,6 +24,26 @@ export function surveyQuestions(kind: SurveyKind, preferences: SurveyPreferences
 		if (kind === 'check-out' && (question === 'create-habit' || question === 'create-task')) return false;
 		return expanded || (question !== 'advice' && question !== 'create-habit');
 	});
+}
+
+/** Keep adjacent goal prompts together and never require a separate tap for advice. */
+export function surveySteps(kind: SurveyKind, preferences: SurveyPreferencesStoreState, expanded: boolean, hasGoals: boolean) {
+	const questions = surveyQuestions(kind, preferences, expanded).filter(question =>
+		(question !== 'mood' || preferences.emotions.length > 0) && (question !== 'review-goals' || hasGoals));
+	if (preferences.layout === 'scroll') return [questions];
+
+	const steps: SurveyQuestionId[][] = [[]];
+	let previous: SurveyQuestionId | undefined;
+	for (const question of questions) {
+		if (question !== 'advice') {
+			if (previous && (question === 'mood' || question === 'journal' || previous === 'mood' || previous === 'journal')) {
+				steps.push([]);
+			}
+			previous = question;
+		}
+		steps[steps.length - 1].push(question);
+	}
+	return steps;
 }
 
 interface SurveyDraft {

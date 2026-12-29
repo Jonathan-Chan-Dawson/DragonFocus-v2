@@ -78,7 +78,10 @@ export const createIncineratorSlice: ProductionSpecialSlice<'incinerator'> = (se
 				setSlice({ fuelSeconds: state.fuelSeconds + seconds });
 				return true;
 			},
-			tick: seconds => setSlice(state => ({ fuelSeconds: Math.max(0, state.fuelSeconds - Math.max(0, seconds)) })),
+			tick: seconds => {
+				const { fuelSeconds } = getSlice();
+				if (fuelSeconds > 0 && seconds > 0) setSlice({ fuelSeconds: Math.max(0, fuelSeconds - seconds) });
+			},
 			unlockNuke: () => {
 				const resources = useWorldStore.getState().resourceStore;
 				if (!getSlice().unlocked || getSlice().nukeUnlocked || !hasCompleted('freeze', 2) || resources.resources.plasma.lt(10_000_000) || resources.resources.darkPlasma.lt(1_000)) return false;

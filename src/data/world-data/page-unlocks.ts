@@ -13,7 +13,7 @@ export const PAGE_UNLOCK_NOTICES: readonly PageUnlockNoticeDefinition[] = [
 	{ id: 'crimson-heart', title: 'Crimson Heart', destination: 'Open Upgrades in the Lair to inspect your Heart and tick speed.', milestone: 0.25, requiresDragon: true },
 	{ id: 'energy-production', title: 'Production', destination: 'Buy producers in the Lair.', milestone: 0.25, requiresDragon: true },
 	{ id: 'producers', title: 'Producers', destination: 'Open Production in the Lair to build your first Solar Panel.', milestone: 0.25, requiresDragon: true },
-	{ id: 'command-center', title: 'World details', destination: 'Open World details & upgrades below the globe.', milestone: 0.25, requiresDragon: true },
+	{ id: 'command-center', title: 'Earth upgrades', destination: 'Tap Earth for population. Scroll down to strengthen each tap.', milestone: 0.25, requiresDragon: true },
 	{ id: 'surveys', title: 'Daily check-in', destination: 'Check in or out beneath the globe in Command Center.', milestone: 0 },
 	{ id: 'energy-upgrades', title: 'Upgrades', destination: 'Open Upgrades in the Lair to strengthen the Heart.', milestone: 0.25, requiresDragon: true },
 	{ id: 'amplifier-efficiency', title: 'Amplifier Efficiency', destination: 'Open Upgrades, then choose Amplifier Efficiency.', milestone: 1, requiresDragon: true },

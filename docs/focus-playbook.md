@@ -6,15 +6,15 @@ The daily loop should make it easy to **choose one thing, do it, and come back t
 
 | Moment | What the player needs | What the app does |
 | --- | --- | --- |
-| Plan | One achievable next step | Earth opens on Command Center. Start a session immediately or choose a task in Focus. Use the button below Earth for surveys and shortcuts. |
+| Plan | One achievable next step | Earth opens on Command Center. Start a session immediately or choose a task in Focus. Check in and check out beneath Earth. Use the sliders beside Energy to switch the stats panel. |
 | Focus | A quiet place to work | Put the task and next step beside the clock. Capture saves distractions in Goals. Keep pause, mute and exit within reach. |
 | Reflect | A useful record | Show time, tasks and habit checks for the selected week. Pick a pillar for the next session. Never judge an empty day. |
 | Grow | A reason to return | Tap Earth to grow the population after earning 50 Energy. The dragon ages and earns upgrades. Reveal the next discovery, let multipliers compound and keep interruptions out of active sessions. |
 
 ## The daily survey
 
-- **Check in.** Each survey fits on one page with optional prompts. Choose an existing task or habit, add a small task with a life pillar, or go straight to check-in. A priority becomes the default for Focus. Pinned goals stay intact.
-- **During the day.** Use the shortcut below Earth to edit the plan. Change the priority, feeling or note without earning another daily streak credit. The globe itself always stays separate.
+- **Check in.** Guided steps are the default. Choose One page in Settings → Surveys to scroll instead. Choose an existing task or habit, add a small task with a life pillar, or go straight to check-in. A priority becomes the default for Focus. Pinned goals stay intact.
+- **During the day.** Tap the saved check-in to edit the plan. Change the priority, feeling or note without earning another daily streak credit. The globe itself always stays separate.
 - **Check out.** See focus time and finished goals. Tick anything else you finished. Closing the form discards those selections. Confirming collects pending rewards together and makes those completions final. Lock-In keeps them banked.
 - **Tomorrow.** A check-out note can remind you where to start. If you skipped check-out, the check-in still goes in your journal. Survey days follow local midnight. Game reward limits keep their existing UTC reset.
 
@@ -39,7 +39,7 @@ Choose the pillar when planning work, or tap a row in **Week & pillars** for a n
 
 The [2.0 plan](https://docs.google.com/document/d/1fdTfDVOjQgUfM08HXTKSUiq9lqLq-mj4BUywXPil7Lo/edit?tab=t.ptsogkhsag46) has conflicting milestone and survey notes. This version follows its Options table. Normal is called Medium there. Lock-In+ means Lock-In with a Nuclear timer. It lasts up to seven days. Leaving early costs the dragon’s life. Standard timers can be stopped. Expiry returns to Normal or to Hard+ if committed.
 
-## Living Earth and Field Notes
+## Living Earth and daily goals
 
 Choose a task, start the timer and save your session. Leave a note of up to 140 characters if it will help you restart. “Pick up on page 42” appears when you return to that task. You can also leave the note blank.
 

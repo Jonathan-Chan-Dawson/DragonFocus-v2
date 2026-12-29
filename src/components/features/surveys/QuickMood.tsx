@@ -44,7 +44,7 @@ export function QuickMood({ mood, onChange, emotions }: { mood: string; onChange
 						<CuePressable key={value} cue="select" accessibilityRole="button" accessibilityLabel={label(value)}
 							accessibilityState={{ selected }} onPress={() => toggle(value)}
 							style={({ pressed }) => [styles.option, selected && styles.selected, pressed && styles.pressed]}>
-							<ShellIcon name={icons[value.toLowerCase()] ?? 'heart'} color={selected ? colors.paperInk : colors.gold} size={22} />
+							<ShellIcon name={icons[value.toLowerCase()] ?? 'heart'} color={selected ? colors.gold : colors.muted} size={22} />
 							<Text style={[styles.label, selected && styles.active]} numberOfLines={1} adjustsFontSizeToFit>{label(value)}</Text>
 						</CuePressable>
 					);
@@ -66,9 +66,9 @@ const styles = StyleSheet.create({
 	more: { flexDirection: 'row', gap: space.xs, alignItems: 'center', minHeight: 44 },
 	link: { fontFamily: appFonts.medium, color: colors.muted, fontSize: 13 },
 	option: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: space.xs, paddingVertical: space.sm, borderRadius: radius.small, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line },
-	selected: { backgroundColor: colors.paper, borderColor: colors.paper },
+	selected: { backgroundColor: colors.goldSoft, borderColor: colors.gold },
 	pressed: { opacity: 0.7 },
 	label: { maxWidth: '100%', fontFamily: appFonts.medium, color: colors.ink, fontSize: 12, textAlign: 'center' },
-	active: { color: colors.paperInk },
+	active: { color: colors.gold },
 	extras: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
 });

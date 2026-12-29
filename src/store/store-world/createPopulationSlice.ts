@@ -63,7 +63,9 @@ export const createPopulationSlice: WorldSlice<'populationStore'> = (set, get) =
 				const zombieCasualties = decimal(0).max(nextZombies.minus(state.zombies));
 				// Trapezoidal integration keeps cyborg predation O(1) for long offline spans.
 				const cyborgCasualties = state.cyborgs.plus(nextCyborgs).div(2).times(Math.max(0, ticks));
-				setSlice({ zombies: nextZombies, cyborgs: nextCyborgs });
+				if (!nextZombies.eq(state.zombies) || !nextCyborgs.eq(state.cyborgs)) {
+					setSlice({ zombies: nextZombies, cyborgs: nextCyborgs });
+				}
 				return zombieCasualties.plus(cyborgCasualties);
 			},
 			resetForTranscension: () => setSlice({ zombies: decimal(0), cyborgs: decimal(0) }),

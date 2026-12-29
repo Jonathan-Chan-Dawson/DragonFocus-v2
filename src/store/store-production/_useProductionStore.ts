@@ -295,7 +295,12 @@ const createProductionSlice: StateCreator<ProductionStoreState, [], [], Producti
 			paidCostLevels: Object.fromEntries(Object.entries(state.paidCostLevels).filter(([id]) => !ids.has(id))),
 		}));
 	},
-	updateUnlockState: changes => set(state => ({ unlockState: { ...state.unlockState, ...changes } })),
+	updateUnlockState: changes => {
+		const { unlockState } = get();
+		if (Object.entries(changes).some(([key, value]) => unlockState[key as keyof ProductionUnlockState] !== value)) {
+			set({ unlockState: { ...unlockState, ...changes } });
+		}
+	},
 	isEffectActive: effectId => Boolean(get().effects[effectId]),
 	setEffect: (effectId, active) => set(state => ({ effects: { ...state.effects, [effectId]: active } })),
 	resetForArmageddon: () =>
@@ -341,6 +346,12 @@ export const useProductionStore = create<ProductionStoreState>()(
 		{
 			name: 'dragonfocus:production',
 			storage: createJSONStorage(() => AsyncStorage),
+			// Catalogues ship with the app. Only the player's progress belongs in a save.
+			partialize: state => {
+				const { producers: _producers, ...producerStore } = state.producerStore;
+				const { amplifiers: _amplifiers, ...amplifierStore } = state.amplifierStore;
+				return { ...state, producerStore, amplifierStore };
+			},
 			merge: (persisted, current) => {
 				const stored = (persisted ?? {}) as Partial<ProductionStoreState> & {
 					producerProgress?: ProducerStoreState['progress'];

@@ -23,7 +23,7 @@ export const NEWS_DATA: readonly NewsItem[] = [
 	{ id: 'spell-tip', kind: 'tip', text: 'Open your backpack to activate a spell.', minimumMilestone: 3 },
 	{ id: 'milestone-one', kind: 'news', text: 'The night watch has opened its files in Archives.', minimumMilestone: 1 },
 	{ id: 'pomodoro-tip', kind: 'tip', text: 'Wind Turbines double their output during a Pomodoro.', minimumMilestone: 0.75 },
-	{ id: 'command-center', kind: 'news', text: 'Find your dragon’s Fury in the world details in Command Center.', minimumMilestone: 0.25 },
+	{ id: 'command-center', kind: 'tip', text: 'Use the sliders beside Energy to switch between population, production and dragon stats.', minimumMilestone: 0.25 },
 	{ id: 'anger-shields', kind: 'tip', text: 'Shields absorb Fury until they run out.', minimumMilestone: 2 },
 	{ id: 'hard-modes', kind: 'news', text: 'Hard mode raises the stakes. Missed goals cost more Fury.', minimumMilestone: 2 },
 	{ id: 'offline-tip', kind: 'tip', text: 'Check the Hoard for rewards when you return.', minimumMilestone: 0.75 },

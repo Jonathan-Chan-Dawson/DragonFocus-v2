@@ -1,18 +1,17 @@
 import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { memo, useEffect, useState } from 'react';
+import { Platform, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSequence, withSpring, withTiming } from 'react-native-reanimated';
 import { ShellIcon } from '@/components/app-shell/ShellIcon';
 import { focusTime } from '@/components/pages/earth/living/week';
 import { CuePressable } from '@/components/ui/CuePressable';
-import { ActionButton, Card, ProgressBar, SectionTitle, uiStyles } from '@/components/ui/DragonUI';
+import { ProgressBar, SectionTitle, uiStyles } from '@/components/ui/DragonUI';
+import { displayFuryStage } from '@/components/ui/fury-display';
 import { DragonSprite, Scenery } from '@/components/ui/Scenery';
 import { appFonts, dragonTheme } from '@/constants/dragon-theme';
 import { WORLD_CONSTANTS } from '@/constants/world.constants';
-import { calculateProgressionPreview } from '@/data/calculations/progression-preview';
 import { DRAGON_CLICKERS } from '@/data/production-data';
 import { MILESTONES, worldMilestone } from '@/data/world-data/milestones';
-import { useProductionSpecialStore } from '@/store/store-production-special/_useProductionSpecialStore';
 import { useProductivityStore } from '@/store/store-productivity/_useProductivityStore';
 import { localDay } from '@/store/store-productivity/focus-history';
 import { useWorldStore } from '@/store/store-world/_useWorldStore';
@@ -23,30 +22,30 @@ import { DragonInsight } from './companion/DragonInsight';
 import { NightShift, RoostMemories } from './companion/Roost';
 import { useNexusLine } from './companion/useCompanion';
 import { MilestonePreview } from './MilestonePreview';
-import { LairDetails } from './LairDetails';
 
-const { colors, radius } = dragonTheme;
+const { colors, space } = dragonTheme;
 const glows = { classic: '#FF7858', ember: '#FFB959', astral: '#AD9BFF' };
+const Backdrop = memo(Scenery);
+const Sprite = memo(DragonSprite);
+const shade = `linear-gradient(180deg, ${colors.canvas}F0 0%, ${colors.canvas}00 30%, ${colors.canvas}00 62%, ${colors.canvas}F0 87%, ${colors.canvas} 100%)`;
 
-function DragonStage({ focused, unlocked }: { focused: number; unlocked: boolean }) {
+function DragonStage({ focused, showFury }: { focused: number; showFury: boolean }) {
 	const { height, width } = useWindowDimensions();
 	const minimal = useAppStore(state => state.noSpritesMode);
 	const cosmetic = useAppStore(state => state.dragonCosmetic);
-	const size = minimal ? 112 : Math.min(width - 74, 292, Math.max(192, height * 0.30));
+	const size = minimal ? 112 : Math.max(1, Math.min(width - 32, 360, Math.max(208, height * 0.34)));
 	const glow = glows[cosmetic];
-	const dragon = useWorldStore(state => state.resourceStore.dragon);
-	const showFury = useWorldStore(state => state.optionsStore.nexusSettings.showFury) && unlocked;
-	const energy = useWorldStore(state => state.resourceStore.resources.energy);
-	const worldDragon = useWorldStore(state => state.dragonStore);
-	const scientific = useAppStore(state => state.numberFormat === 'scientific');
-	const stage = WORLD_CONSTANTS.dragonStages.find(item => item.id === dragon.stage) ?? WORLD_CONSTANTS.dragonStages[0];
+	const name = useWorldStore(state => state.resourceStore.dragon.name);
+	const stageId = useWorldStore(state => state.resourceStore.dragon.stage);
+	const clickDragon = useWorldStore(state => state.dragonStore.clickDragon);
+	const stage = WORLD_CONSTANTS.dragonStages.find(item => item.id === stageId) ?? WORLD_CONSTANTS.dragonStages[0];
 	const reduced = useReducedMotion();
 	const tap = useSharedValue(1);
 	const pulse = useSharedValue(1);
 	const pose = useAnimatedStyle(() => ({ transform: [{ scale: tap.get() }] }));
 	const ring = useAnimatedStyle(() => ({ opacity: 1 - pulse.get(), transform: [{ scale: 0.65 + pulse.get() * 0.65 }] }));
-	const [reward, setReward] = useState<ReturnType<typeof worldDragon.clickDragon>>();
-	const line = useNexusLine(dragon.stage, focused, !!reward);
+	const [reward, setReward] = useState<ReturnType<typeof clickDragon>>();
+	const line = useNexusLine(stageId, focused, !!reward);
 	useEffect(() => {
 		if (!reward) return;
 		const timer = setTimeout(() => setReward(undefined), 2000);
@@ -54,7 +53,7 @@ function DragonStage({ focused, unlocked }: { focused: number; unlocked: boolean
 	}, [reward]);
 
 	function gather() {
-		const result = worldDragon.clickDragon();
+		const result = clickDragon();
 		if (!result) return false;
 		setReward(result);
 		if (!reduced) {
@@ -65,13 +64,14 @@ function DragonStage({ focused, unlocked }: { focused: number; unlocked: boolean
 	}
 
 	return <CuePressable cue="gather" accessibilityRole="button" onPress={gather}
-		accessibilityLabel={'Gather Energy from ' + dragon.name + ', ' + stage.label + '. ' + (line ?? '')}
-		accessibilityValue={{ text: formatDecimal(energy) + ' Energy' }}
+		accessibilityLabel={'Gather Energy from ' + name + ', ' + stage.label + '. ' + (line ?? '')}
+		accessibilityValue={reward ? { text: '+' + formatDecimal(reward.energy) + ' Energy' } : undefined}
 		style={styles.stage}>
-		{!minimal && <Scenery />}
-		<View pointerEvents="none" style={styles.energy}>
-			<ShellIcon name="energy" size={23} color={colors.gold} />
-			<Text style={styles.amount} numberOfLines={1} adjustsFontSizeToFit>{formatDecimal(energy, 2, scientific ? 'scientific' : 'long')} Energy</Text>
+		{!minimal && <Backdrop />}
+		<View pointerEvents="none" style={styles.shade} />
+		<View pointerEvents="none" style={styles.identity}>
+			<Text style={styles.name} numberOfLines={1} adjustsFontSizeToFit>{name}</Text>
+			<Text style={styles.meta}>{stage.label}</Text>
 		</View>
 		<View pointerEvents="none" style={[styles.art, { height: size, width: size }]}>
 			{!minimal && <>
@@ -79,14 +79,10 @@ function DragonStage({ focused, unlocked }: { focused: number; unlocked: boolean
 				<Animated.View style={[styles.ring, { borderColor: glow }, ring]} />
 			</>}
 			<Animated.View style={pose}>
-				{minimal ? <ShellIcon name="lair" size={88} color={colors.gold} /> : <DragonSprite stage={dragon.stage} size={size} />}
+				{minimal ? <ShellIcon name="lair" size={88} color={colors.gold} /> : <Sprite stage={stageId} size={size} />}
 			</Animated.View>
 		</View>
 		<View pointerEvents="none" style={styles.caption}>
-			<View style={styles.row}>
-				<Text style={styles.name} numberOfLines={1} adjustsFontSizeToFit>{dragon.name}’s Roost</Text>
-				<Text style={styles.meta}>{stage.label}</Text>
-			</View>
 			{line && <Text style={styles.quote}>“{line}”</Text>}
 			<View style={styles.row}>
 				<ShellIcon name={reward ? 'energy' : 'tap'} size={15} color={colors.gold} />
@@ -98,65 +94,87 @@ function DragonStage({ focused, unlocked }: { focused: number; unlocked: boolean
 	</CuePressable>;
 }
 
+function Growth() {
+	const minutes = useWorldStore(state => Math.floor(state.resourceStore.dragon.ageDays * 1440 + 1e-7));
+	const stages = WORLD_CONSTANTS.dragonStages;
+	const index = stages.findIndex(stage => stage.minimumAgeDays * 1440 > minutes);
+	if (index < 1) return <Text style={styles.meta}>{Math.floor(minutes / 1440)} days old</Text>;
+	const next = stages[index];
+	const start = stages[index - 1].minimumAgeDays * 1440;
+	const end = next.minimumAgeDays * 1440;
+	const left = end - minutes;
+	const time = left < 60 ? left + ' min' : left <= 1440 ? Math.ceil(left / 60) + ' hr' : Math.ceil(left / 1440) + ' days';
+	return <View style={styles.metric}>
+		<ProgressBar value={minutes - start} max={end - start} color={colors.violet} label={next.label + ' in ' + time} />
+	</View>;
+}
+
+function Fury() {
+	const fury = useWorldStore(state => state.resourceStore.dragon.fury.toNumber());
+	const threshold = useWorldStore(state => state.resourceStore.dragon.furyThreshold.toNumber());
+	const mood = useWorldStore(state => displayFuryStage(state.dragonStore.getFuryBand(), state.dragonStore.angerShields));
+	return <View style={styles.metric}>
+		<ProgressBar value={fury} max={threshold} color={colors.crimsonBright}
+			label={formatDecimal(fury, 1) + ' / ' + formatDecimal(threshold) + ' Fury · ' + mood} />
+	</View>;
+}
+
+function Discovery({ milestone }: { milestone: number }) {
+	const total = useWorldStore(state => state.resourceStore.totalAllTime.energy);
+	const next = MILESTONES.find(candidate => candidate.id > milestone);
+	return <View style={styles.section}>
+		<MilestonePreview next={next} energy={total} />
+		{milestone < 0.25 && <Text style={uiStyles.muted}>Tap to gather Energy or save a focus session for 10 Energy per full minute.</Text>}
+	</View>;
+}
+
 export function Nexus() {
 	const focused = useProductivityStore(state => state.pomodoro.dailyFocusDate === localDay(new Date()) ? state.pomodoro.dailyFocusedSeconds : 0);
 	const target = [30, 900, 1800, 2700, 3600].find(seconds => seconds > focused);
 	const { showFury, showAge } = useWorldStore(state => state.optionsStore.nexusSettings);
-	const dragon = useWorldStore(state => state.resourceStore.dragon);
 	const spawned = useWorldStore(state => state.dragonStore.dragonSpawned);
-	const band = useWorldStore(state => state.dragonStore.getFuryBand());
-	const charge = useProductionSpecialStore(state => state.crimsonHeart.charge);
-	const total = useWorldStore(state => state.resourceStore.totalAllTime.energy);
 	const milestone = useWorldStore(worldMilestone);
 	const unlocked = milestone >= 0.25;
-	const next = MILESTONES.find(candidate => candidate.id > milestone);
-	const stage = WORLD_CONSTANTS.dragonStages.find(item => item.id === dragon.stage) ?? WORLD_CONSTANTS.dragonStages[0];
-	const nextStage = WORLD_CONSTANTS.dragonStages.find(item => item.minimumAgeDays > dragon.ageDays);
-	const minutesLeft = nextStage ? Math.ceil((nextStage.minimumAgeDays - dragon.ageDays) * 1440) : 0;
-	const timeLeft = minutesLeft < 60 ? minutesLeft + ' min' : minutesLeft < 1440 ? Math.ceil(minutesLeft / 60) + ' hr' : Math.ceil(minutesLeft / 1440) + ' days';
-	const { energyPerTick, energyBlocked } = calculateProgressionPreview(charge);
-	const status = energyBlocked ? 'Production paused' : charge <= 0 ? 'Heart at rest' : formatDecimal(energyPerTick.times(charge)) + ' Energy/s';
-
 	return <>
 		<View style={styles.frame}>
-			<DragonStage focused={focused} unlocked={unlocked} />
-			<LairDetails icon={unlocked ? 'heart' : 'spark'} label={unlocked ? status : 'Nexus'} summary={unlocked && showFury ? formatDecimal(dragon.fury, 1) + ' Fury · ' + band : focusTime(focused) + ' today'}>
-				{showAge && nextStage && <ProgressBar value={dragon.ageDays - stage.minimumAgeDays} max={nextStage.minimumAgeDays - stage.minimumAgeDays} color={colors.violet} label={nextStage.label + ' in ' + timeLeft} />}
-				{unlocked && <Text style={uiStyles.body}>{formatDecimal(energyPerTick)} Energy per tick · {formatDecimal(charge, 3)} ticks/s</Text>}
-				<Text style={uiStyles.muted}>{unlocked ? 'Focus charges the Crimson Heart. Each beat powers your buildings.' : 'The government asked you to raise a dragon to power Earth. Nobody will say what opened the Nexus.'}</Text>
-				<DragonInsight />
-				{unlocked && <MilestonePreview next={next} energy={total} />}
-			</LairDetails>
-			<RoostMemories />
-			{spawned && milestone >= 0.75 && <NightShift milestone={milestone} />}
+			<DragonStage focused={focused} showFury={unlocked && showFury} />
+			{(showAge || unlocked && showFury) && <View style={styles.metrics}>
+				{showAge && <Growth />}
+				{unlocked && showFury && <Fury />}
+			</View>}
 		</View>
-		{unlocked ? <>
+		{unlocked && <>
 			<SectionTitle title="Dragon upgrades" detail="Tap upgrades survive resets." />
 			<ClickerList items={DRAGON_CLICKERS} />
-		</> : <Card>
-			<MilestonePreview next={next} energy={total} />
-			<Text style={uiStyles.muted}>Tap your dragon or save a focus session. Each full minute earns 10 Energy toward your first 50.</Text>
-		</Card>}
-		<Card>
-			<SectionTitle title="Today’s focus" detail={target ? focusTime(focused) + ' saved · Next ritual at ' + focusTime(target) : 'All five rituals complete today.'} />
+		</>}
+		<Discovery milestone={milestone} />
+		<CuePressable accessibilityRole="button" accessibilityHint="Plan a focus session" style={styles.section}
+			onPress={() => router.navigate('/(_tabs)/earth?tab=focus')}>
+			<SectionTitle title="Today’s focus" action={<ShellIcon name="right" size={20} color={colors.muted} />}
+				detail={target ? focusTime(focused) + ' saved · Next ritual at ' + focusTime(target) : 'All five rituals complete today.'} />
 			{target && <ProgressBar value={focused} max={target} color={colors.gold} />}
-			<ActionButton tone="secondary" label="Plan a session" onPress={() => router.navigate('/(_tabs)/earth?tab=focus')} />
-		</Card>
+		</CuePressable>
+		<DragonInsight />
+		<RoostMemories />
+		{spawned && milestone >= 0.75 && <NightShift milestone={milestone} />}
 	</>;
 }
 
 const styles = StyleSheet.create({
-	frame: { backgroundColor: colors.surface, borderRadius: radius.large, borderColor: colors.line, borderWidth: 1, overflow: 'hidden' },
-	stage: { alignItems: 'center', paddingTop: 13, paddingHorizontal: 12, paddingBottom: 10, overflow: 'hidden' },
-	energy: { flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 30, paddingHorizontal: 16, paddingVertical: 3, backgroundColor: '#130D20E8', borderColor: '#FFCA7555', borderWidth: 1, maxWidth: '100%' },
-	amount: { color: colors.gold, fontFamily: appFonts.bold, fontSize: 25, flexShrink: 1 },
+	frame: { marginHorizontal: -space.md, backgroundColor: colors.canvas },
+	stage: { alignItems: 'center', paddingTop: space.md, paddingHorizontal: space.md, paddingBottom: space.sm, overflow: 'hidden' },
+	shade: { ...StyleSheet.absoluteFill, ...(Platform.OS === 'web' ? { backgroundImage: shade } : { experimental_backgroundImage: shade }) },
+	identity: { alignItems: 'center', paddingHorizontal: space.md, maxWidth: '100%' },
+	name: { color: colors.ink, fontFamily: appFonts.display, fontSize: 27, textAlign: 'center' },
+	meta: { color: colors.gold, fontFamily: appFonts.semibold, fontSize: 13, textAlign: 'center' },
 	art: { alignItems: 'center', justifyContent: 'center' },
 	glow: { position: 'absolute', width: '58%', height: '58%', opacity: 0.2, borderRadius: 200 },
 	ring: { position: 'absolute', width: '100%', height: '100%', borderRadius: 200, borderWidth: 2 },
-	caption: { width: '100%', maxWidth: 480, alignItems: 'center', gap: 5, paddingHorizontal: 14, paddingVertical: 10, borderRadius: radius.medium, backgroundColor: '#15121DEF', borderWidth: 1, borderColor: '#FFD29642' },
+	caption: { width: '100%', maxWidth: 480, alignItems: 'center', gap: space.xs, paddingHorizontal: space.sm },
 	row: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 7 },
-	name: { color: colors.ink, fontFamily: appFonts.display, fontSize: 23, flexShrink: 1 },
-	meta: { color: colors.muted, fontFamily: appFonts.medium, fontSize: 12, maxWidth: '50%' },
-	quote: { color: colors.ink, fontFamily: appFonts.regular, fontSize: 14, lineHeight: 20, textAlign: 'center' },
-	hint: { color: colors.gold, fontFamily: appFonts.semibold, fontSize: 12, flexShrink: 1, textAlign: 'center' },
+	quote: { color: colors.ink, fontFamily: appFonts.regular, fontSize: 14, lineHeight: 21, textAlign: 'center' },
+	hint: { color: colors.gold, fontFamily: appFonts.semibold, fontSize: 13, flexShrink: 1, textAlign: 'center' },
+	metrics: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', paddingHorizontal: space.lg, paddingBottom: space.lg, gap: space.md },
+	metric: { flexGrow: 1, flexBasis: 144 },
+	section: { gap: space.sm, paddingVertical: space.sm },
 });

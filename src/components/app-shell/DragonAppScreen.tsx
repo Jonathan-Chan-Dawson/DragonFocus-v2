@@ -5,6 +5,7 @@ import { ShellIcon } from './ShellIcon';
 import { formatDecimal } from '@/utils/decimal';
 import { useProductivityStore } from '@/store/store-productivity/_useProductivityStore';
 import { ActionButton } from '@/components/ui/DragonUI';
+import { SpellBackpack } from './SpellBackpack';
 import { EffectsPanel } from '@/components/app-shell/EffectsPanel';
 import { NewsBar } from '@/components/app-shell/NewsBar';
 import { SecondaryPanel, type PanelMode } from '@/components/app-shell/SecondaryPanel';
@@ -12,7 +13,7 @@ import { appFonts, dragonTheme } from '@/constants/dragon-theme';
 import { MILESTONES, milestoneLabel, worldMilestone, discoveryProgress } from '@/data/world-data/milestones';
 import { useWorldStore } from '@/store/store-world/_useWorldStore';
 import { useAppStore } from '@/store/useAppStore';
-import { router, useLocalSearchParams, useScrollToTop } from 'expo-router';
+import { router, useIsFocused, useLocalSearchParams, useScrollToTop } from 'expo-router';
 import type { PropsWithChildren } from 'react';
 import { Modal, ScrollView, StyleSheet, Text, View, useWindowDimensions, type ScrollViewProps } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -35,18 +36,19 @@ const menuItems = [
 
 const panelChoices: { id: PanelMode; label: string; milestone: number }[] = [
 	{ id: 'world', label: 'World', milestone: 0 },
-	{ id: 'population', label: 'Population', milestone: 0.25 },
+	{ id: 'population', label: 'Population', milestone: 0 },
 	{ id: 'resources', label: 'Production', milestone: 0.25 },
 	{ id: 'goals', label: 'Goals', milestone: 0 },
 	{ id: 'spells', label: 'Spells', milestone: 3 },
 ];
 
-export function DragonAppScreen({ title, panel, children, scrollProps, simple }: PropsWithChildren<{ title: string; simple?: boolean; panel: PanelMode; scrollProps?: ScrollViewProps }>) {
+export function DragonAppScreen({ title, panel, children, scrollProps }: PropsWithChildren<{ title: string; panel: PanelMode; scrollProps?: ScrollViewProps }>) {
 	const milestone = useWorldStore(worldMilestone);
 	const backgroundStyle = useAppStore(state => state.backgroundStyle);
 	const brightness = useAppStore(state => state.brightness);
 	const weatherEffects = useAppStore(state => state.weatherEffects);
 	const showNewsBar = useAppStore(state => state.showNewsBar);
+	const focused = useIsFocused();
 	const scroll = useRef<ScrollView>(null);
 	useScrollToTop(scroll);
 	const { tab, pillar, view } = useLocalSearchParams<{ tab?: string; pillar?: string; view?: string }>();
@@ -77,19 +79,16 @@ export function DragonAppScreen({ title, panel, children, scrollProps, simple }:
 	const brightnessOverlayStyle = useAnimatedStyle(() => ({ opacity: Math.abs(brightness - 1) * 0.22 + brightnessPulse.value }));
 	const [menuOpen, setMenuOpen] = useState(false);
 	const [panelOpen, setPanelOpen] = useState(false);
-	const [chosenMode, setPanelMode] = useState<PanelMode>();
-	const [expanded, setExpanded] = useState<boolean>();
+	const scope = [panel, tab, view].join('/');
+	const [choice, setChoice] = useState<{ scope: string; mode: PanelMode }>();
+	const chosenMode = choice?.scope === scope ? choice.mode : panel;
 	const lockedIn = useWorldStore(state => state.optionsStore.gameMode === 'lock-in');
-	const shown = !lockedIn && (expanded ?? !simple);
 	const available = panelChoices.filter(choice => milestone >= choice.milestone);
-	const panelMode = available.find(choice => choice.id === (chosenMode ?? panel))?.id ?? 'world';
+	const panelMode = available.find(choice => choice.id === chosenMode)?.id ?? 'world';
 	return (
 		<AnimatedSafeAreaView edges={['top', 'left', 'right']} style={[styles.safe, { backgroundColor: BACKGROUNDS[backgroundStyle] }, tremorStyle]}>
-			<DashboardHeader title={title} milestone={milestone} expanded={shown} onMenu={() => setMenuOpen(true)}
-				onToggle={() => {
-					setExpanded(!shown);
-					if (!shown) scroll.current?.scrollTo({ y: 0, animated: !reduced });
-				}} />
+			<DashboardHeader title={title} milestone={milestone} onMenu={() => setMenuOpen(true)}
+				onConfigure={() => setPanelOpen(true)} />
 			{sessionActive && <ActionButton label="Return to session" onPress={() => router.navigate("/focus-session")} />}
 			<ScrollView
 				ref={scroll}
@@ -98,13 +97,16 @@ export function DragonAppScreen({ title, panel, children, scrollProps, simple }:
 				showsVerticalScrollIndicator={false}
 				style={[styles.scroll, scrollProps?.style]}
 				contentContainerStyle={[{ paddingBottom: 98 + insets.bottom }, scrollProps?.contentContainerStyle]}>
-				{shown && <Animated.View entering={reduced ? undefined : FadeInDown.duration(210)} style={styles.frame}>
-					<SecondaryPanel key={panelMode} mode={panelMode} configure={() => setPanelOpen(true)} />
-					{showNewsBar && <NewsBar milestone={milestone} />}
+				{focused && !lockedIn && <Animated.View entering={reduced ? undefined : FadeInDown.duration(210)} style={styles.frame}>
+					<View style={styles.metrics}>
+						<View style={styles.heading}><SecondaryPanel key={panelMode} mode={panelMode} /></View>
+						{spellsUnlocked && <SpellBackpack />}
+					</View>
 					{spellsUnlocked && <EffectsPanel />}
 				</Animated.View>}
 				<Animated.View entering={reduced ? undefined : FadeInDown.duration(260)} style={styles.content}>
 					{children}
+					{focused && !lockedIn && showNewsBar && <NewsBar milestone={milestone} />}
 				</Animated.View>
 			</ScrollView>
 			<MenuModal visible={menuOpen} title="Dragon Focus" onClose={() => setMenuOpen(false)}>
@@ -132,7 +134,8 @@ export function DragonAppScreen({ title, panel, children, scrollProps, simple }:
 						accessibilityState={{ selected: choice.id === panelMode }}
 						style={[styles.menuRow, choice.id === panelMode && styles.menuRowSelected]}
 						onPress={() => {
-							setPanelMode(choice.id);
+							setChoice({ scope, mode: choice.id });
+							scroll.current?.scrollTo({ y: 0, animated: !reduced });
 							setPanelOpen(false);
 						}}>
 						<Text style={styles.menuLabel}>{choice.label}</Text>
@@ -146,8 +149,8 @@ export function DragonAppScreen({ title, panel, children, scrollProps, simple }:
 	);
 }
 
-function DashboardHeader({ title, milestone, expanded, onMenu, onToggle }: {
-	title: string; milestone: number; expanded: boolean; onMenu: () => void; onToggle: () => void;
+function DashboardHeader({ title, milestone, onMenu, onConfigure }: {
+	title: string; milestone: number; onMenu: () => void; onConfigure: () => void;
 }) {
 	const { width, fontScale } = useWindowDimensions();
 	const { left, right } = useSafeAreaInsets();
@@ -168,9 +171,9 @@ function DashboardHeader({ title, milestone, expanded, onMenu, onToggle }: {
 					<Text accessibilityRole="header" numberOfLines={compact && fontScale > 1.15 ? 2 : 1} adjustsFontSizeToFit style={[styles.headerTitle, compact && styles.compactTitle]}>{title}</Text>
 					<Text numberOfLines={1} adjustsFontSizeToFit style={styles.level}>{lockedIn ? 'LOCK-IN' : 'MILESTONE ' + milestoneLabel(milestone)}</Text>
 				</View>
-				{lockedIn ? <FocusBalance /> : <CuePressable accessibilityRole="button" accessibilityState={{ expanded }}
-					accessibilityLabel={`${energy} Energy, ${shards} Shards. ${expanded ? 'Collapse' : 'Expand'} information panel`}
-					onPress={onToggle} style={({ pressed }) => [styles.wallet, compact && styles.compactWallet, (expanded || pressed) && styles.walletActive]}>
+				{lockedIn ? <FocusBalance /> : <CuePressable accessibilityRole="button"
+					accessibilityLabel={`${energy} Energy, ${shards} Shards. Switch stats panel`}
+					onPress={onConfigure} style={({ pressed }) => [styles.wallet, compact && styles.compactWallet, pressed && styles.walletActive]}>
 					<View style={compact ? styles.stackedBalances : styles.balances}>
 						<View style={styles.currency}>
 							<ShellIcon name="energy" size={compact ? 15 : 17} color={colors.gold} />
@@ -182,7 +185,7 @@ function DashboardHeader({ title, milestone, expanded, onMenu, onToggle }: {
 							<Text numberOfLines={1} adjustsFontSizeToFit style={styles.amount}>{shards}</Text>
 						</View>
 					</View>
-					<ShellIcon name={expanded ? 'up' : 'down'} color={colors.gold} size={15} />
+					<ShellIcon name="sliders" color={colors.gold} size={15} />
 				</CuePressable>}
 			</View>
 			{!lockedIn && <View accessibilityRole="progressbar" accessibilityLabel="Progress toward next discovery"
@@ -227,8 +230,8 @@ const styles = StyleSheet.create({
 	headerInner: { width: '100%', maxWidth: 820, alignSelf: 'center', minHeight: 60, flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.md, paddingVertical: 6, gap: 6 },
 	iconButton: { width: 44, height: 44, borderRadius: radius.small, alignItems: 'center', justifyContent: 'center' },
 	heading: { flex: 1, minWidth: 0 },
-	headerTitle: { color: colors.ink, fontFamily: appFonts.display, fontSize: 23, letterSpacing: -0.35 },
-	compactTitle: { fontSize: 21 },
+	headerTitle: { color: colors.ink, fontFamily: appFonts.display, fontSize: 21, letterSpacing: -0.35 },
+	compactTitle: { fontSize: 18 },
 	level: { color: colors.gold, fontFamily: appFonts.semibold, fontSize: 9, letterSpacing: 1.4 },
 	wallet: { maxWidth: '51%', borderRadius: 16, minHeight: 44, paddingHorizontal: 9, flexDirection: 'row', gap: 7, alignItems: 'center', backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line },
 	compactWallet: { width: '38%', maxWidth: 152, paddingHorizontal: space.sm, paddingVertical: space.xs, gap: space.xs },
@@ -240,8 +243,9 @@ const styles = StyleSheet.create({
 	divider: { height: 18, width: 1, backgroundColor: colors.line },
 	track: { height: 2, backgroundColor: colors.line },
 	scroll: { flex: 1 },
-	frame: { width: '100%', maxWidth: 820, alignSelf: 'center', paddingHorizontal: space.lg, paddingTop: space.md },
-	content: { paddingHorizontal: space.lg, paddingTop: 4, width: '100%', maxWidth: 820, alignSelf: 'center', gap: space.md },
+	metrics: { flexDirection: 'row', alignItems: 'center', borderColor: colors.line, borderBottomWidth: 1 },
+	frame: { width: '100%', maxWidth: 820, alignSelf: 'center', paddingHorizontal: space.md, paddingTop: 0 },
+	content: { paddingHorizontal: space.md, paddingTop: 0, width: '100%', maxWidth: 820, alignSelf: 'center', gap: space.md },
 	scrim: { flex: 1, backgroundColor: '#050308D9', justifyContent: 'flex-end' },
 	drawer: { width: '100%', maxWidth: 540, alignSelf: 'center', maxHeight: '90%', backgroundColor: colors.surface, borderTopLeftRadius: 28, borderTopRightRadius: 28, borderWidth: 1, borderColor: colors.line, padding: space.lg, paddingBottom: 34, gap: 5 },
 	drawerHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingBottom: space.md },

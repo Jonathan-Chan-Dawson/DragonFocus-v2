@@ -26,8 +26,8 @@ export function TimerActions({ panel, onToggle }: { panel?: TimerPanel; onToggle
 			<CuePressable cue={false} accessibilityRole="button" accessibilityLabel={label}
 				onPress={timer.isPaused ? timer.resume : timer.pause}
 				style={({ pressed }) => [styles.primary, timer.isPaused && styles.resume, pressed && styles.pressed]}>
-				<ShellIcon name={timer.isPaused ? 'play' : 'pause'} color={timer.isPaused ? colors.onApricot : colors.ink} />
-				<Text style={[styles.primaryText, timer.isPaused && styles.dark]}>{label}</Text>
+				<ShellIcon name={timer.isPaused ? 'play' : 'pause'} color={colors.ink} />
+				<Text style={styles.primaryText}>{label}</Text>
 			</CuePressable>
 			<View style={styles.bar}>
 				{timer.sessionMode !== 'wall' && <Tool icon="timer" label={timer.timerHidden ? 'Show timer' : 'Hide timer'} onPress={() => timer.setTimerHidden(!timer.timerHidden)} />}
@@ -41,9 +41,8 @@ export function TimerActions({ panel, onToggle }: { panel?: TimerPanel; onToggle
 
 const styles = StyleSheet.create({
 	primary: { flexDirection: 'row', gap: space.sm, justifyContent: 'center', alignItems: 'center', alignSelf: 'center', minWidth: '54%', minHeight: 54, paddingHorizontal: space.xl, backgroundColor: colors.surfaceRaised, borderColor: colors.lineStrong, borderWidth: 1, borderRadius: radius.pill },
-	resume: { backgroundColor: colors.apricot, borderColor: colors.apricot },
+	resume: { backgroundColor: colors.crimson, borderColor: colors.crimson },
 	primaryText: { fontFamily: appFonts.semibold, fontSize: 16, color: colors.ink },
-	dark: { color: colors.onApricot },
 	bar: { flexDirection: 'row', padding: 4, borderRadius: radius.medium },
 	tool: { flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 56, paddingVertical: 6, gap: 4, borderRadius: radius.small },
 	selected: { backgroundColor: colors.surfaceRaised },

@@ -117,7 +117,7 @@ export function GoalBoard({ completed, onReview }: { completed: boolean; onRevie
 			<View style={styles.row}>
 				<View style={styles.copy}>
 					<Text style={styles.gold}>{now.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })}</Text>
-					<Text accessibilityRole="header" style={styles.heading}>Field Notes</Text>
+					<Text accessibilityRole="header" style={styles.heading}>Daily goals</Text>
 				</View>
 				{onReview && <CuePressable accessibilityRole="button" style={styles.link} onPress={onReview}>
 					<Text style={styles.gold}>Completed{!lockIn && pending.length ? ' (' + pending.length + ')' : ''}</Text>
@@ -149,22 +149,22 @@ export function GoalBoard({ completed, onReview }: { completed: boolean; onRevie
 			<View style={uiStyles.row}><ShellIcon name="warning" color={colors.danger} size={18} /><Text accessibilityRole="alert" style={[styles.copy, styles.warning]}>{store.lastWarning}</Text></View>}
 		{grouped && <View style={styles.page}>
 			<View style={styles.composer}>
-				<ShellIcon name="edit" size={19} color={colors.paperMuted} />
+				<ShellIcon name="edit" size={19} color={colors.muted} />
 				<TextInput style={styles.input} accessibilityLabel={filter === 'habit' ? 'New habit name' : 'New task name'}
 					value={draft} maxLength={100} onChangeText={setDraft} onSubmitEditing={quickAdd}
-					placeholder={filter === 'habit' ? 'Add a habit' : 'Add a task'} placeholderTextColor={colors.paperMuted}
+					placeholder={filter === 'habit' ? 'Add a habit' : 'Add a task'} placeholderTextColor={colors.muted}
 					returnKeyType={filter === 'habit' ? 'next' : 'done'} />
 				{!!draft.trim() && <CuePressable accessibilityRole="button" accessibilityLabel={filter === 'habit' ? 'Choose a repeat schedule' : 'Add task'}
 					style={({ pressed }) => [styles.submit, pressed && styles.pressed]}
 					onPress={quickAdd}>
-					<ShellIcon name={filter === 'habit' ? 'right' : 'add'} color={colors.paper} size={21} />
+					<ShellIcon name={filter === 'habit' ? 'right' : 'add'} color={colors.surface} size={21} />
 				</CuePressable>}
 			</View>
 			<View style={styles.tools}>
 				{(['task', 'habit'] as const).filter(type => filter !== 'habit' || !draft.trim() || type === 'task').map(type => <CuePressable key={type} accessibilityRole="button"
 					style={({ pressed }) => [styles.link, pressed && styles.pressed]}
 					onPress={() => setEditorTarget({ kind: 'create', type, title: draft.trim() })}>
-					<ShellIcon name={type === 'task' ? 'sliders' : 'loop'} size={17} color={colors.paperInk} />
+					<ShellIcon name={type === 'task' ? 'sliders' : 'loop'} size={17} color={colors.ink} />
 					<Text style={styles.tool}>{type === 'task' ? draft.trim() ? 'Task details' : 'New task' : 'New habit'}</Text>
 				</CuePressable>)}
 			</View>
@@ -176,7 +176,7 @@ export function GoalBoard({ completed, onReview }: { completed: boolean; onRevie
 				{goals.map(renderGoal)}
 			</View>)}
 			{!shown.length && <View style={styles.empty}>
-				<ShellIcon name={filter === 'habit' ? 'loop' : doneToday ? 'check' : 'leaf'} color={colors.paperMuted} size={26} />
+				<ShellIcon name={filter === 'habit' ? 'loop' : doneToday ? 'check' : 'leaf'} color={colors.muted} size={26} />
 				<Text style={styles.emptyTitle}>{filter === 'habit' ? 'No habits yet' : filter === 'task' ? 'No open tasks' : doneToday ? 'All caught up' : 'A fresh page'}</Text>
 				<Text style={styles.emptyBody}>{filter === 'habit' ? 'Name your habit above, then pick the days you want to repeat it.'
 					: 'Add a task above or choose New habit for a routine.'}</Text>
@@ -201,7 +201,7 @@ function GoalCard({ goal, priority, history, reward, onComplete, onUndo, onEdit,
 	goal: Goal; priority: boolean; history: Goal[]; reward?: GoalReward; onComplete: () => boolean; now: Date;
 	onUndo?: () => boolean; onEdit?: () => void; onRemove?: () => void;
 }) {
-	const [stepsOpen, setStepsOpen] = useState(false);
+	const [stepsOpen, setStepsOpen] = useState(goal.status === 'incomplete');
 	const [deleting, setDeleting] = useState(false);
 	const lockIn = useWorldStore(state => state.optionsStore.gameMode === 'lock-in');
 	const [expanded, setExpanded] = useState(false);
@@ -229,10 +229,10 @@ function GoalCard({ goal, priority, history, reward, onComplete, onUndo, onEdit,
 				cue={lockIn || blocked ? 'select' : 'reward'} style={styles.touch}
 				onPress={blocked ? () => setStepsOpen(!stepsOpen) : onComplete}>
 				<View style={[styles.box, goal.type === 'habit' && styles.round]}>
-					{blocked && <ShellIcon name={stepsOpen ? 'up' : 'down'} size={14} color={colors.paperInk} />}
+					{blocked && <ShellIcon name={stepsOpen ? 'up' : 'down'} size={14} color={colors.ink} />}
 				</View>
 			</CuePressable> : <View style={styles.touch}>
-				<ShellIcon name={scheduled ? 'loop' : ritual && goal.status === 'incomplete' ? 'spark' : 'check'} color={colors.paperInk} />
+				<ShellIcon name={scheduled ? 'loop' : ritual && goal.status === 'incomplete' ? 'spark' : 'check'} color={colors.ink} />
 			</View>}
 			<CuePressable accessibilityRole="button" accessibilityState={{ expanded }} accessibilityHint="Show goal details"
 				style={[styles.copy, styles.titleTouch]} onPress={toggleDetails}>
@@ -251,26 +251,26 @@ function GoalCard({ goal, priority, history, reward, onComplete, onUndo, onEdit,
 					if (pinned) timer.unpinGoal(goal.id);
 					else timer.pinGoal(goal.id);
 				}}>
-				<ShellIcon name="pin" size={20} color={pinned ? '#9B471B' : colors.paperMuted} />
+				<ShellIcon name="pin" size={20} color={pinned ? colors.gold : colors.muted} />
 			</CuePressable>}
 			{onUndo && <CuePressable accessibilityRole="button" style={styles.touch} accessibilityLabel={'Undo ' + goal.title} onPress={onUndo}>
 				<Text style={styles.tool}>Undo</Text>
 			</CuePressable>}
 			<CuePressable accessibilityRole="button" accessibilityLabel={'Details for ' + goal.title} accessibilityState={{ expanded }}
 				style={styles.touch} onPress={toggleDetails}>
-				<ShellIcon name={expanded ? 'up' : 'down'} size={18} color={colors.paperMuted} />
+				<ShellIcon name={expanded ? 'up' : 'down'} size={18} color={colors.muted} />
 			</CuePressable>
 		</View>
 		{goal.type === 'habit' && goal.status === 'incomplete' && <HabitWeek habit={goal} history={history} now={now} />}
-		<GoalChecklist paper goal={goal} open={stepsOpen} onToggle={() => setStepsOpen(!stepsOpen)} />
-		{reward && <RewardLine reward={reward} paper />}
+		<GoalChecklist inset goal={goal} open={stepsOpen} onToggle={() => setStepsOpen(!stepsOpen)} />
+		{reward && <RewardLine reward={reward} inset />}
 		{expanded && ritual && <Text style={styles.note}>{goal.description}</Text>}
 		{active && recovering && <Text style={styles.note}>{goal.streakState === 'frozen'
 			? 'Streak frozen. Your progress is saved. Check in when you’re ready to continue.'
 			: 'Streak cracked. Complete this habit again to continue your streak for free.'}</Text>}
 		{!ritual && (expanded || (active && pinned && !running)) && <View style={styles.details}>
 			{active && !running && !deleting && <View style={styles.focus}>
-				<Text style={[uiStyles.body, styles.copy]}>{next ? 'Next · ' + next.title : goal.subgoals.length ? 'Steps complete. Check off the goal when ready.' : goal.archetype.charAt(0).toUpperCase() + goal.archetype.slice(1)}</Text>
+				<Text style={[uiStyles.body, styles.copy]}>{next ? 'In progress' : goal.subgoals.length ? 'Steps complete. Check off the goal when ready.' : goal.archetype.charAt(0).toUpperCase() + goal.archetype.slice(1)}</Text>
 				<ActionButton compact cue={false} tone="secondary" label={'Focus · ' + minutes + ' min'}
 					accessibilityLabel={'Focus for ' + minutes + ' minutes on ' + (next?.title ?? goal.title)}
 					onPress={() => launchFocus({ goalIds: [goal.id] })} />
@@ -322,8 +322,8 @@ function HabitWeek({ habit, history, now }: { habit: HabitGoal; history: Goal[];
 				return <View key={index} accessible accessibilityLabel={date.toDateString() + ', ' + status}
 					style={[styles.day, status === 'missed' && styles.missed, index === 6 && styles.today, checked && styles.checked]}>
 					<Text style={[styles.weekday, checked && styles.light]}>{date.toLocaleDateString('en-US', { weekday: 'short' })}</Text>
-					{checked ? <ShellIcon name="check" size={16} color={colors.paper} />
-						: status === 'rest' ? <ShellIcon name="moon" size={13} color={colors.paperMuted} />
+					{checked ? <ShellIcon name="check" size={16} color={colors.surface} />
+						: status === 'rest' ? <ShellIcon name="moon" size={13} color={colors.muted} />
 						: <Text style={[styles.date, status === 'missed' && styles.late]}>{status === 'before start' ? '–' : date.getDate()}</Text>}
 				</View>;
 			})}
@@ -333,7 +333,7 @@ function HabitWeek({ habit, history, now }: { habit: HabitGoal; history: Goal[];
 	</View>;
 }
 
-function RewardLine({ reward, paper }: { reward: GoalReward; paper?: boolean }) {
+function RewardLine({ reward, inset }: { reward: GoalReward; inset?: boolean }) {
 	const entries = [
 		['XP', reward.xp],
 		['Dark Energy', reward.darkEnergy],
@@ -341,7 +341,7 @@ function RewardLine({ reward, paper }: { reward: GoalReward; paper?: boolean }) 
 		['Quarks', reward.quarks],
 		['Fury ↓', reward.furyReduction],
 	].filter(([, value]) => !decimal(value).eq(0));
-	return <Text style={[styles.reward, paper && styles.note]}>{entries.length ? entries.map(([label, value]) => `${label} ${formatDecimal(value)}`).join('  ·  ') : 'No reward (Emergency Directive)'}</Text>;
+	return <Text style={[styles.reward, inset && styles.note]}>{entries.length ? entries.map(([label, value]) => `${label} ${formatDecimal(value)}`).join('  ·  ') : 'No reward (Emergency Directive)'}</Text>;
 }
 
 const sumRewards = (rewards: GoalReward[]): GoalReward =>
@@ -351,51 +351,51 @@ const sumRewards = (rewards: GoalReward[]): GoalReward =>
 	);
 
 const styles = StyleSheet.create({
-	heading: { color: colors.ink, fontFamily: appFonts.display, fontSize: 31 },
+	heading: { color: colors.ink, fontFamily: appFonts.display, fontSize: 22 },
 	link: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6 },
 	progress: { flexDirection: 'row', alignItems: 'center', gap: space.md },
 	caption: { color: colors.muted, fontFamily: appFonts.medium, fontSize: 13 },
 	filters: { flexDirection: 'row', borderBottomWidth: 1, borderColor: colors.line },
 	filter: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderBottomWidth: 2, borderColor: 'transparent' },
 	selected: { borderColor: colors.gold },
-	page: { backgroundColor: colors.paper, borderRadius: radius.medium, overflow: 'hidden', paddingBottom: 6 },
-	composer: { flexDirection: 'row', gap: space.sm, marginHorizontal: space.md, paddingLeft: space.xs, paddingTop: space.sm, paddingBottom: 6, alignItems: 'center', borderBottomWidth: 1, borderColor: colors.paperLine },
-	input: { flex: 1, minWidth: 0, padding: 4, minHeight: 44, color: colors.paperInk, fontFamily: appFonts.medium, fontSize: 16 },
-	submit: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.paperInk, justifyContent: 'center', alignItems: 'center' },
+	page: { borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface, borderRadius: radius.medium, overflow: 'hidden', paddingBottom: 6 },
+	composer: { flexDirection: 'row', gap: space.sm, marginHorizontal: space.md, paddingLeft: space.xs, paddingTop: space.sm, paddingBottom: 6, alignItems: 'center', borderBottomWidth: 1, borderColor: colors.line },
+	input: { flex: 1, minWidth: 0, padding: 4, minHeight: 44, color: colors.ink, fontFamily: appFonts.medium, fontSize: 16 },
+	submit: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.ink, justifyContent: 'center', alignItems: 'center' },
 	tools: { flexDirection: 'row', gap: space.lg, flexWrap: 'wrap', justifyContent: 'space-between', paddingHorizontal: space.lg },
-	tool: { fontFamily: appFonts.semibold, color: colors.paperInk, fontSize: 13 },
-	section: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: '#E8E6D4', paddingHorizontal: space.lg, paddingVertical: 7 },
-	sectionName: { color: colors.paperInk, fontFamily: appFonts.semibold, fontSize: 12, textTransform: 'uppercase', letterSpacing: 1.2 },
-	empty: { alignItems: 'center', gap: space.sm, padding: space.xl, borderTopWidth: 1, borderColor: colors.paperLine },
-	emptyTitle: { fontFamily: appFonts.display, fontSize: 25, color: colors.paperInk },
-	emptyBody: { color: colors.paperMuted, fontFamily: appFonts.regular, fontSize: 14, textAlign: 'center', maxWidth: 280 },
-	card: { borderTopWidth: 1, borderColor: colors.paperLine },
+	tool: { fontFamily: appFonts.semibold, color: colors.ink, fontSize: 13 },
+	section: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: colors.surfaceRaised, paddingHorizontal: space.lg, paddingVertical: 7 },
+	sectionName: { color: colors.gold, fontFamily: appFonts.semibold, fontSize: 12, textTransform: 'uppercase', letterSpacing: 1.2 },
+	empty: { alignItems: 'center', gap: space.sm, padding: space.xl, borderTopWidth: 1, borderColor: colors.line },
+	emptyTitle: { fontFamily: appFonts.display, fontSize: 25, color: colors.ink },
+	emptyBody: { color: colors.muted, fontFamily: appFonts.regular, fontSize: 14, textAlign: 'center', maxWidth: 280 },
+	card: { borderTopWidth: 1, borderColor: colors.line },
 	mainRow: { paddingHorizontal: 4, paddingVertical: space.sm },
 	details: { padding: space.md, margin: space.sm, borderRadius: radius.medium, backgroundColor: colors.surface, gap: space.sm },
-	note: { color: colors.paperMuted, fontFamily: appFonts.medium, fontSize: 13, marginHorizontal: space.lg, marginBottom: space.md },
+	note: { color: colors.muted, fontFamily: appFonts.medium, fontSize: 13, marginHorizontal: space.lg, marginBottom: space.md },
 	focus: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, alignItems: 'center' },
 	row: { flexDirection: 'row', alignItems: 'center' },
 	copy: { flex: 1, minWidth: 0, gap: 2 },
 	titleTouch: { minHeight: 44, justifyContent: 'center' },
 	touch: { minHeight: 44, width: 44, justifyContent: 'center', alignItems: 'center' },
-	box: { width: 22, height: 22, borderRadius: 6, borderWidth: 1.5, borderColor: colors.paperMuted, alignItems: 'center', justifyContent: 'center' },
+	box: { width: 22, height: 22, borderRadius: 6, borderWidth: 1.5, borderColor: colors.muted, alignItems: 'center', justifyContent: 'center' },
 	round: { borderRadius: 12 },
 	pressed: { opacity: 0.7 },
 	switchRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44, flexWrap: 'wrap' },
-	goalTitle: { color: colors.paperInk, fontFamily: appFonts.semibold, fontSize: 16 },
-	meta: { color: colors.paperMuted, fontFamily: appFonts.medium, fontSize: 12 },
+	goalTitle: { color: colors.ink, fontFamily: appFonts.semibold, fontSize: 16 },
+	meta: { color: colors.muted, fontFamily: appFonts.medium, fontSize: 12 },
 	gold: { color: colors.gold, fontFamily: appFonts.semibold, fontSize: 13 },
 	warning: { color: colors.crimsonBright, fontFamily: appFonts.semibold, fontSize: 12 },
 	success: { color: colors.green, fontFamily: appFonts.semibold, fontSize: 13 },
 	reward: { color: colors.gold, fontFamily: appFonts.semibold, fontSize: 12, lineHeight: 18 },
 	habit: { gap: 5, marginHorizontal: space.lg, marginBottom: space.md },
 	week: { flexDirection: 'row', gap: 4 },
-	day: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 9, borderWidth: 1, borderColor: colors.paperLine },
-	today: { borderColor: colors.paperInk, borderWidth: 1.5 },
-	missed: { backgroundColor: '#F1DDCB' },
-	late: { color: '#923A2A' },
-	checked: { backgroundColor: colors.paperInk },
-	weekday: { color: colors.paperMuted, fontFamily: appFonts.medium, fontSize: 10 },
-	date: { color: colors.paperInk, fontFamily: appFonts.semibold, fontSize: 12 },
-	light: { color: colors.paper },
+	day: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 9, borderWidth: 1, borderColor: colors.line },
+	today: { borderColor: colors.gold, borderWidth: 1.5 },
+	missed: { backgroundColor: colors.crimsonSoft },
+	late: { color: colors.crimsonBright },
+	checked: { backgroundColor: colors.green },
+	weekday: { color: colors.muted, fontFamily: appFonts.medium, fontSize: 10 },
+	date: { color: colors.ink, fontFamily: appFonts.semibold, fontSize: 12 },
+	light: { color: colors.surface },
 });

@@ -1,5 +1,4 @@
 import { ShellIcon } from './ShellIcon';
-import { SpellBackpack } from '@/components/app-shell/SpellBackpack';
 import { spellTypeIcon } from '@/components/app-shell/spell-icons';
 import { appFonts, dragonTheme } from '@/constants/dragon-theme';
 import { useProductionSpecialStore } from '@/store/store-production-special/_useProductionSpecialStore';
@@ -9,21 +8,19 @@ const { colors, radius, space } = dragonTheme;
 
 export function EffectsPanel() {
 	const active = useProductionSpecialStore(state => state.spells.activeSpells);
+	if (!active.length) return null;
 	return (
 		<View style={styles.panel}>
 			<View style={styles.panelContent}>
 				<ScrollView horizontal style={styles.effectsScroll} showsHorizontalScrollIndicator={false} contentContainerStyle={styles.effects}>
-					{active.length ?
-						active.map(spell => (
-							<View key={spell.id} style={styles.effect}>
-								<ShellIcon name={spellTypeIcon(spell.spellType)} color={colors.gold} size={15} />
-								<Text style={styles.effectName}>{spell.name}</Text>
-								<Text style={styles.time}>{formatTime(spell.remainingSeconds)}</Text>
-							</View>
-						))
-					: <Text style={styles.muted}>No active spell effects</Text>}
+					{active.map(spell => (
+						<View key={spell.id} style={styles.effect}>
+							<ShellIcon name={spellTypeIcon(spell.spellType)} color={colors.gold} size={15} />
+							<Text style={styles.effectName}>{spell.name}</Text>
+							<Text style={styles.time}>{formatTime(spell.remainingSeconds)}</Text>
+						</View>
+					))}
 				</ScrollView>
-				<SpellBackpack />
 			</View>
 		</View>
 	);
@@ -42,5 +39,4 @@ const styles = StyleSheet.create({
 	effect: { backgroundColor: colors.crimsonSoft, borderColor: colors.lineStrong, borderWidth: 1, borderRadius: radius.pill, paddingHorizontal: 12, paddingVertical: 6, flexDirection: 'row', alignItems: 'center', gap: 8 },
 	effectName: { color: colors.ink, fontFamily: appFonts.semibold, fontSize: 12 },
 	time: { color: colors.gold, fontFamily: appFonts.mono, fontSize: 11 },
-	muted: { color: colors.muted, fontFamily: appFonts.regular, fontSize: 11 },
 });

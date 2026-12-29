@@ -86,7 +86,7 @@ export const createSpellsSlice: ProductionSpecialSlice<'spells'> = (set, get) =>
 				return spells;
 			},
 			tickSpells: seconds => {
-				if (!Number.isFinite(seconds) || seconds <= 0) return;
+				if (!Number.isFinite(seconds) || seconds <= 0 || !getSlice().activeSpells.length) return;
 				setSlice(state => ({
 					activeSpells: state.activeSpells.map(spell => ({ ...spell, remainingSeconds: Math.max(0, spell.remainingSeconds - seconds) })).filter(spell => spell.remainingSeconds > 0),
 				}));

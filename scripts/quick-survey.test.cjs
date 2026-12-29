@@ -3,7 +3,8 @@ const assert = require('node:assert/strict');
 require('./test-runtime.cjs');
 
 const { appStoreSlices: stores, useAppStore } = require('@/store/useAppStore');
-const { submitSurvey, surveyQuestions } = require('@/components/features/surveys/quick-actions');
+const { submitSurvey, surveyQuestions, surveySteps } = require('@/components/features/surveys/quick-actions');
+const { migrateSurveyPreferences } = require('@/store/store-productivity/createSurveyPreferencesSlice');
 const surveys = () => stores.productivity.getState().surveys;
 const goals = () => stores.productivity.getState().goals;
 const wallet = () => stores.world.getState().resourceStore;
@@ -42,6 +43,36 @@ test('extra questions honor the saved order, enabled prompts and previous guided
 	assert.deepEqual(surveyQuestions('check-out', preferences(), true), ['mood', 'advice', 'review-goals']);
 	assert.deepEqual(surveyQuestions('check-out', preferences(), false), ['mood', 'review-goals']);
 	assert.equal(preferences().guidedByDefault, true);
+});
+
+test('guided surveys group goal prompts, omit empty steps and allow a blank survey', () => {
+	const prefs = stores.productivity.getState().surveyPreferences;
+	assert.equal(prefs.layout, 'guided');
+	assert.deepEqual(surveySteps('check-in', prefs, false, true), [['mood'], ['create-task', 'review-goals'], ['journal']]);
+	assert.deepEqual(surveySteps('check-out', prefs, true, true), [['advice', 'mood'], ['review-goals'], ['journal']]);
+	assert.deepEqual(surveySteps('check-out', prefs, false, false), [['mood'], ['journal']]);
+	assert.deepEqual(surveySteps('check-in', { ...prefs, emotions: [] }, false, false), [['create-task'], ['journal']]);
+	for (const question of prefs.questionOrder) prefs.setQuestionEnabled(question, false);
+	assert.deepEqual(surveySteps('check-in', stores.productivity.getState().surveyPreferences, false, false), [[]]);
+});
+
+test('survey layout is independent of extra prompts and preserves custom order across migration', () => {
+	const prefs = () => stores.productivity.getState().surveyPreferences;
+	prefs().setGuidedByDefault(true);
+	prefs().setQuestionEnabled('create-habit', true);
+	prefs().moveQuestion('journal', -1);
+	const steps = [['advice', 'mood'], ['create-habit', 'create-task'], ['journal'], ['review-goals']];
+	assert.deepEqual(surveySteps('check-in', prefs(), true, true), steps);
+	prefs().setLayout('scroll');
+	const saved = migrateSurveyPreferences(JSON.parse(JSON.stringify(prefs())));
+	assert.equal(saved.layout, 'scroll');
+	assert.equal(saved.guidedByDefault, true);
+	assert.deepEqual(surveySteps('check-in', saved, true, true), [steps.flat()]);
+	assert.deepEqual(surveySteps('check-out', saved, false, true), [['mood', 'journal', 'review-goals']]);
+	delete saved.layout;
+	assert.equal(migrateSurveyPreferences(saved).layout, 'guided');
+	prefs().reset();
+	assert.equal(prefs().layout, 'guided');
 });
 
 test('expanded check-in counts editor additions alongside a new priority without duplicating edits', () => {

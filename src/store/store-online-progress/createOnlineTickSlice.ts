@@ -3,6 +3,7 @@ import { armageddonPower, naturalPopulationScale } from '@/data/calculations/for
 import { calculateAverageCrimsonHeartCharge, calculateFuryChange, calculateShieldAbsorption, calculateTimedSpellMultiplier, calculateTitanomachyMultiplier, isFuryPaused } from '@/data/calculations/formula-resources';
 import { SPECIAL_GENERATORS } from '@/data/production-data';
 import { worldMilestone } from '@/data/world-data/milestones';
+import type { Goal } from '@/types/goals.types';
 import type { ActiveSpell, AppActivity, Spell } from '@/types/world.types';
 import { decimal, decimalMax, decimalMin } from '@/utils/decimal';
 import { useOfflineProgressStore } from '../store-offline-progress/_useOfflineProgressStore';
@@ -45,18 +46,33 @@ const offlineSpell = (index: number): Spell => {
 	};
 };
 
+// Goal actions replace these arrays. Avoid rescanning the entire archive every frame.
+const goalCounts = new WeakMap<readonly Goal[], { habits: number; tasks: number }>();
+const countGoals = (goals: readonly Goal[]) => {
+	const cached = goalCounts.get(goals);
+	if (cached) return cached;
+	const counts = { habits: 0, tasks: 0 };
+	for (const goal of goals) {
+		if (goal.type === 'habit') counts.habits++;
+		if (goal.type === 'task') counts.tasks++;
+	}
+	goalCounts.set(goals, counts);
+	return counts;
+};
+
 // Read fresh snapshots after income, age changes and any focus rewards for this interval.
 const refreshUnlockState = () => {
 	const { resourceStore: resources } = useWorldStore.getState();
 	const { goals } = useProductivityStore.getState();
 	const stats = useStatsStore.getState();
 	const prestige = usePrestigeStore.getState();
-	const completed = [...goals.completed, ...goals.archived];
+	const completed = countGoals(goals.completed);
+	const archived = countGoals(goals.archived);
 	useProductionStore.getState().updateUnlockState({
 		milestone: worldMilestone({ resourceStore: resources }),
 		completedGoals: stats.totalGoalsCompleted,
-		completedHabits: completed.filter(goal => goal.type === 'habit').length,
-		completedTasks: completed.filter(goal => goal.type === 'task').length,
+		completedHabits: completed.habits + archived.habits,
+		completedTasks: completed.tasks + archived.tasks,
 		pomodoroMinutes: stats.pomodoroSeconds / 60,
 		pomodoroSessions: stats.pomodoroSessions,
 		population: resources.resources.population.toString(),
@@ -239,21 +255,16 @@ export const createOnlineTickSlice: OnlineProgressSlice<'tickWorld' | 'giveOffli
 			cyborgIncinerationEffect: special.incinerator.getCyborgEffect(),
 		});
 
-		resources.setResource('fury', nextFury);
-		resources.addResource('energy', energy);
-		resources.addResource('darkEnergy', darkEnergy, true);
-		resources.addResource('plasma', plasma, true);
-		resources.addResource('microQuarks', microQuarks, true);
-		resources.addResource('shards', shardBoost);
-		resources.addResource('chaosEnergy', chaosEnergy);
-		resources.addPopulation(naturalPopulationDelta, naturalDeaths);
+		resources.addResources({ energy, shards: shardBoost, chaosEnergy });
+		resources.addResources({ darkEnergy, plasma, microQuarks }, true);
+		if (!naturalPopulationDelta.eq(0)) resources.addPopulation(naturalPopulationDelta, naturalDeaths);
 		if (hostileDeaths.gt(0)) resources.addPopulation(hostileDeaths.neg(), hostileDeaths);
 
 		const previousAge = resources.dragon.ageDays;
 		const ageMultiplier = production.isEffectActive('fates-timer') || monuments.isMonumentActive('chronos') ? 2 : 1;
 		const ageDays = previousAge + (seconds * ageMultiplier * pomodoroMultiplier(production.levels, activity, 'age-boost').toNumber()) / WORLD_CONSTANTS.secondsPerDay;
 		const dragonDead = furyBand === 'supernova' || useWorldStore.getState().resourceStore.resources.population.lte(0);
-		resources.setDragon({ ageDays, stage: dragonStageForAge(ageDays), furyThreshold, maxFury });
+		resources.setDragon({ ageDays, stage: dragonStageForAge(ageDays), fury: nextFury, furyThreshold, maxFury });
 		if (dragonDead) triggerDragonDeath(useWorldStore.getState(), furyBand === 'supernova' ? 'fury' : 'population');
 		productivity.pomodoro.tick(seconds);
 
@@ -262,10 +273,10 @@ export const createOnlineTickSlice: OnlineProgressSlice<'tickWorld' | 'giveOffli
 		monuments.tickMonuments(seconds);
 		stats.recordResources(useWorldStore.getState().resourceStore.resources);
 		stats.refreshAchievements();
-		if (!reviveGraceActive) dragon.clearReviveGrace();
-		dragon.recordDragonAge(ageDays);
-		if (!paused) dragon.setAngerShields(nextShields);
-		if (!titanomachy || dragonDead) usePrestigeStore.getState().setTitanomachyActive(false);
+		if (dragon.reviveGraceUntil && !reviveGraceActive) dragon.clearReviveGrace();
+		if (ageDays > dragon.bestDragonAge) dragon.recordDragonAge(ageDays);
+		if (!paused && nextShields !== dragon.angerShields) dragon.setAngerShields(nextShields);
+		if (prestige.titanomachyActive && (!titanomachy || dragonDead)) usePrestigeStore.getState().setTitanomachyActive(false);
 		refreshUnlockState();
 		set({ lastTickAt: new Date().toISOString() });
 	};
