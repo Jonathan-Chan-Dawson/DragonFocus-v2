@@ -34,7 +34,7 @@ export function FocusCave({ plan, showHoard, milestone }: {
 	const charge = useProductionSpecialStore(state => Math.floor(100 * state.crimsonHeart.charge / state.crimsonHeart.getMaximumCharge()));
 	const pomodoro = useProductivityStore(state => state.pomodoro);
 	const mode = useWorldStore(state => state.optionsStore.gameMode);
-	const saved = !plan.initialPillar && pomodoro.lastSessionReward;
+	const { saved } = plan;
 	const activeSession = pomodoro.status !== 'idle';
 	if (activeSession) {
 		const resting = pomodoro.sessionMode === 'break';

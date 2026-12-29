@@ -38,6 +38,7 @@ export function useFocusPlan(initialPillar?: GoalArchetype) {
 	const goals = useProductivityStore(state => state.goals);
 	const pins = useProductivityStore(state => state.pomodoro.pinnedGoalIds);
 	const recent = useProductivityStore(state => state.pomodoro.focusHistory[0]);
+	const saved = useProductivityStore(state => !initialPillar && state.pomodoro.lastSessionReward);
 	const priorityId = useProductivityStore(state => state.surveys.activeSession.checkIn?.priorityGoalId);
 	const [selection, setSelection] = useState<{ id?: string; priorityId?: string }>({});
 	const choice = selection.priorityId === priorityId ? selection.id : undefined;
@@ -89,7 +90,8 @@ export function useFocusPlan(initialPillar?: GoalArchetype) {
 			</View>
 			<ShellIcon name={expanded ? 'up' : 'down'} size={17} color={colors.gold} />
 		</CuePressable>}
-		{!expanded && primary?.type === 'task' && <NextNote key={primary.id} task={primary} />}
+		{!expanded && primary?.type === 'task' && !(saved && recent?.goalIds.includes(primary.id)) &&
+			<NextNote key={primary.id} task={primary} />}
 		{expanded && <View style={styles.choices}>
 			<CuePressable accessibilityRole="button" style={styles.row} onPress={() => select('new')}>
 				<ShellIcon name="add" color={colors.gold} size={17} />
@@ -119,7 +121,7 @@ export function useFocusPlan(initialPillar?: GoalArchetype) {
 			{!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
 		</>}
 	</View>;
-	return { minutes, setMinutes, initialPillar, pillar, ordered, primary, detail, nextNote, selector, resolve, drafting: !primary && !!title.trim() };
+	return { minutes, setMinutes, initialPillar, saved, pillar, ordered, primary, detail, nextNote, selector, resolve, drafting: !primary && !!title.trim() };
 }
 
 const styles = StyleSheet.create({
