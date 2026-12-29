@@ -12,23 +12,23 @@ export const LAIR_TABS = [
 export const PRODUCTION_TABS = [
 	{ id: 'producers', label: 'Producers', unlockMilestone: 0.25, noticeId: 'producers' },
 	{ id: 'amplifiers', label: 'Amplifiers', unlockMilestone: 1, noticeId: 'amplifiers' },
-	{ id: 'goals', label: 'Goal Multipliers', unlockMilestone: 3, noticeId: 'goal-multipliers' },
+	{ id: 'goals', label: 'Goal Multipliers', short: 'Goals', unlockMilestone: 3, noticeId: 'goal-multipliers' },
 	{ id: 'special', label: 'Special', unlockMilestone: 5, noticeId: 'special-production', childNoticeIds: ['special-generation', 'incinerator', 'convertor'] },
 ] as const;
 
 export const SPECIAL_PRODUCTION_TABS = [
-	{ id: 'generation', label: 'Special Generation', unlockMilestone: 5, noticeId: 'special-generation' },
+	{ id: 'generation', label: 'Special Generation', short: 'Generation', unlockMilestone: 5, noticeId: 'special-generation' },
 	{ id: 'incinerator', label: 'Incinerator', unlockMilestone: 5, noticeId: 'incinerator' },
 	{ id: 'convertor', label: 'Convertor', unlockMilestone: 5, noticeId: 'convertor' },
 ] as const;
 
 export const UPGRADE_TABS = [
-	{ id: 'heart', label: 'Crimson Heart', unlockMilestone: 0.25, noticeId: 'crimson-heart' },
-	{ id: 'amplifier', label: 'Amplifier Efficiency', unlockMilestone: 1, noticeId: 'amplifier-efficiency' },
-	{ id: 'producer1', label: 'Producer Type I', unlockMilestone: 2, noticeId: 'producer-upgrades-one' },
-	{ id: 'producer2', label: 'Producer Type II', unlockMilestone: 2, noticeId: 'producer-upgrades-two' },
-	{ id: 'boosts', label: 'Boost Upgrades', unlockMilestone: 3, noticeId: 'boost-upgrades' },
-	{ id: 'evolution', label: 'Quantum & Evolution', unlockMilestone: 5, noticeId: 'quantum-evolution' },
+	{ id: 'heart', label: 'Crimson Heart', short: 'Heart', unlockMilestone: 0.25, noticeId: 'crimson-heart' },
+	{ id: 'amplifier', label: 'Amplifier Efficiency', short: 'Efficiency', unlockMilestone: 1, noticeId: 'amplifier-efficiency' },
+	{ id: 'producer1', label: 'Producer Type I', short: 'Type I', unlockMilestone: 2, noticeId: 'producer-upgrades-one' },
+	{ id: 'producer2', label: 'Producer Type II', short: 'Type II', unlockMilestone: 2, noticeId: 'producer-upgrades-two' },
+	{ id: 'boosts', label: 'Boost Upgrades', short: 'Boosts', unlockMilestone: 3, noticeId: 'boost-upgrades' },
+	{ id: 'evolution', label: 'Quantum & Evolution', short: 'Evolution', unlockMilestone: 5, noticeId: 'quantum-evolution' },
 ] as const;
 
 export const PRESTIGE_TABS = [

@@ -7,8 +7,8 @@ export const ARCHIVE_TABS = [
 ] as const;
 
 export const RECORD_TABS = [
-	{ id: 'achievements', label: 'Achievements', unlockMilestone: 1 },
-	{ id: 'statistics', label: 'Statistics', unlockMilestone: 1 },
+	{ id: 'achievements', label: 'Achievements', short: 'Awards', unlockMilestone: 1 },
+	{ id: 'statistics', label: 'Statistics', short: 'Stats', unlockMilestone: 1 },
 	{ id: 'pact', label: 'Pact', unlockMilestone: 2, noticeId: 'dragon-pact' },
 	{ id: 'graveyard', label: 'Graveyard', unlockMilestone: 3 },
 ] as const;

@@ -18,6 +18,7 @@ import { useWorldStore } from '@/store/store-world/_useWorldStore';
 import { useAppStore } from '@/store/useAppStore';
 import { formatDecimal } from '@/utils/decimal';
 import { ClickerList } from './ClickerList';
+import { formatFury } from './format-fury';
 import { DragonInsight } from './companion/DragonInsight';
 import { NightShift, RoostMemories } from './companion/Roost';
 import { useNexusLine } from './companion/useCompanion';
@@ -87,7 +88,7 @@ function DragonStage({ focused, showFury }: { focused: number; showFury: boolean
 			<View style={styles.row}>
 				<ShellIcon name={reward ? 'energy' : 'tap'} size={15} color={colors.gold} />
 				<Text accessibilityLiveRegion="polite" style={styles.hint}>
-					{reward ? '+' + formatDecimal(reward.energy) + ' Energy' + (showFury ? '   ·   +' + formatDecimal(reward.fury, 3) + ' Fury' : '') : 'Tap to gather Energy'}
+					{reward ? '+' + formatDecimal(reward.energy) + ' Energy' + (showFury ? '   ·   +' + formatFury(Number(reward.fury)) + ' Fury' : '') : 'Tap to gather Energy'}
 				</Text>
 			</View>
 		</View>
@@ -115,7 +116,7 @@ function Fury() {
 	const mood = useWorldStore(state => displayFuryStage(state.dragonStore.getFuryBand(), state.dragonStore.angerShields));
 	return <View style={styles.metric}>
 		<ProgressBar value={fury} max={threshold} color={colors.crimsonBright}
-			label={formatDecimal(fury, 1) + ' / ' + formatDecimal(threshold) + ' Fury · ' + mood} />
+			label={formatFury(fury) + ' / ' + formatDecimal(threshold) + ' Fury · ' + mood} />
 	</View>;
 }
 

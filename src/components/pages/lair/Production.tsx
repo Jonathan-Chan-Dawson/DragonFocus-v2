@@ -14,13 +14,12 @@ export function Production({ tab }: { tab: ProductionTab }) {
 	const goalMultiplier = useProductionStore(state => state.goalMultiplierStore.getProductionMultiplier());
 	if (tab === 'special') return <SpecialProduction />;
 	if (tab === 'goals') return <>
-		<DarkEnergyBalance detail={`×${formatDecimal(goalMultiplier)} from goals. Link an archetype to Amplifiers for 10 Dark Energy until Transcension.`} />
+		<DarkEnergyBalance detail={`Goals multiply output by ×${formatDecimal(goalMultiplier)}. Each link costs 10 Dark Energy and lasts until Transcension.`} />
 		<GoalMultiplierList />
 	</>;
 	const amplifier = tab === 'amplifiers';
 	return <>
 		<FleetSummary amplifier={amplifier} quantity={quantity} select={setQuantity} />
-		{amplifier && <DarkEnergyBalance detail="Reach level 5 on an Amplifier to reveal the next. Upgrade efficiency with Dark Energy." />}
 		<ItemList key={tab} items={amplifier ? AMPLIFIERS : PRODUCERS} quantity={quantity} />
 	</>;
 }

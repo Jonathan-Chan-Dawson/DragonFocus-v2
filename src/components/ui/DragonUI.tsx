@@ -6,10 +6,10 @@ import { appFonts, dragonTheme } from '@/constants/dragon-theme';
 import { milestoneLabel } from '@/data/world-data/milestones';
 import { PAGE_UNLOCK_NOTICE_BY_ID } from '@/data/world-data/page-unlocks';
 import { useAppStore } from '@/store/useAppStore';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { PropsWithChildren, ReactNode } from 'react';
-import { ScrollView, StyleSheet, Text, View, type LayoutRectangle, type StyleProp, type ViewStyle } from 'react-native';
-import Animated, { FadeIn, FadeInDown, LinearTransition, useReducedMotion, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
+import { StyleSheet, Text, View, useWindowDimensions, type StyleProp, type ViewStyle } from 'react-native';
+import Animated, { FadeInDown, LinearTransition, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 
 const { colors, radius, space } = dragonTheme;
 
@@ -101,33 +101,8 @@ export function TabStrip<T extends string>({ tabs: allTabs, value, onChange, mil
 	useEffect(() => {
 		if (noticesInitialized && currentUnlocked && currentNoticeId && !seenNoticeIds.includes(currentNoticeId)) dismissNotice(currentNoticeId);
 	}, [currentNoticeId, currentUnlocked, dismissNotice, noticesInitialized, seenNoticeIds]);
-	const scroll = useRef<ScrollView>(null);
-	const [offset, setOffset] = useState(0);
-	const reduced = useReducedMotion();
+	const { width, fontScale } = useWindowDimensions();
 	const [frameWidth, setFrameWidth] = useState(0);
-	const [contentWidth, setContentWidth] = useState(0);
-	const [positions, setPositions] = useState<Record<string, LayoutRectangle>>({});
-	const anchor = positions[value];
-	// Compare with the entire row so the arrows can disappear on resize.
-	const overflow = frameWidth > 0 && contentWidth > frameWidth + 1;
-	const width = overflow ? frameWidth - 2 * styles.pager.width : frameWidth;
-	const end = Math.max(0, contentWidth - width);
-	const canGoBack = offset > 1;
-	const canGoForward = width > 0 && offset < end - 1;
-	// Page to the first obscured label, keeping complete labels at both ends.
-	const frames = tabs.map(tab => positions[tab.id]).filter(Boolean);
-	const hasFullTab = frames.some(rect => rect.x >= offset - 2 && rect.x + rect.width <= offset + width + 2);
-	const move = (forward: boolean) => {
-		const next = frames.find(rect => rect.x + rect.width > offset + width + 1);
-		const previous = [...frames].reverse().find(rect => rect.x < offset - 1);
-		const x = forward ? Math.max(offset + 1, next?.x ?? end) : previous ? Math.min(offset - 1, previous.x + previous.width - width) : 0;
-		scroll.current?.scrollTo({ x: Math.max(0, Math.min(end, x)), animated: !reduced });
-	};
-	useEffect(() => {
-		if (!anchor || !width) return;
-		const x = Math.max(0, Math.min(end, anchor.x - (width - anchor.width) / 2));
-		scroll.current?.scrollTo({ x, animated: !reduced });
-	}, [anchor, end, reduced, width]);
 	const hasNotice = (tab: (typeof tabs)[number]) => {
 		const locked = milestone < (tab.unlockMilestone ?? 0);
 		const noticeIds = [tab.noticeId, ...(tab.childNoticeIds ?? [])].filter((id): id is string => Boolean(id));
@@ -138,57 +113,36 @@ export function TabStrip<T extends string>({ tabs: allTabs, value, onChange, mil
 		id: tab.id, label: tab.label, short: tab.short ?? tab.label, icon: tab.icon ?? 'grid', warning: hasNotice(tab),
 		lock: milestone < (tab.unlockMilestone ?? 0) ? milestoneLabel(tab.unlockMilestone ?? 0) : undefined,
 	}))} />;
+	// Keep every destination reachable without paging, including after text or window resizing.
+	const available = (frameWidth || width) / Math.max(1, fontScale);
+	const minWidth = Math.max(...tabs.map(tab => (tab.short ?? tab.label).length)) > 10 ? 98 : 78;
+	const capacity = Math.max(1, Math.floor(available / minWidth));
+	const columns = Math.ceil(tabs.length / Math.ceil(tabs.length / capacity)) || 1;
+	const cellWidth = available / columns;
 	return (
 		<View style={styles.tabFrame} onLayout={event => setFrameWidth(event.nativeEvent.layout.width)}>
-			{overflow && (
-				<CuePressable accessibilityRole="button" accessibilityLabel="Show previous tabs" disabled={!canGoBack}
-					style={styles.pager} onPress={() => move(false)}>
-					<ShellIcon name="left" size={18} color={canGoBack ? colors.gold : colors.lineStrong} />
-				</CuePressable>
-			)}
-			<ScrollView ref={scroll} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabStrip}
-				style={styles.tabViewport}
-				onContentSizeChange={setContentWidth}
-				scrollEventThrottle={32}
-				onScroll={event => setOffset(event.nativeEvent.contentOffset.x)}>
-				{tabs.map(tab => {
-					const locked = milestone < (tab.unlockMilestone ?? 0);
-					const selected = !locked && tab.id === value;
-					const rect = positions[tab.id];
-					const clipped = overflow && hasFullTab && rect && rect.width <= width &&
-						(rect.x < offset - 2 || rect.x + rect.width > offset + width + 2);
-					const warning = hasNotice(tab);
-					const unlock = milestoneLabel(tab.unlockMilestone ?? 0);
-					return (
-						<CuePressable cue="select" key={tab.id} disabled={locked}
-							accessibilityRole="tab" accessibilityState={{ selected, disabled: locked }}
-							accessibilityLabel={locked ? `${tab.label}, unlocks at milestone ${unlock}` : warning ? `${tab.label}, needs attention` : tab.label}
-							onLayout={event => {
-								const layout = event.nativeEvent.layout;
-								setPositions(previous => previous[tab.id]?.x === layout.x && previous[tab.id]?.width === layout.width
-									? previous : { ...previous, [tab.id]: layout });
-							}}
-							onPress={() => {
-								if (tab.noticeId) dismissNotice(tab.noticeId);
-								onChange(tab.id);
-							}}
-							pointerEvents={clipped ? 'none' : 'auto'}
-							style={({ pressed }) => [styles.tab, locked && styles.disabled, clipped && styles.offscreen, pressed && styles.pressed]}>
-							{locked && <ShellIcon name="lock" color={colors.muted} size={13} />}
-							<Text numberOfLines={1} style={[styles.tabLabel, selected && styles.tabLabelActive]}>{tab.label}</Text>
-							{locked && <Text style={styles.unlock}>M{unlock}</Text>}
-							{warning && <View style={styles.notice} />}
-							{selected && <Animated.View entering={FadeIn.duration(180)} style={styles.underline} />}
-						</CuePressable>
-					);
-				})}
-			</ScrollView>
-			{overflow && (
-				<CuePressable accessibilityRole="button" accessibilityLabel="Show more tabs" disabled={!canGoForward}
-					style={styles.pager} onPress={() => move(true)}>
-					<ShellIcon name="right" size={18} color={canGoForward ? colors.gold : colors.lineStrong} />
-				</CuePressable>
-			)}
+			{tabs.map(tab => {
+				const locked = milestone < (tab.unlockMilestone ?? 0);
+				const selected = !locked && tab.id === value;
+				const warning = hasNotice(tab);
+				const unlock = milestoneLabel(tab.unlockMilestone ?? 0);
+				const compact = cellWidth < tab.label.length * 7.4 + 12;
+				return (
+					<CuePressable cue="select" key={tab.id} disabled={locked}
+						accessibilityRole="tab" accessibilityState={{ selected, disabled: locked }}
+						accessibilityLabel={locked ? `${tab.label}, unlocks at milestone ${unlock}` : warning ? `${tab.label}, needs attention` : tab.label}
+						onPress={() => {
+							if (tab.noticeId) dismissNotice(tab.noticeId);
+							onChange(tab.id);
+						}}
+						style={({ pressed }) => [styles.tab, { width: `${100 / columns}%` }, locked && styles.disabled, pressed && styles.pressed]}>
+						<Text style={[styles.tabLabel, cellWidth < 110 && styles.tabSmall, selected && styles.tabLabelActive]}>{compact ? tab.short ?? tab.label : tab.label}</Text>
+						{locked && <View style={styles.tabLock}><ShellIcon name="lock" color={colors.muted} size={11} /><Text style={styles.unlock}>M{unlock}</Text></View>}
+						{warning && <View style={styles.notice} />}
+						{selected && <View style={styles.underline} />}
+					</CuePressable>
+				);
+			})}
 		</View>
 	);
 }
@@ -263,17 +217,15 @@ const styles = StyleSheet.create({
 	chipSelected: { backgroundColor: colors.goldSoft, borderColor: '#DAA463' },
 	chipText: { flexShrink: 1, textAlign: 'center', color: colors.muted, fontFamily: appFonts.medium, fontSize: 12 },
 	chipTextSelected: { color: colors.gold, fontFamily: appFonts.semibold },
-	tabFrame: { flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1, borderBottomColor: colors.line },
-	offscreen: { opacity: 0 },
-	tabViewport: { flex: 1, minWidth: 0 },
-	tabStrip: { flexGrow: 1, justifyContent: 'center', gap: 4 },
-	tab: { minHeight: 46, flexShrink: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, paddingHorizontal: 10, paddingVertical: 10 },
-	tabLabel: { fontFamily: appFonts.medium, fontSize: 13, color: colors.muted },
+	tabFrame: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', borderBottomWidth: 1, borderBottomColor: colors.line },
+	tab: { minHeight: 44, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 2, paddingVertical: 5 },
+	tabLabel: { textAlign: 'center', fontFamily: appFonts.medium, fontSize: 13, color: colors.muted },
+	tabSmall: { fontSize: 12 },
+	tabLock: { flexDirection: 'row', alignItems: 'center', gap: 3 },
 	tabLabelActive: { fontFamily: appFonts.semibold, color: colors.gold },
 	unlock: { color: colors.muted, fontFamily: appFonts.medium, fontSize: 10 },
-	notice: { width: 7, height: 7, backgroundColor: colors.gold, borderRadius: 4 },
+	notice: { position: 'absolute', top: 5, right: 5, width: 6, height: 6, backgroundColor: colors.gold, borderRadius: 4 },
 	underline: { position: 'absolute', bottom: 0, left: 8, right: 8, height: 3, borderRadius: 2, backgroundColor: colors.gold },
-	pager: { width: 36, minHeight: 46, alignItems: 'center', justifyContent: 'center' },
 	stat: { minWidth: 92, flex: 1, gap: 2 },
 	statLabel: { color: colors.muted, fontFamily: appFonts.medium, fontSize: 10, letterSpacing: 0.7, textTransform: 'uppercase' },
 	statValue: { color: colors.ink, fontFamily: appFonts.bold, fontSize: 15 },

@@ -86,7 +86,16 @@ test('Market shows the spells and extra resources granted by each bundle', () =>
 			world().resourceStore.setResource('shards', bundle.shardCost);
 			const before = special().spells.spellInventory.length;
 			const amount = bundle.resource && world().resourceStore.resources[bundle.resource];
-			assert.ok(special().blackMarket.purchaseFixedBundle(bundle.id));
+			let updates = 0;
+			const unsubscribe = stores.productionSpecial.subscribe((state, previous) => {
+				if (state.spells.spellInventory !== previous.spells.spellInventory) updates++;
+			});
+			try {
+				assert.ok(special().blackMarket.purchaseFixedBundle(bundle.id));
+			} finally {
+				unsubscribe();
+			}
+			assert.equal(updates, rewards.spells ? 1 : 0);
 			assert.equal(special().spells.spellInventory.length - before, rewards.spells);
 			assert.ok(world().resourceStore.resources.shards.eq(0));
 			if (amount) assert.ok(world().resourceStore.resources[bundle.resource].minus(amount).eq_tolerance(rewards.resource, 1e-10));

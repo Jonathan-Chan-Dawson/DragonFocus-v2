@@ -60,21 +60,21 @@ export function DragonAppScreen({ title, panel, children, scrollProps }: PropsWi
 	const tremor = useSharedValue(0);
 	const brightnessPulse = useSharedValue(0);
 	useEffect(() => {
-		if (!reduced && weatherEffects.tremors) tremor.value = withRepeat(withSequence(withTiming(-1, { duration: 90 }), withTiming(1, { duration: 90 }), withTiming(0, { duration: 90 })), -1);
+		if (focused && !reduced && weatherEffects.tremors) tremor.value = withRepeat(withSequence(withTiming(-1, { duration: 90 }), withTiming(1, { duration: 90 }), withTiming(0, { duration: 90 })), -1);
 		else {
 			cancelAnimation(tremor);
 			tremor.value = 0;
 		}
 		return () => cancelAnimation(tremor);
-	}, [reduced, tremor, weatherEffects.tremors]);
+	}, [focused, reduced, tremor, weatherEffects.tremors]);
 	useEffect(() => {
-		if (!reduced && weatherEffects.brightness) brightnessPulse.value = withRepeat(withSequence(withTiming(0.06, { duration: 1_800 }), withTiming(0, { duration: 1_800 })), -1);
+		if (focused && !reduced && weatherEffects.brightness) brightnessPulse.value = withRepeat(withSequence(withTiming(0.06, { duration: 1_800 }), withTiming(0, { duration: 1_800 })), -1);
 		else {
 			cancelAnimation(brightnessPulse);
 			brightnessPulse.value = 0;
 		}
 		return () => cancelAnimation(brightnessPulse);
-	}, [reduced, brightnessPulse, weatherEffects.brightness]);
+	}, [focused, reduced, brightnessPulse, weatherEffects.brightness]);
 	const tremorStyle = useAnimatedStyle(() => ({ transform: [{ translateX: tremor.value }] }));
 	const brightnessOverlayStyle = useAnimatedStyle(() => ({ opacity: Math.abs(brightness - 1) * 0.22 + brightnessPulse.value }));
 	const [menuOpen, setMenuOpen] = useState(false);
@@ -156,10 +156,11 @@ function DashboardHeader({ title, milestone, onMenu, onConfigure }: {
 	const { left, right } = useSafeAreaInsets();
 	const lockedIn = useWorldStore(state => state.optionsStore.gameMode === 'lock-in');
 	const compact = Math.min(width - left - right, 820) < 408 * Math.max(1, fontScale);
-	const energy = useWorldStore(state => formatDecimal(state.resourceStore.resources.energy, 2, 'short'));
-	const shards = useWorldStore(state => formatDecimal(state.resourceStore.resources.shards, 2, 'short'));
+	const focused = useIsFocused();
+	const energy = useWorldStore(state => focused && !lockedIn ? formatDecimal(state.resourceStore.resources.energy, 2, 'short') : '');
+	const shards = useWorldStore(state => focused && !lockedIn ? formatDecimal(state.resourceStore.resources.shards, 2, 'short') : '');
 	const next = MILESTONES.find(item => item.id > milestone);
-	const percent = useWorldStore(state => next ? discoveryProgress(state.resourceStore, next) : 100);
+	const percent = useWorldStore(state => focused && next ? discoveryProgress(state.resourceStore, next) : 100);
 	return (
 		<View style={styles.header}>
 			<View style={styles.headerInner}>
@@ -188,7 +189,7 @@ function DashboardHeader({ title, milestone, onMenu, onConfigure }: {
 					<ShellIcon name="sliders" color={colors.gold} size={15} />
 				</CuePressable>}
 			</View>
-			{!lockedIn && <View accessibilityRole="progressbar" accessibilityLabel="Progress toward next discovery"
+			{!lockedIn && <View accessibilityRole="progressbar" accessibilityLabel={next ? "Progress toward next discovery" : "All milestones reached"}
 				accessibilityValue={{ min: 0, max: 100, now: Math.round(percent) }} style={styles.track}>
 				<View style={{ width: `${percent}%`, height: 2, backgroundColor: colors.gold }} />
 			</View>}

@@ -4,11 +4,15 @@ import { ActionButton, Card, Chip, EmptyState, SectionTitle, TabStrip, uiStyles 
 import { canPayToCalm } from '@/data/calculations/formula-resources';
 import { SPECIAL_GENERATORS } from '@/data/production-data';
 import { worldMilestone } from '@/data/world-data/milestones';
+import { usePrestigeStore } from '@/store/store-prestige/_usePrestigeStore';
+import { useProductionStore } from '@/store/store-production/_useProductionStore';
 import { useProductionSpecialStore } from '@/store/store-production-special/_useProductionSpecialStore';
 import type { SpellConversionMode } from '@/store/store-production-special/createConvertorSlice';
 import { useWorldStore } from '@/store/store-world/_useWorldStore';
 import { decimal, formatDecimal } from '@/utils/decimal';
-import { SPELL_SIZES } from '@/data/world-data/spells';
+import type { ResourceAmounts } from '@/types/resources.types';
+import { LairPurchaseButton, formatPurchaseCosts, missingPurchaseCosts } from './LairPurchaseButton';
+import { validSpellTrade } from './spell-trade';
 import { useState } from 'react';
 import { Text, TextInput, View } from 'react-native';
 import { useShallow } from 'zustand/react/shallow';
@@ -36,59 +40,106 @@ export function SpecialProduction() {
 function Incinerator() {
 	const incinerator = useProductionSpecialStore(state => state.incinerator);
 	const population = useWorldStore(state => state.populationStore);
+	const completed = usePrestigeStore(state => state.completedApocalypses);
+	const levels = usePrestigeStore(state => state.apocalypseLevels);
+	const ready = completed.includes('invasion') || completed.includes('reincarnation');
+	const hasUpgrade = (type: 'invasion' | 'freeze' | 'wrath') => completed.includes(type) && levels[type] >= 1;
+	const seconds = Math.min(1800, incinerator.level * 1800 - incinerator.fuelSeconds);
+	const commonUnlock = { plasma: decimal(1e9), darkPlasma: decimal(10_000) };
+	const commonUse = { plasma: decimal(50e6), quarks: decimal(5) };
 	return (
 		<>
 			<Card accent="crimson">
-				<SectionTitle title="Primordial Incinerator" detail={`Level ${incinerator.level} · ${formatDuration(incinerator.fuelSeconds)} fuel`} />
-				<Text style={uiStyles.body}>
-					Zombie effect ×{incinerator.getZombieEffect().toFixed(2)} · Cyborg effect ×{incinerator.getCyborgEffect().toFixed(2)}
-				</Text>
-				<View style={uiStyles.wrap}>
-					{!incinerator.unlocked ?
-						<ActionButton cue="purchase" label="Unlock" onPress={incinerator.unlock} />
-					:	<>
-							<ActionButton cue="purchase" label="Fuel 30 min" onPress={() => incinerator.fuel(30)} />
-							<ActionButton cue="purchase" tone="secondary" label="Upgrade" onPress={incinerator.upgrade} />
-						</>
-					}
-				</View>
+				<SectionTitle title="Primordial Incinerator" detail={incinerator.unlocked ? `Level ${incinerator.level} · ${formatDuration(incinerator.fuelSeconds)} fuel` : 'Burn Plasma to fight zombies and cyborgs.'} />
+				{!incinerator.unlocked ?
+					<PaidAction title="Unlock" costs={{ plasma: decimal(100_000) }} requirement={!ready && 'Unlock Reincarnation or Invasion in Armageddon.'} onPress={incinerator.unlock} />
+				: <>
+					<Text style={uiStyles.body}>Zombie effect ×{incinerator.getZombieEffect().toFixed(2)} · Cyborg effect ×{incinerator.getCyborgEffect().toFixed(2)}</Text>
+					{seconds > 60 ?
+						<PaidAction title="Fuel" detail={`Add ${formatDuration(seconds)}`} costs={{ plasma: decimal(1.5).pow(incinerator.level).times(seconds / 60) }} onPress={() => incinerator.fuel(30)} />
+					: <Text style={uiStyles.muted}>Fuel topped up</Text>}
+					<PaidAction title="Upgrade" costs={{ darkPlasma: decimal(200).times(decimal(2).pow(incinerator.level - 1)) }} onPress={incinerator.upgrade} />
+				</>}
 			</Card>
 			<Card>
 				<SectionTitle title="Population threats" detail={`Zombies ${formatDecimal(population.zombies)} · Cyborgs ${formatDecimal(population.cyborgs)}`} />
-				<View style={styles.itemList}>
-					<Ability title="Plasma Nuke" unlocked={incinerator.nukeUnlocked} onUnlock={incinerator.unlockNuke} onUse={incinerator.useNuke} />
-					<Ability title="Cyber Hack" unlocked={incinerator.cyberHackUnlocked} onUnlock={incinerator.unlockCyberHack} onUse={incinerator.useCyberHack} />
-					<Ability title="Angry Virus" unlocked={incinerator.angryVirusUnlocked} onUnlock={incinerator.unlockAngryVirus} onUse={incinerator.useAngryVirus} />
-				</View>
+				<PaidAction title="Plasma Nuke" unlocked={incinerator.nukeUnlocked} detail="Reduces population, zombies and cyborgs."
+					requirement={!incinerator.unlocked ? 'Unlock the Incinerator first.' : !hasUpgrade('freeze') && 'Requires Freeze Apocalypse level 1.'}
+					costs={incinerator.nukeUnlocked ? { plasma: decimal(5e6).times(decimal(5).pow(incinerator.nukeLevel - 1)), quarks: decimal(5) } : { plasma: decimal(10e6), darkPlasma: decimal(1000) }}
+					onPress={incinerator.nukeUnlocked ? incinerator.useNuke : incinerator.unlockNuke} />
+				<PaidAction title="Cyber Hack" unlocked={incinerator.cyberHackUnlocked} detail="Reduces cyborgs."
+					requirement={!hasUpgrade('invasion') && 'Requires Invasion Apocalypse level 1.'} costs={incinerator.cyberHackUnlocked ? commonUse : commonUnlock}
+					onPress={incinerator.cyberHackUnlocked ? incinerator.useCyberHack : incinerator.unlockCyberHack} />
+				<PaidAction title="Angry Virus" unlocked={incinerator.angryVirusUnlocked} detail="Reduces population and zombies."
+					requirement={!hasUpgrade('wrath') && 'Requires Wrath Apocalypse level 1.'} costs={incinerator.angryVirusUnlocked ? commonUse : commonUnlock}
+					onPress={incinerator.angryVirusUnlocked ? incinerator.useAngryVirus : incinerator.unlockAngryVirus} />
 			</Card>
 		</>
 	);
 }
-function Ability({ title, unlocked, onUnlock, onUse }: { title: string; unlocked: boolean; onUnlock: () => boolean; onUse: () => boolean }) {
+function PaidAction({ title, unlocked, costs, requirement, detail, onPress }: {
+	title: string;
+	unlocked?: boolean;
+	costs: Partial<ResourceAmounts>;
+	requirement?: string | false;
+	detail?: string;
+	onPress: () => boolean;
+}) {
+	const resources = useWorldStore(state => state.resourceStore.resources);
+	const missing = missingPurchaseCosts(costs, resources);
+	if (!unlocked && requirement) missing.unshift(requirement);
 	return (
 		<View style={styles.ability}>
-			<Text style={styles.itemName}>{title}</Text>
-			<ActionButton cue={unlocked ? 'select' : 'purchase'} compact tone={unlocked ? 'danger' : 'quiet'} label={unlocked ? 'Activate' : 'Unlock'} onPress={unlocked ? onUse : onUnlock} />
+			<View style={styles.itemCopy}>
+				{unlocked !== undefined && <Text style={styles.itemName}>{title}</Text>}
+				{detail && <Text style={uiStyles.muted}>{detail}</Text>}
+				{!unlocked && requirement && <Text style={uiStyles.muted}>{requirement}</Text>}
+				<Text style={uiStyles.body}>{formatPurchaseCosts(costs)}</Text>
+			</View>
+			{unlocked ? <ActionButton compact tone="danger" accessibilityLabel={`Activate ${title}`} disabled={missing.length > 0} label="Activate" onPress={onPress} />
+			: <LairPurchaseButton compact itemName={unlocked === false ? title : 'Primordial Incinerator'} label={unlocked === false ? 'Unlock' : title} disabled={missing.length > 0} missing={missing} onPress={onPress} />}
 		</View>
 	);
 }
 
 function Convertor() {
+	const effects = useProductionStore(state => state.effects);
+	const resources = useWorldStore(state => state.resourceStore.resources);
 	const canReduceFury = useWorldStore(state => canPayToCalm(state.optionsStore.gameMode));
 	const { converter, spellInventory } = useProductionSpecialStore(useShallow(state => ({ converter: state.convertor, spellInventory: state.spells.spellInventory })));
 	const { ageDays, bestDragonAge } = useWorldStore(useShallow(state => ({ ageDays: state.resourceStore.dragon.ageDays, bestDragonAge: state.dragonStore.bestDragonAge })));
 	const [darkPlasmaAmount, setDarkPlasmaAmount] = useState('1');
 	const [spellMode, setSpellMode] = useState<SpellConversionMode>('next-size');
 	const [selectedSpellIds, setSelectedSpellIds] = useState<string[]>([]);
+	if (!effects['primordial-converter']) {
+		const cost = formatPurchaseCosts(useProductionStore.getState().getCosts('primordial-converter', 1));
+		return <Card accent="violet">
+			<SectionTitle title="The Convertor" detail="Exchange resources and combine spells." />
+			<Text style={uiStyles.body}>In Prestige → Armageddon, {effects['signal-chaos'] ? '' : 'buy Signal Chaos, then '}buy the Primordial Converter for {cost}.</Text>
+		</Card>;
+	}
+	const amount = Number(darkPlasmaAmount.trim().replace(',', '.'));
+	const hasQuark = resources.quarks.gte(1);
+	const amountIssue = !Number.isFinite(amount) || amount <= 0 ? 'Enter an amount above zero.'
+		: resources.darkPlasma.lt(amount) ? 'Not enough Dark Plasma.' : !hasQuark ? 'Requires 1 Quark.' : '';
+	const selected = spellInventory.filter(spell => selectedSpellIds.includes(spell.id));
+	const validSelection = selected.length === selectedSpellIds.length && validSpellTrade(spellMode, selected);
 	const erosUses = converter.erosConversionDate === new Date().toISOString().slice(0, 10) ? converter.erosConversionsToday : 0;
 	const erosPlasmaCost = decimal(4).pow(erosUses);
 	const agePlasmaCost = decimal(4).pow(Math.floor(ageDays));
+	const furyIssue = !canReduceFury ? 'Paid Fury reduction is unavailable in this mode.'
+		: !effects['eros-monument'] ? 'Buy Primordial Eros in Armageddon.'
+		: resources.fury.lte(0) ? 'Fury is already zero.'
+		: missingPurchaseCosts({ quarks: decimal(5), plasma: erosPlasmaCost }, resources).join(' · ');
+	const ageIssue = !effects['chronos-monument'] ? 'Buy Primordial Chronos in Armageddon.'
+		: ageDays >= bestDragonAge ? 'Already at your best age.'
+		: missingPurchaseCosts({ quarks: decimal(10), plasma: agePlasmaCost }, resources).join(' · ');
 	const spellModeCopy: Record<SpellConversionMode, string> = {
-		'next-size': '3 same-type spells → 1 next size (up to Titanic)',
+		'next-size': '3 matching non-Mega spells below Titanic → 1 next size',
 		mega: 'All 6 different types at one size → 1 Mega spell',
-		'next-mega-size': '3 same-type Mega spells → 1 next-size Mega',
-		split: '1 spell → 2 spells of the next smaller size',
-		'divine-upgrade': 'Divine I → Impossible or Divine II → Infinity',
+		'next-mega-size': '3 matching Mega spells below Infinity → 1 next-size Mega',
+		split: '1 spell above Small → 2 of the next smaller size',
+		'divine-upgrade': 'Non-Mega Divine I → Impossible or Divine II → Infinity',
 	};
 	const toggleSpell = (id: string) => setSelectedSpellIds(current => current.includes(id) ? current.filter(selected => selected !== id) : [...current, id]);
 	const convertSelectedSpells = () => {
@@ -97,37 +148,41 @@ function Convertor() {
 	return (
 		<View style={styles.itemList}>
 			<Card accent="violet">
-				<SectionTitle title="The Convertor" detail="The Primordial Convertor trades resources and spells. Trades don’t count toward milestones or reset rewards." />
+				<SectionTitle title="The Convertor" detail="Trades don’t count toward milestones or reset rewards." />
+				<Text style={uiStyles.body}>{formatDecimal(resources.quarks)} Quarks · {formatDecimal(resources.shards)} Shards · {formatDecimal(resources.microQuarks)} Micro-Quarks</Text>
+				<Text style={uiStyles.body}>{formatDecimal(resources.darkPlasma)} Dark Plasma · {formatDecimal(resources.plasma)} Plasma</Text>
 			</Card>
 			<Card>
 				<SectionTitle title="Dark Plasma → Dark Energy" detail="Spend 1 Quark per trade. Each Dark Plasma gives 100 Dark Energy." />
 				<View style={styles.converterInputRow}>
-					<TextInput value={darkPlasmaAmount} onChangeText={setDarkPlasmaAmount} keyboardType="decimal-pad" style={styles.converterInput} />
+					<TextInput accessibilityLabel="Dark Plasma amount" value={darkPlasmaAmount} onChangeText={setDarkPlasmaAmount} keyboardType="decimal-pad" style={styles.converterInput} />
 					<Text style={uiStyles.body}>Dark Plasma</Text>
-					<ActionButton compact label="Convert" onPress={() => converter.convertDarkPlasmaToDarkEnergy(Number(darkPlasmaAmount))} />
+					<ActionButton compact label="Convert" accessibilityLabel="Convert Dark Plasma to Dark Energy" disabled={Boolean(amountIssue)} onPress={() => converter.convertDarkPlasmaToDarkEnergy(amount)} />
 				</View>
+				<Text style={uiStyles.muted}>{amountIssue || `Receive ${formatDecimal(decimal(amount).times(100))} Dark Energy`}</Text>
 			</Card>
 			<Card>
 				<SectionTitle title="Quark exchange" />
-				<View style={styles.ability}><Text style={styles.itemName}>1 Quark → 10K Micro-Quarks</Text><ActionButton compact label="Convert" onPress={converter.convertQuarkToMicroQuarks} /></View>
-				<View style={styles.ability}><Text style={styles.itemName}>1 Shard + 1M Micro-Quarks → 1 Quark</Text><ActionButton compact label="Convert" onPress={converter.convertMicroQuarksToQuark} /></View>
+				<View style={styles.ability}><Text style={[styles.itemName, styles.itemCopy]}>1 Quark → 10K Micro-Quarks</Text><ActionButton compact label="Convert" accessibilityLabel="Convert Quark to Micro-Quarks" disabled={!hasQuark} onPress={converter.convertQuarkToMicroQuarks} /></View>
+				<View style={styles.ability}><Text style={[styles.itemName, styles.itemCopy]}>1 Shard + 1M Micro-Quarks → 1 Quark</Text><ActionButton compact label="Convert" accessibilityLabel="Convert Shard and Micro-Quarks to Quark" disabled={resources.shards.lt(1) || resources.microQuarks.lt(1_000_000)} onPress={converter.convertMicroQuarksToQuark} /></View>
 			</Card>
 			<Card>
 				<SectionTitle title="Spell Conversion Mode" detail={`${spellModeCopy[spellMode]} · 1 Quark per conversion`} />
 				<View style={uiStyles.wrap}>{(Object.keys(spellModeCopy) as SpellConversionMode[]).map(mode => <Chip key={mode} label={modeCopyLabel(mode)} selected={spellMode === mode} onPress={() => { setSpellMode(mode); setSelectedSpellIds([]); }} />)}</View>
 				{spellInventory.length ?
-					<View style={uiStyles.wrap}>{spellInventory.map(spell => <Chip key={spell.id} label={`${spell.name} · ${SPELL_SIZES[spell.size - 1]?.name ?? spell.size}`} selected={selectedSpellIds.includes(spell.id)} onPress={() => toggleSpell(spell.id)} />)}</View>
+					<View style={uiStyles.wrap}>{spellInventory.map(spell => <Chip key={spell.id} label={spell.name} selected={selectedSpellIds.includes(spell.id)} onPress={() => toggleSpell(spell.id)} />)}</View>
 				:	<EmptyState icon="backpack" title="No spells in the backpack" description="Create or earn spells before using spell conversion." />}
-				<ActionButton label={`Convert selected (${selectedSpellIds.length})`} disabled={!selectedSpellIds.length} onPress={convertSelectedSpells} />
+				{spellInventory.length > 0 && <ActionButton label={`Convert selected (${selected.length})`} disabled={!hasQuark || !validSelection} onPress={convertSelectedSpells} />}
 			</Card>
 			<Card accent="gold">
-				<SectionTitle title="Eros Conversion" detail="Requires Eros · 5 Quarks + Plasma → -1 Fury. The Plasma cost quadruples with each use today." />
-				<View style={styles.ability}><Text style={styles.itemName}>Cost this day: {formatDecimal(erosPlasmaCost)} Plasma</Text><ActionButton compact disabled={!canReduceFury} label="Reduce Fury" onPress={converter.convertPlasmaToFury} /></View>
-				<Text style={uiStyles.muted}>{canReduceFury ? 'Used today · ' + erosUses + '. Conversion cannot create shields.' : 'Paid Fury reduction is unavailable in this mode.'}</Text>
+				<SectionTitle title="Eros Conversion" detail="Reduce Fury by 1. The Plasma cost quadruples with each use today." />
+				<View style={styles.ability}><Text style={[styles.itemName, styles.itemCopy]}>5 Quarks · {formatDecimal(erosPlasmaCost)} Plasma</Text><ActionButton compact disabled={Boolean(furyIssue)} label="Reduce Fury" onPress={converter.convertPlasmaToFury} /></View>
+				<Text style={uiStyles.muted}>{furyIssue || `Used today · ${erosUses}. Conversion cannot create shields.`}</Text>
 			</Card>
 			<Card accent="blue">
-				<SectionTitle title="Chronos Conversion" detail="With Chronos, spend 10 Quarks and Plasma to gain a day, up to your best age. The Plasma cost quadruples each day of age." />
-				<View style={styles.ability}><Text style={styles.itemName}>Cost now: {formatDecimal(agePlasmaCost)} Plasma · Age {formatDecimal(ageDays)} / {formatDecimal(bestDragonAge)}</Text><ActionButton compact label="Advance Age" disabled={ageDays >= bestDragonAge} onPress={converter.convertPlasmaToAge} /></View>
+				<SectionTitle title="Chronos Conversion" detail="Gain a day, up to your best age. The Plasma cost quadruples each day of age." />
+				<View style={styles.ability}><Text style={[styles.itemName, styles.itemCopy]}>10 Quarks · {formatDecimal(agePlasmaCost)} Plasma</Text><ActionButton compact label="Advance Age" disabled={Boolean(ageIssue)} onPress={converter.convertPlasmaToAge} /></View>
+				<Text style={uiStyles.muted}>{ageIssue || `Age ${formatDecimal(ageDays)} / ${formatDecimal(bestDragonAge)}`}</Text>
 			</Card>
 		</View>
 	);

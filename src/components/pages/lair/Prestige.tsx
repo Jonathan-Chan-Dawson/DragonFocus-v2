@@ -43,7 +43,7 @@ export function Prestige({ tab }: { tab: PrestigeTab }) {
 			rerollPantheon: state.rerollPantheon,
 		})),
 	);
-	const production = useProductionStore(useShallow(state => ({ levels: state.levels, isItemUnlocked: state.isItemUnlocked, isEffectActive: state.isEffectActive, purchase: state.purchase })));
+	const production = useProductionStore(useShallow(state => ({ levels: state.levels, isItemUnlocked: state.isItemUnlocked, effects: state.effects, purchase: state.purchase })));
 	const darkPlasma = useWorldStore(state => state.resourceStore.resources.darkPlasma);
 	const pantheonChoices = (kind: 'deity' | 'titan') => {
 		const catalogue = kind === 'deity' ? DEITIES : TITANS;
@@ -70,8 +70,17 @@ export function Prestige({ tab }: { tab: PrestigeTab }) {
 		}
 		return quantity === 1 && TITANS.some(item => item.id === itemId) ? prestige.unlockTitan(itemId) : production.purchase(itemId, quantity);
 	};
-	const canBeginTitanomachy = production.isEffectActive('chaos-awakened') && !prestige.tartarusActive && (production.levels.zeus ?? 0) > 0 && (production.levels.kronos ?? 0) > 0;
-	const canOpenTartarus = production.isEffectActive('tartarus-unlocked') && (production.levels.kronos ?? 0) > 0;
+	const needsKronos = (production.levels.kronos ?? 0) <= 0;
+	const titanomachyNeeds = [
+		!production.effects['chaos-awakened'] && 'Buy Awaken Chaos in Transcension',
+		(production.levels.zeus ?? 0) <= 0 && 'Summon Zeus',
+		needsKronos && 'Summon Kronos',
+		prestige.tartarusActive && 'Seal Tartarus',
+	].filter(Boolean);
+	const tartarusNeeds = [
+		!production.effects['tartarus-unlocked'] && 'Buy Tartarus in Transcension',
+		needsKronos && 'Summon Kronos',
+	].filter(Boolean);
 	return (
 		<>
 			{tab === 'armageddon' ?
@@ -90,16 +99,18 @@ export function Prestige({ tab }: { tab: PrestigeTab }) {
 				</>
 			: tab === 'respec' ?
 				<RespecMonolith />
-			:	<Card accent="violet">
-					<SectionTitle title="Titanomachy & Tartarus" detail="A dangerous accord between Olympians and Titans." />
-					<Text style={uiStyles.body}>
-						Titanomachy: {prestige.titanomachyActive ? 'active' : 'inactive'} · Tartarus: {prestige.tartarusActive ? 'open' : 'sealed'}
-					</Text>
-					<View style={uiStyles.wrap}>
-						<ActionButton disabled={!prestige.titanomachyActive && !canBeginTitanomachy} label={prestige.titanomachyActive ? 'End Titanomachy' : canBeginTitanomachy ? 'Begin Titanomachy' : 'Titanomachy requirements unmet'} onPress={() => prestige.setTitanomachyActive(!prestige.titanomachyActive)} />
-						<ActionButton disabled={!prestige.tartarusActive && !canOpenTartarus} tone="danger" label={prestige.tartarusActive ? 'Seal Tartarus' : canOpenTartarus ? 'Open Tartarus' : 'Tartarus unavailable'} onPress={() => prestige.setTartarusActive(!prestige.tartarusActive)} />
-					</View>
-				</Card>
+			:	<>
+					<Card accent="violet">
+						<SectionTitle title={prestige.titanomachyActive ? 'Titanomachy · Active' : 'Titanomachy'} detail="As your dragon ages, production rises and Fury changes faster." />
+						{!prestige.titanomachyActive && titanomachyNeeds.length > 0 && <Text style={uiStyles.body}>{titanomachyNeeds.join(' · ')}</Text>}
+						<ActionButton disabled={!prestige.titanomachyActive && titanomachyNeeds.length > 0} label={prestige.titanomachyActive ? 'End Titanomachy' : 'Begin Titanomachy'} onPress={() => prestige.setTitanomachyActive(!prestige.titanomachyActive)} />
+					</Card>
+					<Card>
+						<SectionTitle title={prestige.tartarusActive ? 'Tartarus · Open' : 'Tartarus · Sealed'} detail="Opening Tartarus ends Titanomachy and stops Kronos from weakening Zeus." />
+						{!prestige.tartarusActive && tartarusNeeds.length > 0 && <Text style={uiStyles.body}>{tartarusNeeds.join(' · ')}</Text>}
+						<ActionButton disabled={!prestige.tartarusActive && tartarusNeeds.length > 0} tone="danger" label={prestige.tartarusActive ? 'Seal Tartarus' : 'Open Tartarus'} onPress={() => prestige.setTartarusActive(!prestige.tartarusActive)} />
+					</Card>
+				</>
 			}
 		</>
 	);
@@ -158,16 +169,27 @@ function Armageddon() {
 				{apocalypseTypes.map(type => {
 					const unlocked = prestige.completedApocalypses.includes(type);
 					const requirements = APOCALYPSE_GOAL_REQUIREMENTS[type] ?? [];
+					const selected = prestige.selectedApocalypse === type;
+					const level = prestige.apocalypseLevels[type];
+					const base = decimal(type === 'sacrifice' ? 5 : 25);
+					const upgrade = { darkPlasma: base.times(base.pow(level)) };
+					const lifetimePlasma = decimal(10_000).times(decimal(100).pow(level));
+					const needsPlasma = type !== 'sacrifice' && resources.totalAllTime.plasma.lt(lifetimePlasma);
+					const missing = missingPurchaseCosts(upgrade, resources.resources);
+					if (needsPlasma) missing.unshift(`Earn ${formatDecimal(lifetimePlasma)} lifetime Plasma.`);
 					return (
 					<View key={type} style={styles.ability}>
 						<View style={styles.itemCopy}>
 							<Text style={styles.itemName}>{apocalypseNames[type]}</Text>
 							<Text style={uiStyles.muted}>Level {prestige.apocalypseLevels[type]}{type === 'sacrifice' && prestige.apocalypseLevels[type] === 1 ? ' · Automatic base level' : ''}</Text>
 							{requirements.length ? <Text style={styles.metric}>{requirements.map(archetype => `${GOAL_ARCHETYPE_COPY[archetype].name} L${goalLevels[archetype]}`).join(' + ')}</Text> : null}
+							{selected && unlocked && <Text style={uiStyles.muted}>{needsPlasma ? missing[0] : formatPurchaseCosts(upgrade)}</Text>}
 						</View>
 						{!unlocked ?
 							<LairPurchaseButton compact label={`Unlock · ${formatDecimal(unlockCost)} Plasma`} disabled={plasma.lt(unlockCost)} missing={plasma.lt(unlockCost) ? [`Need ${formatDecimal(unlockCost.minus(plasma))} more Plasma.`] : []} onPress={() => prestige.unlockApocalypse(type)} />
-						: <ActionButton cue={prestige.selectedApocalypse === type ? 'purchase' : 'select'} compact tone={prestige.selectedApocalypse === type ? 'primary' : 'quiet'} label={prestige.selectedApocalypse === type ? 'Upgrade' : 'Select'} onPress={() => (prestige.selectedApocalypse === type ? prestige.upgradeApocalypse(type) : prestige.setSelectedApocalypse(type))} />}
+						: selected ?
+							<LairPurchaseButton compact itemName={apocalypseNames[type]} label="Upgrade" disabled={missing.length > 0} missing={missing} onPress={() => prestige.upgradeApocalypse(type)} />
+						: <ActionButton cue="select" compact tone="quiet" label="Select" onPress={() => prestige.setSelectedApocalypse(type)} />}
 					</View>
 				);})}
 			</Card>
@@ -178,18 +200,32 @@ function Armageddon() {
 }
 function MonumentBars() {
 	const store = useProductionSpecialStore(state => state.monuments);
+	const effects = useProductionStore(state => state.effects);
+	const resources = useWorldStore(state => state.resourceStore.resources);
+	const owned = FUELABLE_MONUMENT_IDS.filter(id => effects[`${id}-monument`]);
+	if (!owned.length) return null;
 	return (
 		<Card accent="gold">
 			<SectionTitle title="Primordial shrines" detail="Fuel a shrine to keep its bonus active." />
-			{FUELABLE_MONUMENT_IDS.map(id => (
+			{owned.map(id => {
+				const capacity = store.getFuelCapacitySeconds(id);
+				const remaining = capacity - store.fuelSeconds[id];
+				const minutes = Math.min(30, Math.floor(remaining / 60));
+				const cost = store.getFuelCost(id, minutes);
+				const token = id === 'ananke' ? 'shards' : 'quarks';
+				const missing = missingPurchaseCosts({ plasma: cost, [token]: decimal(1) }, resources);
+				const name = id[0].toUpperCase() + id.slice(1);
+				return (
 				<View key={id} style={styles.monument}>
-					<View style={{ flex: 1 }}>
-						<Text style={styles.itemName}>{id}</Text>
-						<ProgressBar value={store.fuelSeconds[id]} max={store.getFuelCapacitySeconds(id)} color={colors.gold} label={`Level ${store.upgradeLevels[id]} · ${formatDuration(store.fuelSeconds[id])}`} />
+					<View style={styles.itemCopy}>
+						<Text style={styles.itemName}>{name}</Text>
+						<ProgressBar value={store.fuelSeconds[id]} max={capacity} color={colors.gold} label={`Level ${store.upgradeLevels[id]} · ${formatDuration(store.fuelSeconds[id])}`} />
+						{remaining > 60 && <Text style={uiStyles.muted}>{formatDecimal(cost)} Plasma · 1 {token === 'shards' ? 'Shard' : 'Quark'}</Text>}
 					</View>
-					<ActionButton cue="purchase" compact label="Fuel" onPress={() => store.fuelMonument(id)} />
+					{remaining <= 60 ? <Text style={uiStyles.muted}>Topped up</Text>
+					: <LairPurchaseButton compact itemName={name} label={`Fuel ${minutes}m`} disabled={missing.length > 0} missing={missing} onPress={() => store.fuelMonument(id)} />}
 				</View>
-			))}
+			);})}
 		</Card>
 	);
 }
@@ -257,12 +293,14 @@ function RespecMonolith() {
 	})));
 	const resources = useWorldStore(state => state.resourceStore.resources);
 	const apocalypseProgress = Object.entries(prestige.apocalypseLevels).some(([type, level]) => level > (type === 'sacrifice' ? 1 : 0));
+	const canUnlock = production.effects['titan-pantheon'];
+	const visiblePowers = RESPEC_POWERS.filter(item => canUnlock || (production.levels[item.id] ?? 0) > 0);
 	return (
 		<View style={styles.itemList}>
 			<Card accent="violet">
-				<SectionTitle title="Respec Monolith" detail="Unlock a refund once. You can use it again for free." />
+				<SectionTitle title="Respec Monolith" detail={canUnlock ? 'Unlock each refund once and reuse it for free.' : 'Buy Gaia’s Titan Pantheon in Transcension to unlock refund powers.'} />
 			</Card>
-			{RESPEC_POWERS.map(item => {
+			{visiblePowers.map(item => {
 				const unlocked = (production.levels[item.id] ?? 0) > 0;
 				const costs = production.getCosts(item.id, 1);
 				const missing = missingPurchaseCosts(costs, resources);
@@ -283,10 +321,12 @@ function RespecMonolith() {
 				};
 				return (
 					<Card key={item.id}>
-						<SectionTitle action={<ItemIcon id={item.id} />} title={item.name} detail={item.description} />
+						<SectionTitle action={<ItemIcon id={item.id} />} title={item.name.replace(/^Respec /, '')} detail={item.description} />
 						{unlocked ?
-							<ActionButton tone="secondary" disabled={!canPerform} label={canPerform ? 'Respec now' : 'Nothing eligible to respec'} onPress={perform} />
+							canPerform ? <ActionButton tone="secondary" accessibilityLabel={item.name} label="Reset and refund" onPress={perform} />
+							: <Text style={uiStyles.muted}>Nothing to refund</Text>
 						: <LairPurchaseButton
+							itemName={item.name}
 							label={`Unlock · ${formatPurchaseCosts(costs) || 'Free'}`}
 							disabled={!production.canPurchase(item.id) || missing.length > 0}
 							missing={missing}

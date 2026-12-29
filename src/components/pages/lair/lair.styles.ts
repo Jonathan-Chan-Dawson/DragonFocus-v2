@@ -36,10 +36,8 @@ export const styles = StyleSheet.create({
 	ability: { minHeight: 52, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: space.md, borderTopWidth: 1, borderTopColor: colors.line, paddingTop: space.sm },
 	converterInputRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: space.sm },
 	converterInput: { minWidth: 90, flex: 1, minHeight: 42, borderRadius: radius.medium, backgroundColor: colors.canvas, borderColor: colors.line, borderWidth: 1, color: colors.ink, fontFamily: appFonts.mono, paddingHorizontal: 12 },
-	resourceBalanceCard: { paddingHorizontal: space.md, paddingVertical: space.sm },
-	resourceBalanceRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-	resourceBalanceCopy: { flex: 1, gap: 1 },
-	resourceBalanceAmount: { color: colors.violet, fontFamily: appFonts.black, fontSize: 22 },
-	resourceBalanceLabel: { color: colors.muted, fontFamily: appFonts.medium, fontSize: 10, textTransform: 'uppercase', letterSpacing: 0.8 },
+	resourceBalanceCard: { gap: space.xs, paddingHorizontal: space.xs },
+	resourceBalanceRow: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
+	resourceBalanceAmount: { color: colors.violet, fontFamily: appFonts.semibold, fontSize: 14, flexShrink: 1 },
 	monument: { flexDirection: 'row', gap: space.md, alignItems: 'center', borderTopWidth: 1, borderTopColor: colors.line, paddingTop: space.md },
 });

@@ -10,6 +10,7 @@ import { canUndoCompletion, nextHabitDate, WEEKDAYS } from '@/store/store-produc
 import { useWorldStore } from '@/store/store-world/_useWorldStore';
 import type { Goal, GoalReward, HabitGoal } from '@/types/goals.types';
 import { decimal, formatDecimal } from '@/utils/decimal';
+import { SurveyPair } from './SurveyPair';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { AppState, StyleSheet, Text, TextInput, View } from 'react-native';
@@ -96,13 +97,15 @@ export function GoalBoard({ completed, onReview }: { completed: boolean; onRevie
 		{completed ? lockIn ? null : <>
 			<TabStrip tabs={rewardViews} value={view} onChange={setView} />
 			{view === 'pending' && <Card accent="gold">
-				<SectionTitle title="Collect rewards" detail="Undo mistakes before collecting." />
-				<ActionButton cue="reward" label={`Collect all (${pending.length})`} disabled={!pending.length}
-					onPress={() => {
-						const rewards = collectRewards();
-						setHarvestSummary(sumRewards(rewards));
-						return rewards.length > 0;
-					}} />
+				{pending.length > 0 && <>
+					<SectionTitle title="Collect rewards" detail="Undo mistakes before collecting." />
+					<ActionButton cue="reward" label={`Collect all (${pending.length})`}
+						onPress={() => {
+							const rewards = collectRewards();
+							setHarvestSummary(sumRewards(rewards));
+							return rewards.length > 0;
+						}} />
+				</>}
 				<CuePressable accessibilityRole="switch" accessibilityState={{ checked: store.autoHarvestEnabled }}
 					style={styles.switchRow} onPress={() => store.setAutoHarvest(!store.autoHarvestEnabled)}>
 					<Text style={uiStyles.body}>Auto-harvest at midnight</Text>
@@ -140,10 +143,7 @@ export function GoalBoard({ completed, onReview }: { completed: boolean; onRevie
 				<Text accessibilityLiveRegion="polite" numberOfLines={2} style={[styles.copy, styles.success]}>{recent.title} completed</Text>
 				<ActionButton compact tone="quiet" label="Undo" onPress={() => store.restoreGoal(recent.id)} />
 			</View>}
-			{filter === 'special-habit' && <View style={uiStyles.wrap}>
-				<ActionButton tone="quiet" label="Check in" onPress={() => router.push('/check-in-survey')} />
-				<ActionButton tone="quiet" label="Check out" onPress={() => router.push('/check-out-survey')} />
-			</View>}
+			{filter === 'special-habit' && <SurveyPair review={() => router.setParams({ tab: 'surveys' })} />}
 		</>}
 		{store.lastWarning && (!lockIn || !/reward|harvest|challenge|shard/i.test(store.lastWarning)) &&
 			<View style={uiStyles.row}><ShellIcon name="warning" color={colors.danger} size={18} /><Text accessibilityRole="alert" style={[styles.copy, styles.warning]}>{store.lastWarning}</Text></View>}
@@ -165,7 +165,7 @@ export function GoalBoard({ completed, onReview }: { completed: boolean; onRevie
 					style={({ pressed }) => [styles.link, pressed && styles.pressed]}
 					onPress={() => setEditorTarget({ kind: 'create', type, title: draft.trim() })}>
 					<ShellIcon name={type === 'task' ? 'sliders' : 'loop'} size={17} color={colors.ink} />
-					<Text style={styles.tool}>{type === 'task' ? draft.trim() ? 'Task details' : 'New task' : 'New habit'}</Text>
+					<Text style={styles.tool}>{type === 'task' ? 'Task details' : 'New habit'}</Text>
 				</CuePressable>)}
 			</View>
 			{groupGoals(shown, pins, priority, now).map(([section, goals]) => <View key={section}>
@@ -179,11 +179,11 @@ export function GoalBoard({ completed, onReview }: { completed: boolean; onRevie
 				<ShellIcon name={filter === 'habit' ? 'loop' : doneToday ? 'check' : 'leaf'} color={colors.muted} size={26} />
 				<Text style={styles.emptyTitle}>{filter === 'habit' ? 'No habits yet' : filter === 'task' ? 'No open tasks' : doneToday ? 'All caught up' : 'A fresh page'}</Text>
 				<Text style={styles.emptyBody}>{filter === 'habit' ? 'Name your habit above, then pick the days you want to repeat it.'
-					: 'Add a task above or choose New habit for a routine.'}</Text>
+					: 'Use Task details to add a due date or checklist.'}</Text>
 			</View>}
 		</View>}
 		{!grouped && shown.length > 0 && <View style={styles.page}>{shown.map(renderGoal)}</View>}
-		{completed && !shown.length && (lockIn ? <EmptyState icon="check" title="No completed goals" description="Completed tasks and habits will appear here." /> :
+		{completed && !shown.length && !(view === 'pending' && harvestSummary) && (lockIn ? <EmptyState icon="check" title="No completed goals" description="Completed tasks and habits will appear here." /> :
 			<EmptyState icon="spark" title={view === 'pending' ? 'No rewards waiting' : 'No history yet'} description={view === 'pending' ? 'Finish a task or habit to earn rewards.' : 'Collected tasks and habits will appear here.'} />)}
 		{completed && (lockIn ? history.length > limit : view === 'history' && store.archived.length > limit) && <ActionButton tone="quiet" label="Show older goals" onPress={() => setLimit(limit + 20)} />}
 		{editorTarget && <GoalEditorModal target={editorTarget} customCategories={customCategories}

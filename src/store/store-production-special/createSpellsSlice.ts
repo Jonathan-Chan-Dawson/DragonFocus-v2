@@ -12,7 +12,7 @@ const snackboxSpellTypes = ['energy', 'dark-energy', 'calm', 'armageddon', 'mega
 export interface SpellsStoreState {
 	spellInventory: Spell[];
 	activeSpells: ActiveSpell[];
-	addSpell: (spell: Spell) => void;
+	addSpells: (spells: readonly Spell[]) => void;
 	activateSpell: (id: string, durationMultiplier?: number) => boolean;
 	sellSpell: (id: string) => boolean;
 	openSnackbox: (id: SpellSnackboxId, random?: () => number) => Spell[];
@@ -52,7 +52,9 @@ export const createSpellsSlice: ProductionSpecialSlice<'spells'> = (set, get) =>
 	return {
 		spells: {
 			...initialState(),
-			addSpell: spell => setSlice(state => ({ spellInventory: [...state.spellInventory, spell] })),
+			addSpells: spells => {
+				if (spells.length) setSlice(state => ({ spellInventory: state.spellInventory.concat(spells) }));
+			},
 			activateSpell: (id, durationMultiplier = 1) => {
 				const spell = getSlice().spellInventory.find(candidate => candidate.id === id);
 				if (!spell) return false;
@@ -82,7 +84,7 @@ export const createSpellsSlice: ProductionSpecialSlice<'spells'> = (set, get) =>
 				const box = SPELL_SNACKBOX_BY_ID[id];
 				if (!box || !useWorldStore.getState().resourceStore.spendResource('shards', box.shardCost)) return [];
 				const spells = rollSnackbox(id, random);
-				setSlice(state => ({ spellInventory: [...state.spellInventory, ...spells] }));
+				getSlice().addSpells(spells);
 				return spells;
 			},
 			tickSpells: seconds => {

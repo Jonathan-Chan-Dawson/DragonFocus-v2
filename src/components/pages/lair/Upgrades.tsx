@@ -8,18 +8,20 @@ import { useProductionStore } from '@/store/store-production/_useProductionStore
 import { getEvolutionSerumCost, getProducerDisplayName, getQuantumGrowthCost } from '@/store/store-production/createProducerSlice';
 import { useWorldStore } from '@/store/store-world/_useWorldStore';
 import { calculateExponentialGrowth } from '@/data/calculations/formula-production';
-import { formatPurchaseCosts, missingPurchaseCosts } from './LairPurchaseButton';
+import { formatPurchaseCosts } from './LairPurchaseButton';
 import { Text, View } from 'react-native';
 import { ItemList } from './ItemList';
 import { CrimsonHeart } from './CrimsonHeart';
 import { DarkEnergyBalance } from './DarkEnergyBalance';
+import { useShallow } from 'zustand/react/shallow';
+
+const producerTypeOne = [...PRODUCER_UPGRADES.filter(item => item.id.endsWith('-core-upgrade')), ...PRODUCER_GLOBAL_UPGRADES];
+const producerTypeTwo = PRODUCER_UPGRADES.filter(item => item.id.endsWith('-special-upgrade'));
 
 export function Upgrades({ tab }: { tab: UpgradeTab }) {
 	const mnemosyne = useProductionStore(state => state.levels.mnemosyne ?? 0);
 	if (tab === 'heart') return <CrimsonHeart />;
 	if (tab === 'evolution') return <Evolution />;
-	const producerTypeOne = [...PRODUCER_UPGRADES.filter(item => item.id.endsWith('-core-upgrade')), ...PRODUCER_GLOBAL_UPGRADES];
-	const producerTypeTwo = PRODUCER_UPGRADES.filter(item => item.id.endsWith('-special-upgrade'));
 	const items =
 		tab === 'amplifier' ? AMPLIFIER_EFFICIENCY_UPGRADES
 		: tab === 'producer1' ? producerTypeOne
@@ -29,7 +31,7 @@ export function Upgrades({ tab }: { tab: UpgradeTab }) {
 	return (
 		<>
 			{tab === 'boosts' && <Text style={uiStyles.muted}>Choose boosts in Focus on Earth. Dual and Trio activate automatically.</Text>}
-			{tab === 'amplifier' && <DarkEnergyBalance detail="Collect Dark Energy from finished goals on Earth." />}
+			{tab === 'amplifier' && <DarkEnergyBalance detail="Collect rewards from completed goals on Earth." />}
 			{tab === 'producer1' && <DarkEnergyBalance detail="Type I strengthens output and durability. After Armageddon, reactivate paid core levels with Energy alone." />}
 			{tab === 'producer2' && <DarkEnergyBalance detail="Type II improves the bonus each building gets from your activity or resources." />}
 			<ItemList items={items} />
@@ -40,7 +42,9 @@ export function Upgrades({ tab }: { tab: UpgradeTab }) {
 function Evolution() {
 	const producerStore = useProductionStore(state => state.producerStore);
 	const effects = useProductionStore(state => state.effects);
-	const resources = useWorldStore(state => state.resourceStore.resources);
+	const resources = useWorldStore(useShallow(({ resourceStore: { resources } }) => ({
+		plasma: resources.plasma, darkPlasma: resources.darkPlasma, quarks: resources.quarks, anomaly: resources.anomaly,
+	})));
 	const transformed = Object.values(producerStore.progress).filter(progress => progress.metamorphosed).length;
 	return (
 		<View style={styles.itemList}>
@@ -70,7 +74,7 @@ function Evolution() {
 								<Text style={uiStyles.muted}>{lock || formatPurchaseCosts(cost)}</Text>
 							</View>
 							<ActionButton cue={label === 'Quantum Growth' ? 'purchase' : 'awaken'} compact tone="secondary" label={label}
-								disabled={!!lock || missingPurchaseCosts(cost, resources).length > 0} onPress={buy} />
+								disabled={!!lock || Object.entries(cost).some(([key, price]) => resources[key as keyof typeof resources].lt(price))} onPress={buy} />
 						</View>)}
 					</Card>
 				);

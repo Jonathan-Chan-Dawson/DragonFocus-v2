@@ -8,6 +8,7 @@ export const styles = StyleSheet.create({
 	page: { width: '100%', maxWidth: 620, alignSelf: 'center', gap: space.lg },
 	groups: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs, padding: space.xs, backgroundColor: colors.surface, borderRadius: 16 },
 	group: { flexGrow: 1, flexBasis: 'auto', minHeight: 44, justifyContent: 'center', padding: space.xs, borderRadius: 12 },
+	frequency: { flexBasis: '21%', flexGrow: 1, minHeight: 44, justifyContent: 'center', borderRadius: 9 },
 	activeGroup: { backgroundColor: colors.surfaceRaised },
 	groupLabel: { textAlign: 'center', color: colors.muted, fontFamily: appFonts.medium, fontSize: 13 },
 	activeLabel: { color: colors.gold, fontFamily: appFonts.semibold },

@@ -62,13 +62,18 @@ export function GeneralSettings() {
 			</Card>
 			</>}
 			{group === "device" && <Card>
-				<SectionTitle centered title="Game updates" detail={`Up to ${app.progressUpdateFrequencyHz.toLocaleString()} updates per second. This doesn’t change your rewards.`} />
-				<View style={styles.choices}>
-					{PROGRESS_UPDATE_FREQUENCIES.map(frequency => (
-						<Chip key={frequency} label={`${frequency.toLocaleString()}×/sec${frequency === 10 ? ' · Recommended' : ''}`} selected={app.progressUpdateFrequencyHz === frequency} onPress={() => app.setProgressUpdateFrequency(frequency)} />
-					))}
+				<SectionTitle centered title="Game updates per second" detail="10 is recommended. This setting doesn’t change rewards." />
+				<View style={styles.groups} accessibilityRole="radiogroup">
+					{PROGRESS_UPDATE_FREQUENCIES.map(frequency => {
+						const selected = app.progressUpdateFrequencyHz === frequency;
+						return <CuePressable key={frequency} cue="select" accessibilityRole="radio"
+							accessibilityState={{ checked: selected }} accessibilityLabel={`${frequency} updates per second`}
+							style={[styles.frequency, selected && styles.activeGroup]} onPress={() => app.setProgressUpdateFrequency(frequency)}>
+							<Text style={[styles.groupLabel, selected && styles.activeLabel]}>{frequency.toLocaleString()}</Text>
+						</CuePressable>;
+					})}
 				</View>
-				<Text style={[uiStyles.muted, styles.centerText]}>At 100× or 1,000×, the screen updates once per frame to save battery. Calculations still use the full elapsed time.</Text>
+				{app.progressUpdateFrequencyHz >= 100 && <Text style={[uiStyles.muted, styles.centerText]}>At high rates, the display updates once per frame.</Text>}
 			</Card>}
 			{group === "appearance" && <Card>
 				<SectionTitle centered title="Resource panel" detail="Switch stats with the sliders beside your Energy balance." />

@@ -1,13 +1,13 @@
+import { Achievements } from '@/components/pages/archives/Achievements';
 import { SnackboxOdds } from '@/components/pages/archives/SnackboxOdds';
 import { ShellIcon } from '@/components/app-shell/ShellIcon';
 import { DragonAppScreen } from '@/components/app-shell/DragonAppScreen';
 import { ARCHIVE_TABS, RECORD_TABS, archiveRoute, type RecordTab } from '@/components/pages/archives/archive-tabs';
 import { Journal } from '@/components/pages/archives/Journal';
 import { styles } from '@/components/pages/archives/archives.styles';
-import { ActionButton, Card, EmptyState, PageIntro, ProgressBar, SectionTitle, TabStrip, uiStyles } from '@/components/ui/DragonUI';
+import { ActionButton, Card, EmptyState, PageIntro, SectionTitle, TabStrip, uiStyles } from '@/components/ui/DragonUI';
 import { dragonTheme } from '@/constants/dragon-theme';
 import { DRAGON_PACT_BENEFITS, DRAGON_PACT_PRODUCTS } from '@/data/premium-data/premium-catalog';
-import { ACHIEVEMENTS } from '@/data/statistics-data/achievements';
 import { bundleRewards, FIXED_MARKET_BUNDLES } from '@/data/world-data/black-market';
 import { SecretLogs } from '@/components/pages/archives/SecretLogs';
 import { worldMilestone, milestoneLabel } from '@/data/world-data/milestones';
@@ -17,7 +17,8 @@ import { useProductionSpecialStore } from '@/store/store-production-special/_use
 import { useProductivityStore } from '@/store/store-productivity/_useProductivityStore';
 import { useWorldStore } from '@/store/store-world/_useWorldStore';
 import { useStatsStore } from '@/store/useStatsStore';
-import { decimal, formatDecimal } from '@/utils/decimal';
+import type { ResourceId } from '@/types/resources.types';
+import { formatDecimal } from '@/utils/decimal';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
@@ -107,6 +108,7 @@ function BlackMarket() {
 	const openSnackbox = useProductionSpecialStore(state => state.spells.openSnackbox);
 	const premium = usePremiumStore(state => state.isPremium);
 	const [size, setSize] = useState<'small' | 'medium' | 'large'>('small');
+	const [receipt, setReceipt] = useState<{ id: string; message: string }>();
 
 	return (
 		<>
@@ -117,34 +119,48 @@ function BlackMarket() {
 					{ id: 'shards', label: 'Bundles' },
 				]}
 				value={subtab}
-				onChange={setSubtab}
+				onChange={id => { setSubtab(id); setReceipt(undefined); }}
 			/>
-			<Card accent="gold">
-				<SectionTitle title={`${formatDecimal(shards)} Crimson Shards`} />
-			</Card>
 			{subtab === 'magic' ?
 				<>
 					<View style={styles.marketGrid}>
 						{SPELL_SNACKBOXES.map(box => (
 							<Card key={box.id}>
-								<SectionTitle title={box.name} detail={`${box.minimumRolls}–${box.maximumRolls} rolls · ${box.shardCost} shards`} />
+								<SectionTitle title={box.name} detail={`${box.minimumRolls}–${box.maximumRolls} rolls per box`} />
 								<SnackboxOdds box={box} />
-								<ActionButton cue="purchase" disabled={shards.lt(box.shardCost)} label={`Open for ${box.shardCost} Shards`} onPress={() => openSnackbox(box.id).length > 0} />
+								<ActionButton cue="purchase" disabled={shards.lt(box.shardCost)} label={`Open for ${box.shardCost} Shards`}
+									accessibilityLabel={`Open ${box.name} for ${box.shardCost} Shards`}
+									onPress={() => {
+										const spells = openSnackbox(box.id);
+										if (!spells.length) return false;
+										setReceipt({ id: box.id, message: `You received ${spells.map(spell => spell.name).join(' and ')}.` });
+									}} />
+								{receipt?.id === box.id && <Text accessibilityLiveRegion="polite" style={styles.reward}>{receipt.message}</Text>}
 							</Card>
 						))}
 					</View>
 					<Text style={styles.disclosure}>Rewards are random and have no guaranteed monetary value.</Text>
 				</>
 			:	<>
-					<TabStrip tabs={[{ id: 'small', label: 'Small' }, { id: 'medium', label: 'Medium' }, { id: 'large', label: 'Large' }]} value={size} onChange={setSize} />
+					<SectionTitle title="Bundle size" detail="Larger bundles contain more spells. Every spell is Large." />
+					<TabStrip tabs={[{ id: 'small', label: 'Small' }, { id: 'medium', label: 'Medium' }, { id: 'large', label: 'Large' }]}
+						value={size} onChange={id => { setSize(id); setReceipt(undefined); }} />
 					{FIXED_MARKET_BUNDLES.filter(bundle => bundle.id.endsWith('-' + size)).map(bundle => {
 						const rewards = bundleRewards(bundle, premium ? DRAGON_PACT_BENEFITS.marketRewardMultiplier : 1);
 						const name = bundle.spellType === 'dark-energy' ? 'Dark Energy' : bundle.spellType === 'energy' ? 'Energy' : bundle.spellType === 'calm' ? 'Calm' : 'Mega';
 						const extra = rewards.shields ? formatDecimal(rewards.shields) + ' Anger Shields'
 							: rewards.resource ? formatDecimal(rewards.resource) + ' ' + name : undefined;
+						const contents = `${rewards.spells} Large ${name} spells${extra ? ' and ' + extra : ''}`;
+						const cost = `${bundle.shardCost.toLocaleString('en-US')} Shards`;
 						return <Card key={bundle.id}>
-							<SectionTitle title={rewards.spells + ' Large ' + name + ' spells'} detail={extra ? 'Includes ' + extra : undefined} />
-							<ActionButton cue="purchase" disabled={shards.lt(bundle.shardCost)} label={`Trade ${bundle.shardCost.toLocaleString('en-US')} Shards`} onPress={() => buyBundle(bundle.id)} />
+							<SectionTitle title={`${name} bundle`} detail={contents} />
+							<ActionButton cue="purchase" disabled={shards.lt(bundle.shardCost)} label={`Trade ${cost}`}
+								accessibilityLabel={`Trade ${cost} for the ${size} ${name} bundle`}
+								onPress={() => {
+									if (!buyBundle(bundle.id)) return false;
+									setReceipt({ id: bundle.id, message: `You received ${contents}.` });
+								}} />
+							{receipt?.id === bundle.id && <Text accessibilityLiveRegion="polite" style={styles.reward}>{receipt.message}</Text>}
 						</Card>;
 					})}
 					<Text style={uiStyles.muted}>Earn Shards from milestones and achievements. Ads and purchases are unavailable.</Text>
@@ -155,17 +171,32 @@ function BlackMarket() {
 }
 
 function Records({ subtab }: { subtab: Exclude<RecordTab, 'pact'> }) {
-	const stats = useStatsStore();
-	const refreshAchievements = stats.refreshAchievements;
-	const milestone = useWorldStore(worldMilestone);
-	const surveyStreaks = useProductivityStore(useShallow(state => ({ checkIn: state.surveys.checkInStreak, checkOut: state.surveys.checkOutStreak })));
-	const [achievementFilter, setAchievementFilter] = useState<'all' | 'earned' | 'locked'>('all');
+	const refreshAchievements = useStatsStore(state => state.refreshAchievements);
 	useEffect(() => {
 		refreshAchievements();
 	}, [refreshAchievements]);
-	const unlockedIds = new Set(stats.unlockedAchievementIds);
-	const unlockedCount = ACHIEVEMENTS.filter(achievement => unlockedIds.has(achievement.id)).length;
-	const shownAchievements = ACHIEVEMENTS.filter(achievement => achievementFilter === 'all' || (achievementFilter === 'earned') === unlockedIds.has(achievement.id));
+	if (subtab === 'achievements') return <Achievements />;
+	if (subtab === 'statistics') return <Statistics />;
+	return <Graveyard />;
+}
+
+function Statistics() {
+	const stats = useStatsStore(useShallow(state => ({
+		totalGoalsCompleted: state.totalGoalsCompleted,
+		pomodoroSessions: state.pomodoroSessions,
+		pomodoroSeconds: state.pomodoroSeconds,
+		longestPomodoroSeconds: state.longestPomodoroSeconds,
+		longestHabitStreak: state.longestHabitStreak,
+		checkIns: state.checkIns,
+		checkOuts: state.checkOuts,
+		armageddons: state.armageddons,
+		transcensions: state.transcensions,
+		memorials: state.dragonGraveyard.length,
+		goalsByArchetype: state.goalsByArchetype,
+		goalsByCategory: state.goalsByCategory,
+	})));
+	const milestone = useWorldStore(worldMilestone);
+	const surveyStreaks = useProductivityStore(useShallow(state => ({ checkIn: state.surveys.checkInStreak, checkOut: state.surveys.checkOutStreak })));
 	const focusAverage = stats.pomodoroSessions ? stats.pomodoroSeconds / stats.pomodoroSessions : 0;
 	const coreStats = [
 		['Current Milestone', milestoneLabel(milestone)],
@@ -174,80 +205,57 @@ function Records({ subtab }: { subtab: Exclude<RecordTab, 'pact'> }) {
 		['Total focus', formatRecordedDuration(stats.pomodoroSeconds)],
 		['Average focus', formatRecordedDuration(focusAverage)],
 		['Longest focus', formatRecordedDuration(stats.longestPomodoroSeconds)],
-		['Best habit streak', `${stats.longestHabitStreak} days`],
-		['Check-in streak', `${surveyStreaks.checkIn} days`],
-		['Check-out streak', `${surveyStreaks.checkOut} days`],
+		['Best habit streak', formatStreak(stats.longestHabitStreak)],
+		['Check-in streak', formatStreak(surveyStreaks.checkIn)],
+		['Check-out streak', formatStreak(surveyStreaks.checkOut)],
 		['Lifetime check-ins', `${stats.checkIns}`],
 		['Lifetime check-outs', `${stats.checkOuts}`],
 		['Armageddons', `${stats.armageddons}`],
 		['Transcensions', `${stats.transcensions}`],
-		['Dragons memorialized', `${stats.dragonGraveyard.length}`],
+		['Dragons memorialized', `${stats.memorials}`],
 	] as const;
 	const resourceStats = [
-		['Energy', stats.bestResources.energy],
-		['Dark Energy', stats.bestResources.darkEnergy],
-		['Plasma', stats.bestResources.plasma],
-		['Dark Plasma', stats.bestResources.darkPlasma],
-		['Anomalies', stats.bestResources.anomaly],
-		['Chaos Energy', stats.bestResources.chaosEnergy],
-		['Crimson Shards', stats.bestResources.shards],
-		['Quarks', stats.bestResources.quarks],
+		['Energy', 'energy'],
+		['Dark Energy', 'darkEnergy'],
+		['Plasma', 'plasma'],
+		['Dark Plasma', 'darkPlasma'],
+		['Anomalies', 'anomaly'],
+		['Chaos Energy', 'chaosEnergy'],
+		['Crimson Shards', 'shards'],
+		['Quarks', 'quarks'],
 	] as const;
 	return (
 		<>
-			{subtab === 'achievements' ?
-				<>
-					<Card accent="gold">
-						<SectionTitle title={`${unlockedCount} / ${ACHIEVEMENTS.length} achievements earned`} detail="Shards are awarded automatically." />
-						<ProgressBar value={unlockedCount} max={ACHIEVEMENTS.length} color={colors.gold} label={`${Math.round((unlockedCount / ACHIEVEMENTS.length) * 100)}% complete`} />
-					</Card>
-					<TabStrip tabs={[{ id: 'all', label: 'All' }, { id: 'earned', label: 'Earned' }, { id: 'locked', label: 'Locked' }]} value={achievementFilter} onChange={setAchievementFilter} />
-					<View style={styles.achievementGrid}>
-					{shownAchievements.map(achievement => {
-						const unlocked = stats.unlockedAchievementIds.includes(achievement.id);
-						const metric = stats.metricValue(achievement.metric);
-						const hidden = Boolean(achievement.secret && !unlocked);
-						const progress = decimal(metric).min(achievement.target);
-						const progressPercent = progress.div(achievement.target).times(100).toNumber();
-						return (
-							<View key={achievement.id} style={[styles.achievement, unlocked && styles.achievementUnlocked]}>
-								<ShellIcon name={unlocked ? 'trophy' : hidden ? 'lock' : 'star'} color={unlocked ? colors.gold : colors.muted} size={22} />
-								<Text numberOfLines={2} style={styles.achievementTitle}>
-									{hidden ? 'Secret achievement' : achievement.title}
-								</Text>
-								<Text numberOfLines={3} style={uiStyles.muted}>
-									{hidden ? 'Revealed when you earn it.' : achievement.description}
-								</Text>
-								{!hidden ? <><ProgressBar value={progressPercent} color={unlocked ? colors.gold : colors.violet} /><Text style={uiStyles.muted}>{formatDecimal(progress)} / {formatDecimal(achievement.target)} · +{achievement.shards} shards</Text></> : null}
-							</View>
-						);
-					})}
-					</View>
-					{!shownAchievements.length ? <EmptyState icon="trophy" title="No achievements in this view" description="Choose another filter to review the full archive." /> : null}
-				</>
-			: subtab === 'statistics' ?
-				<>
-					<SectionTitle title="Lifetime activity" detail="Completed and harvested records that survive resets." />
-					<View style={styles.statsGrid}>{coreStats.map(([label, value]) => <RecordStat key={label} label={label} value={value} />)}</View>
-					<SectionTitle title="Best resource balances" detail="Highest observed balance for each tracked resource." />
-					<View style={styles.statsGrid}>{resourceStats.map(([label, value]) => <RecordStat key={label} label={label} value={formatDecimal(value)} />)}</View>
-					<View style={styles.distributionGrid}>
-						<DistributionCard title="Goals by archetype" values={stats.goalsByArchetype} />
-						<DistributionCard title="Goals by category" values={stats.goalsByCategory} />
-					</View>
-				</>
-			: stats.dragonGraveyard.length ?
-				stats.dragonGraveyard.map(entry => (
-					<Card key={`${entry.name}-${entry.diedAt}`} accent="crimson">
-						<SectionTitle title={entry.name} detail={`Age ${entry.ageDays.toFixed(1)} days${entry.stage ? ` · ${entry.stage.replaceAll('-', ' ')}` : ''}`} />
-						<Text style={uiStyles.muted}>
-							Died {new Date(entry.diedAt).toLocaleDateString()}{entry.cause ? ` · ${entry.cause}` : ''} · {entry.respawnAt}
-						</Text>
-					</Card>
-				))
-			:	<EmptyState icon="skull" title="No names carved in stone" description="May the graveyard remain quiet." />}
+			<SectionTitle title="Lifetime activity" detail="Completed and harvested records that survive resets." />
+			<View style={styles.statsGrid}>{coreStats.map(([label, value]) => <RecordStat key={label} label={label} value={value} />)}</View>
+			<SectionTitle title="Best resource balances" detail="Highest observed balance for each tracked resource." />
+			<View style={styles.statsGrid}>{resourceStats.map(([label, id]) => <ResourceStat key={id} label={label} id={id} />)}</View>
+			<View style={styles.distributionGrid}>
+				<DistributionCard title="Goals by archetype" values={stats.goalsByArchetype} />
+				<DistributionCard title="Goals by category" values={stats.goalsByCategory} />
+			</View>
 		</>
 	);
+}
+
+const formatStreak = (days: number) => `${days} ${days === 1 ? 'day' : 'days'}`;
+
+function ResourceStat({ label, id }: { label: string; id: ResourceId }) {
+	const peak = useStatsStore(state => state.bestResources[id]);
+	return <RecordStat label={label} value={formatDecimal(peak)} />;
+}
+
+function Graveyard() {
+	const entries = useStatsStore(state => state.dragonGraveyard);
+	if (!entries.length) return <EmptyState icon="skull" title="No names carved in stone" description="May the graveyard remain quiet." />;
+	return entries.map(entry => (
+		<Card key={`${entry.name}-${entry.diedAt}`} accent="crimson">
+			<SectionTitle title={entry.name} detail={`Age ${entry.ageDays.toFixed(1)} days${entry.stage ? ` · ${entry.stage.replaceAll('-', ' ')}` : ''}`} />
+			<Text style={uiStyles.muted}>
+				Died {new Date(entry.diedAt).toLocaleDateString()}{entry.cause ? ` · ${entry.cause}` : ''} · {entry.respawnAt}
+			</Text>
+		</Card>
+	));
 }
 
 function RecordStat({ label, value }: { label: string; value: string }) {

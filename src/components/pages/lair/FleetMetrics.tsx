@@ -11,31 +11,32 @@ import { nextQuantityBonus } from '@/store/store-online-progress/createEnergyOnl
 import { useOnlineProgressStore } from '@/store/store-online-progress/_useOnlineProgressStore';
 import { useProductionSpecialStore } from '@/store/store-production-special/_useProductionSpecialStore';
 import { useProductionStore } from '@/store/store-production/_useProductionStore';
+import { useIsFocused } from 'expo-router';
 import { useWorldStore } from '@/store/store-world/_useWorldStore';
 import { formatDecimal, type Decimal } from '@/utils/decimal';
 import { StyleSheet, Text, View } from 'react-native';
 
 const { colors } = dragonTheme;
 
-export function FleetMetrics({ kind, wind, owned, contribution }: {
+export function FleetMetrics({ kind, wind, owned, amount, share }: {
 	kind: 'producer' | 'amplifier';
 	owned: number;
 	wind: boolean;
-	contribution?: { amount: Decimal; percent: number };
+	amount?: string;
+	share?: string;
 }) {
-	const active = wind && currentAppActivity() === 'pomodoro';
+	const active = useProductivityStore(() => wind && currentAppActivity() === 'pomodoro');
 	const next = nextQuantityBonus(kind, owned);
 	const producer = kind === 'producer';
-	const percent = contribution?.percent ?? 0;
-	const share = percent > 0 && percent < 0.1 ? '<0.1' : Number(percent.toFixed(1));
+	const percent = share === '<0.1' ? 0.1 : Number(share ?? 0);
 	return <View style={styles.metrics}>
 		{wind && <Text style={styles.rate}>{active ? '×2 Pomodoro active' : '×2 during Pomodoros'}</Text>}
-		{contribution && <>
+		{amount && <>
 			<View style={styles.track}>
 				<View style={[styles.share, { width: `${percent}%`, backgroundColor: producer ? colors.blue : colors.violet }]} />
 			</View>
 			<Text style={styles.rate}>
-				{producer ? formatDecimal(contribution.amount, 4) + ' Energy/tick' : '+' + formatDecimal(contribution.amount) + ' boost'}
+				{producer ? amount + ' Energy/tick' : '+' + amount + ' boost'}
 				<Text style={styles.detail}> · {share}% of {producer ? 'base output' : 'multiplier'}</Text>
 			</Text>
 		</>}
@@ -49,20 +50,16 @@ export function FleetMetrics({ kind, wind, owned, contribution }: {
 export function FleetSummary({ quantity, select, amplifier }: {
 	quantity: number; select: (value: number) => void; amplifier: boolean;
 }) {
-	const levels = useProductionStore(state => state.levels);
-	const goals = useProductionStore(state => state.goalMultiplierStore.getProductionMultiplier());
-	const heart = useProductionSpecialStore(state => state.crimsonHeart);
-	const { charge } = heart;
+	useProductionStore(state => state.levels);
+	useProductionStore(state => state.goalMultiplierStore.getProductionMultiplier());
+	const charge = useProductionSpecialStore(state => state.crimsonHeart.charge);
 	useProductivityStore(state => state.pomodoro);
-	useWorldStore(state => state.resourceStore.resources);
-	const { energyPerTick, energyBlocked, activity } = calculateProgressionPreview(charge);
+	const focused = useIsFocused();
+	useWorldStore(state => focused ? state.resourceStore.resources : undefined);
+	const { energyPerTick, energyBlocked } = calculateProgressionPreview(charge);
 	const online = useOnlineProgressStore.getState();
 	const boost = online.calculateAmplification();
-	const sessionBoost = pomodoroMultiplier(levels, activity, 'energy-boost', 'dual-boost', 'trio-boost');
-	const raw = online.calculateProducerEnergy(WORLD_CONSTANTS.resourceTickSeconds, 1, activity);
 	const rate = energyPerTick.times(charge);
-	const subtotal = raw.times(boost).times(goals).times(sessionBoost);
-	const other = !energyBlocked && subtotal.gt(0) ? energyPerTick.div(subtotal) : undefined;
 	return <Card style={styles.summary}>
 		<View style={styles.line}>
 			<View style={styles.cell}>
@@ -74,24 +71,11 @@ export function FleetSummary({ quantity, select, amplifier }: {
 				<Text style={[styles.total, { color: colors.violet }]}>×{formatDecimal(boost)}</Text>
 			</View>
 		</View>
-		<LairDetails icon="heart" label={energyBlocked ? 'Production paused' : formatDecimal(rate) + ' Energy/s'}
+		<LairDetails icon="heart" label={energyBlocked ? 'Production paused' : 'Production details'}
 			summary={formatDecimal(charge) + ' ticks/s'}>
-			<View style={styles.breakdown}>
-				{[
-					['Base Energy per tick', formatDecimal(raw, 4)],
-					['Amplifiers', '×' + formatDecimal(boost, 3)],
-					['Linked goals', '×' + formatDecimal(goals, 3)],
-					['Session boosts', '×' + formatDecimal(sessionBoost, 3)],
-					...(other && Math.abs(other.toNumber() - 1) > 0.00001 ? [['Other active effects', '×' + formatDecimal(other, 4)]] : []),
-					['Heart ticks per second', '×' + formatDecimal(charge, 3)],
-				].map(([name, value]) => <View key={name} style={styles.line}>
-					<Text style={styles.detail}>{name}</Text>
-					<Text style={styles.factor}>{value}</Text>
-				</View>)}
-			</View>
-			<Text style={styles.detail}>A Pomodoro charges the Heart toward {formatDecimal(heart.getTargetCharge('pomodoro'))} ticks/s. The stopwatch targets {formatDecimal(heart.getTargetCharge('pomodoro-break'))} ticks/s.</Text>
+			<FleetBreakdown energyPerTick={energyPerTick} boost={boost} charge={charge} />
 		</LairDetails>
-		{!energyBlocked && rate.eq(0) && <Text style={styles.detail}>{raw.eq(0) ? 'Buy a producer to turn Heart ticks into Energy.' : 'Start a focus session to charge the Heart.'}</Text>}
+		{!energyBlocked && rate.eq(0) && <Text style={styles.detail}>{energyPerTick.eq(0) ? 'Buy a producer to turn Heart ticks into Energy.' : 'Start a focus session to charge the Heart.'}</Text>}
 		<View style={styles.options}>
 			{[1, 10, 25, 100, 999].map(n => <CuePressable key={n} cue="select" accessibilityRole="button"
 				accessibilityLabel={'Buy ' + (n === 999 ? 'maximum' : n) + (amplifier ? ' amplifiers' : ' producers')}
@@ -101,6 +85,36 @@ export function FleetSummary({ quantity, select, amplifier }: {
 			</CuePressable>)}
 		</View>
 	</Card>;
+}
+
+function FleetBreakdown({ energyPerTick, boost, charge }: { energyPerTick: Decimal; boost: Decimal; charge: number }) {
+	const { levels, goalMultiplierStore } = useProductionStore.getState();
+	const goals = goalMultiplierStore.getProductionMultiplier();
+	const heart = useProductionSpecialStore.getState().crimsonHeart;
+	const activity = currentAppActivity();
+	const online = useOnlineProgressStore.getState();
+	const sessionBoost = pomodoroMultiplier(levels, activity, 'energy-boost', 'dual-boost', 'trio-boost');
+	const raw = online.calculateProducerEnergy(WORLD_CONSTANTS.resourceTickSeconds, 1, activity);
+	const rate = energyPerTick.times(charge);
+	const subtotal = raw.times(boost).times(goals).times(sessionBoost);
+	const other = energyPerTick.gt(0) && subtotal.gt(0) ? energyPerTick.div(subtotal) : undefined;
+	return <>
+		<View style={styles.breakdown}>
+			{[
+				['Base Energy per tick', formatDecimal(raw, 4)],
+				['Amplifiers', '×' + formatDecimal(boost, 3)],
+				['Linked goals', '×' + formatDecimal(goals, 3)],
+				['Session boosts', '×' + formatDecimal(sessionBoost, 3)],
+				...(other && Math.abs(other.toNumber() - 1) > 0.00001 ? [['Other active effects', '×' + formatDecimal(other, 4)]] : []),
+				['Energy per second', formatDecimal(rate, 4)],
+			].map(([name, value]) => <View key={name} style={styles.line}>
+				<Text style={styles.detail}>{name}</Text>
+				<Text style={styles.factor}>{value}</Text>
+			</View>)}
+		</View>
+		<Text style={styles.detail}>A Pomodoro charges the Heart toward {formatDecimal(heart.getTargetCharge('pomodoro'))} ticks/s. The stopwatch targets {formatDecimal(heart.getTargetCharge('pomodoro-break'))} ticks/s.</Text>
+
+	</>;
 }
 
 const styles = StyleSheet.create({

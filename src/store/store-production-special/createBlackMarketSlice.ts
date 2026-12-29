@@ -66,7 +66,7 @@ export const createBlackMarketSlice: ProductionSpecialSlice<'blackMarket'> = (se
 				}
 				const spellCount = rewards.spells;
 				const spells = Array.from({ length: spellCount }, () => createSpell(bundle.spellType, 3));
-				spells.forEach(getRoot().spells.addSpell);
+				getRoot().spells.addSpells(spells);
 				return true;
 			},
 			deliverVerifiedShardPack: purchase => {

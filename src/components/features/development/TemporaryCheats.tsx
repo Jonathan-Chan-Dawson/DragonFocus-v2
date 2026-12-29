@@ -43,6 +43,17 @@ const parseDecimalInput = (input: string) => {
 
 export function TemporaryCheats() {
 	const cheats = useDevelopmentStore(state => state.temporaryCheats);
+	if (!cheats.enabled) return (
+		<Card accent="crimson">
+			<SectionTitle title="Local test tools" detail="Dev Mode switches off on reload. Changes to this save will remain." />
+			<Chip label="Enable Dev Mode" onPress={() => cheats.setEnabled(true)} />
+		</Card>
+	);
+	return <EnabledCheats />;
+}
+
+function EnabledCheats() {
+	const cheats = useDevelopmentStore(state => state.temporaryCheats);
 	const { resources, dragon, setResource, setDragon, recordDragonAge } = useWorldStore(
 		useShallow(state => ({
 			resources: state.resourceStore.resources,
@@ -136,22 +147,20 @@ export function TemporaryCheats() {
 		<>
 			<Card accent="crimson">
 				<SectionTitle title="Local test tools" detail="Dev Mode switches off on reload. Changes to your save will remain." />
-				<Chip label={cheats.enabled ? 'Dev Mode Enabled' : 'Dev Mode Disabled'} selected={cheats.enabled} onPress={() => { cheats.setEnabled(!cheats.enabled); setConfirm(false); setNotice(''); }} />
-				{cheats.enabled && <>
-					<Text style={uiStyles.muted}>Advance to Milestone 100 with lifetime Energy and dragon age. Story, survey, purchase and prestige requirements still apply.</Text>
-					{confirm && <Text style={styles.notice}>This permanently advances this save. Use a test save only.</Text>}
-					<ActionButton tone={confirm ? 'danger' : 'primary'} label={confirm ? 'Confirm permanent advance' : 'Unlock all milestone tabs'}
-						onPress={() => {
-							if (!confirm) return setConfirm(true);
-							setConfirm(false);
-							setNotice(previewMilestones() ? 'Milestone 100 reached.' : 'You need a living dragon outside Lock-In.');
-						}} />
-					{confirm && <ActionButton label="Cancel" tone="quiet" onPress={() => setConfirm(false)} />}
-				</>}
+				<Chip label="Disable Dev Mode" selected onPress={() => cheats.setEnabled(false)} />
+				<Text style={uiStyles.muted}>Advance to Milestone 100 with lifetime Energy and dragon age. Story, survey, purchase and prestige requirements still apply.</Text>
+				{confirm && <Text style={styles.notice}>This permanently advances this save. Use a test save only.</Text>}
+				<ActionButton tone={confirm ? 'danger' : 'primary'} label={confirm ? 'Confirm permanent advance' : 'Unlock all milestone tabs'}
+					onPress={() => {
+						if (!confirm) return setConfirm(true);
+						setConfirm(false);
+						setNotice(previewMilestones() ? 'Milestone 100 reached.' : 'You need a living dragon outside Lock-In.');
+					}} />
+				{confirm && <ActionButton label="Cancel" tone="quiet" onPress={() => setConfirm(false)} />}
 				{!!notice && <Text accessibilityLiveRegion="polite" style={styles.notice}>{notice}</Text>}
 			</Card>
 
-			<View pointerEvents={cheats.enabled ? 'auto' : 'none'} style={[styles.cheatGroup, !cheats.enabled && styles.disabledGroup]}>
+			<View style={styles.cheatGroup}>
 				<Card accent="gold">
 					<SectionTitle title="Crimson Heart" detail="Adjust the target Heart charge while actively using Dragon Focus. 100% is the default Pomodoro maximum; anomaly upgrades can raise it. Enter any non-negative percentage." />
 					<NumericInput label="On Dragon Focus" value={heartPercent} onChange={setHeartPercent} suffix="%" onApply={applyHeartPercent} />
@@ -219,7 +228,6 @@ const formatDuration = (totalSeconds: number) => {
 
 const styles = StyleSheet.create({
 	cheatGroup: { gap: space.lg },
-	disabledGroup: { opacity: 0.38 },
 	notice: { color: colors.gold, fontFamily: appFonts.medium, fontSize: 12, lineHeight: 18 },
 	inputGroup: { gap: 6, borderTopColor: colors.line, borderTopWidth: 1, paddingTop: space.sm },
 	inputLabel: { color: colors.ink, fontFamily: appFonts.medium, fontSize: 12 },

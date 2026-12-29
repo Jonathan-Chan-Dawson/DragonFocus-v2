@@ -305,7 +305,7 @@ export const createOnlineTickSlice: OnlineProgressSlice<'tickWorld' | 'giveOffli
 		if (progress.rewardSpellCount) {
 			const spells = useProductionSpecialStore.getState().spells;
 			const inventorySize = spells.spellInventory.length;
-			for (let index = 0; index < progress.rewardSpellCount; index += 1) spells.addSpell(offlineSpell(inventorySize + index));
+			spells.addSpells(Array.from({ length: progress.rewardSpellCount }, (_, index) => offlineSpell(inventorySize + index)));
 		}
 		const currentActivity = options.activity;
 		let endMs = Date.now() - progress.totalSeconds * 1000;
