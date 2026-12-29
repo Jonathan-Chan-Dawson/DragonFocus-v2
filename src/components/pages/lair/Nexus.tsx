@@ -20,6 +20,7 @@ import { useAppStore } from '@/store/useAppStore';
 import { formatDecimal } from '@/utils/decimal';
 import { ClickerList } from './ClickerList';
 import { DragonInsight } from './companion/DragonInsight';
+import { NightShift, RoostMemories } from './companion/Roost';
 import { useNexusLine } from './companion/useCompanion';
 import { MilestonePreview } from './MilestonePreview';
 import { LairDetails } from './LairDetails';
@@ -83,7 +84,7 @@ function DragonStage({ focused, unlocked }: { focused: number; unlocked: boolean
 		</View>
 		<View pointerEvents="none" style={styles.caption}>
 			<View style={styles.row}>
-				<Text style={styles.name} numberOfLines={1} adjustsFontSizeToFit>{dragon.name}</Text>
+				<Text style={styles.name} numberOfLines={1} adjustsFontSizeToFit>{dragon.name}’s Roost</Text>
 				<Text style={styles.meta}>{stage.label}</Text>
 			</View>
 			{line && <Text style={styles.quote}>“{line}”</Text>}
@@ -102,6 +103,7 @@ export function Nexus() {
 	const target = [30, 900, 1800, 2700, 3600].find(seconds => seconds > focused);
 	const { showFury, showAge } = useWorldStore(state => state.optionsStore.nexusSettings);
 	const dragon = useWorldStore(state => state.resourceStore.dragon);
+	const spawned = useWorldStore(state => state.dragonStore.dragonSpawned);
 	const band = useWorldStore(state => state.dragonStore.getFuryBand());
 	const charge = useProductionSpecialStore(state => state.crimsonHeart.charge);
 	const total = useWorldStore(state => state.resourceStore.totalAllTime.energy);
@@ -125,6 +127,8 @@ export function Nexus() {
 				<DragonInsight />
 				{unlocked && <MilestonePreview next={next} energy={total} />}
 			</LairDetails>
+			<RoostMemories />
+			{spawned && milestone >= 0.75 && <NightShift milestone={milestone} />}
 		</View>
 		{unlocked ? <>
 			<SectionTitle title="Dragon upgrades" detail="Tap upgrades survive resets." />
@@ -149,10 +153,10 @@ const styles = StyleSheet.create({
 	art: { alignItems: 'center', justifyContent: 'center' },
 	glow: { position: 'absolute', width: '58%', height: '58%', opacity: 0.2, borderRadius: 200 },
 	ring: { position: 'absolute', width: '100%', height: '100%', borderRadius: 200, borderWidth: 2 },
-	caption: { width: '100%', alignItems: 'center', gap: 3, paddingHorizontal: 14, paddingVertical: 9, borderRadius: radius.medium, backgroundColor: '#120D21ED' },
+	caption: { width: '100%', maxWidth: 480, alignItems: 'center', gap: 5, paddingHorizontal: 14, paddingVertical: 10, borderRadius: radius.medium, backgroundColor: '#15121DEF', borderWidth: 1, borderColor: '#FFD29642' },
 	row: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 7 },
-	name: { color: colors.ink, fontFamily: appFonts.bold, fontSize: 19, flexShrink: 1 },
+	name: { color: colors.ink, fontFamily: appFonts.display, fontSize: 23, flexShrink: 1 },
 	meta: { color: colors.muted, fontFamily: appFonts.medium, fontSize: 12, maxWidth: '50%' },
-	quote: { color: colors.ink, fontFamily: appFonts.medium, fontSize: 13, textAlign: 'center' },
+	quote: { color: colors.ink, fontFamily: appFonts.regular, fontSize: 14, lineHeight: 20, textAlign: 'center' },
 	hint: { color: colors.gold, fontFamily: appFonts.semibold, fontSize: 12, flexShrink: 1, textAlign: 'center' },
 });

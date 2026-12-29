@@ -8,6 +8,9 @@ import { decimal, formatDecimal, type Decimal } from '@/utils/decimal';
 import { Image } from 'expo-image';
 import { useWorldStore } from '@/store/store-world/_useWorldStore';
 import { useProductivityStore } from '@/store/store-productivity/_useProductivityStore';
+import type { Epoch } from '@/features/earth/history';
+import { DistrictLights } from './living/DistrictLights';
+import { useEarthHistory } from './living/useEarthHistory';
 import { lights } from './living/week';
 
 // Beacons mirror the landmarks in the weekly review.
@@ -19,7 +22,7 @@ type GlobeProps = { size: number; minimal: boolean; unlocked: boolean };
 
 export function EarthGlobe({ size, minimal, unlocked }: GlobeProps) {
 	const canGrow = useWorldStore(state => state.optionsStore.gameMode !== 'lock-in' && state.dragonStore.dragonSpawned && state.resourceStore.dragon.isAlive);
-	if (!unlocked || !canGrow) return minimal ? null : <GlobeArt size={size} />;
+	if (!unlocked || !canGrow) return minimal ? null : <CurrentEarth size={size} />;
 	return <GrowthButton size={size} minimal={minimal} />;
 }
 
@@ -66,7 +69,7 @@ function GrowthButton({ size, minimal }: Pick<GlobeProps, 'size' | 'minimal'>) {
 		</> : <>
 			{!reduced && <Animated.View pointerEvents="none" style={[styles.wave, wave]} />}
 			<Animated.View pointerEvents="none" style={reduced ? undefined : bounce}>
-				<GlobeArt size={size} />
+				<CurrentEarth size={size} />
 			</Animated.View>
 			<View pointerEvents="none" style={styles.tapBadge}>
 				<ShellIcon name="tap" color={colors.gold} size={17} />
@@ -79,12 +82,18 @@ function GrowthButton({ size, minimal }: Pick<GlobeProps, 'size' | 'minimal'>) {
 	</CuePressable>;
 }
 
-function GlobeArt({ size }: { size: number }) {
+function CurrentEarth({ size }: { size: number }) {
+	const epoch = useEarthHistory();
 	const count = useProductivityStore(state => state.pomodoro.completedSessionCount);
 	const lockIn = useWorldStore(state => state.optionsStore.gameMode === 'lock-in');
+	return <GlobeArt size={size} count={lockIn ? 0 : count} epoch={lockIn ? undefined : epoch} />;
+}
+
+export function GlobeArt({ size, count, epoch }: { size: number; count: number; epoch?: Epoch }) {
 	return <View pointerEvents="none" style={{ width: size, height: size }}>
 		<Image accessible={false} source={require('@/assets/images/world/earth.png')} contentFit="contain" style={{ width: size, height: size }} />
-		{!lockIn && lights.map(({ at }, index) => count >= at && <View key={at} style={{
+		{epoch && <DistrictLights epoch={epoch} size={size} />}
+		{lights.map(({ at }, index) => count >= at && <View key={at} style={{
 			position: 'absolute', left: `${beacons[index][0]}%`, top: `${beacons[index][1]}%`,
 			width: size * 0.029, height: size * 0.029, borderRadius: 10, backgroundColor: '#FFF6C4',
 			borderWidth: 1, borderColor: '#FFBC59', shadowColor: '#FFA127', shadowOpacity: 1, shadowRadius: 4, shadowOffset: { width: 0, height: 0 },

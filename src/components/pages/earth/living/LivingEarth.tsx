@@ -1,3 +1,5 @@
+import { WorldHistory } from './WorldHistory';
+import { useReducedMotion } from 'react-native-reanimated';
 import { Expedition } from '../expeditions/Expedition';
 import { useState } from 'react';
 import { Modal, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -33,6 +35,7 @@ export function LivingEarth({ compact = false }: { compact?: boolean }) {
 }
 
 function Review({ onClose }: { onClose: () => void }) {
+	const reduced = useReducedMotion();
 	const [today] = useState(() => new Date());
 	const [offset, setOffset] = useState(0);
 	const [selected, setSelected] = useState(6);
@@ -59,7 +62,7 @@ function Review({ onClose }: { onClose: () => void }) {
 		setOffset(offset + by);
 		setSelected(6);
 	};
-	return <Modal visible animationType="slide" onRequestClose={onClose}>
+	return <Modal visible animationType={reduced ? 'none' : 'slide'} onRequestClose={onClose}>
 		<SafeAreaView style={styles.safe}>
 			<View style={styles.header}>
 				<Text style={styles.heading}>{lockIn ? 'Weekly review' : 'Living Earth'}</Text>
@@ -87,6 +90,7 @@ function Review({ onClose }: { onClose: () => void }) {
 						<View key={label} style={styles.stat}><Text style={styles.value}>{value}</Text><Text style={styles.muted}>{label}</Text></View>)}
 				</View>
 				<PillarReview days={days} onClose={onClose} />
+				{!lockIn && <WorldHistory />}
 				<View style={styles.days}>
 					{days.map((d, index) => <CuePressable key={d.key} cue="select" accessibilityRole="button" accessibilityState={{ selected: selected === index }}
 						accessibilityLabel={short(d.date) + ', ' + focusTime(d.seconds) + ' focused, ' + d.finished.length + ' completed'}
@@ -128,7 +132,7 @@ const styles = StyleSheet.create({
 	link: { color: colors.gold, fontSize: 13, fontFamily: appFonts.semibold, textShadowRadius: 3, textShadowColor: colors.canvas },
 	safe: { flex: 1, backgroundColor: colors.canvas },
 	header: { width: '100%', alignSelf: 'center', maxWidth: 600, paddingHorizontal: 16, paddingVertical: 6, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-	heading: { fontSize: 22, color: colors.ink, fontFamily: appFonts.bold },
+	heading: { fontSize: 26, color: colors.ink, fontFamily: appFonts.display },
 	touch: { width: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
 	content: { alignSelf: 'center', width: '100%', maxWidth: 600, gap: 12, paddingHorizontal: 16, paddingBottom: 40 },
 	legend: { gap: 3 },

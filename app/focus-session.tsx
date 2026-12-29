@@ -10,11 +10,11 @@ import { ActionButton, Card, Chip } from '@/components/ui/DragonUI';
 import { dragonTheme } from '@/constants/dragon-theme';
 import { useProductivityStore } from '@/store/store-productivity/_useProductivityStore';
 import { useAppStore } from '@/store/useAppStore';
-import { DragonSprite, Scenery } from '@/components/ui/Scenery';
+import { DragonSprite, Scenery, useMinimalArtwork } from '@/components/ui/Scenery';
 import { router } from 'expo-router';
 import { memo, useEffect, useState } from 'react';
 import { ScrollView, Text, View, useWindowDimensions } from 'react-native';
-import Animated, { FadeIn } from 'react-native-reanimated';
+import Animated, { FadeIn, useReducedMotion } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useShallow } from 'zustand/react/shallow';
 
@@ -22,10 +22,10 @@ type FocusMode = 'pomodoro' | 'stopwatch' | 'timer' | 'wall';
 const { colors } = dragonTheme;
 
 const modeCopy: Record<FocusMode, { eyebrow: string; title: string; detail: string }> = {
-	pomodoro: { eyebrow: 'FOCUS INTERVAL', title: 'Pomodoro Session', detail: 'Work deliberately, then choose a short or long break.' },
-	stopwatch: { eyebrow: 'OPEN FOCUS', title: 'Stopwatch Session', detail: 'Count upward for as long as the work needs.' },
-	timer: { eyebrow: 'COUNTDOWN FOCUS', title: 'Timer Session', detail: 'A simple countdown without the Pomodoro cycle.' },
-	wall: { eyebrow: 'QUIET FOCUS', title: 'Stare at a Wall', detail: 'The countdown stays hidden. There is nothing to monitor.' },
+	pomodoro: { eyebrow: 'POMODORO', title: 'Open focus', detail: 'A break is available when you finish.' },
+	stopwatch: { eyebrow: 'STOPWATCH', title: 'Open focus', detail: 'Save whenever you finish.' },
+	timer: { eyebrow: 'TIMER', title: 'Open focus', detail: 'Your time saves when the timer ends.' },
+	wall: { eyebrow: 'QUIET FOCUS', title: 'Time to yourself', detail: '' },
 };
 
 export default function FocusSessionRoute() {
@@ -34,9 +34,10 @@ export default function FocusSessionRoute() {
 	const [draft, setDraft] = useState('');
 	const [showStats, setShowStats] = useState(false);
 	const lockedIn = useWorldStore(state => state.optionsStore.gameMode === 'lock-in');
-	const { width, height, fontScale } = useWindowDimensions();
-	const stackTitle = width < 375 * Math.max(1, fontScale);
-	const diameter = Math.max(220, Math.min(326, width - 52, height * 0.43));
+	const { width, height } = useWindowDimensions();
+	const reduced = useReducedMotion();
+	const minimal = useMinimalArtwork();
+	const diameter = Math.max(190, Math.min(326, width - 56, height * 0.39));
 	const audioMuted = useAppStore(state => state.audioMuted);
 	const setAudioMuted = useAppStore(state => state.setAudioMuted);
 	const pomodoro = useProductivityStore(state => state.pomodoro);
@@ -47,25 +48,28 @@ export default function FocusSessionRoute() {
 		if (pomodoro.status === 'idle') router.replace('/(_tabs)/earth?tab=focus');
 	}, [pomodoro.status]);
 	const seconds = pomodoro.status === 'count-up' ? pomodoro.elapsedSeconds : pomodoro.secondsRemaining;
-	const endContainment = () => setConfirm(true);
+	const resting = pomodoro.status === 'countdown-break';
 	const countUp = pomodoro.status === "count-up";
 	const progress = countUp ? (seconds % 60) / 60 : pomodoro.elapsedSeconds / Math.max(1, pomodoro.activeDurationSeconds);
-	const copy = pomodoro.status === 'countdown-break' ? { eyebrow: 'RECOVERY INTERVAL', title: 'Pomodoro Break', detail: 'The Heart holds at break strength for five minutes, then returns to normal app charge.' } : modeCopy[mode];
-	const current = pomodoro.status === 'countdown-break' || mode === 'wall' ? undefined : pinnedGoals[0];
+	const copy = resting ? { eyebrow: 'BREAK', title: 'Time to rest', detail: 'Stretch your shoulders or look into the distance.' } : modeCopy[mode];
+	const current = resting || mode === 'wall' ? undefined : pinnedGoals[0];
 	const step = current?.subgoals.find(item => !item.completedAt);
-	const sessionTitle = (
-		<View style={stackTitle ? { maxWidth: '100%' } : styles.headerCopy}>
-			<Text style={styles.eyebrow}>{copy.eyebrow}</Text>
-			<Text numberOfLines={2} style={styles.title}>{current?.title || copy.title}</Text>
-		</View>
-	);
+	const detail = !current ? copy.detail : step ? 'Next · ' + step.title
+		: current.subgoals.length ? 'All steps checked. Mark the task done below.'
+		: current.type === 'task' ? current.nextFocusNote : undefined;
+	const takeBreak = (kind: 'short' | 'long') => {
+		if (!pomodoro.endSession(true)?.completed) return;
+		setPanel(undefined);
+		setShowStats(false);
+		pomodoro.startBreak(kind);
+	};
+	if (pomodoro.status === 'idle') return <SafeAreaView style={styles.safe} />;
 
 	return (
 		<SafeAreaView style={styles.safe}>
-			{mode !== "wall" && <Scenery dim />}
+			{mode !== 'wall' && !minimal && <Scenery dim />}
 			<View style={styles.header}>
-				<ActionButton compact tone="quiet" style={styles.headerButton} label="End" accessibilityLabel="End focus session" onPress={endContainment} />
-				{!stackTitle && sessionTitle}
+				<ActionButton compact tone="quiet" style={styles.headerButton} label={confirm ? 'Back' : 'End'} accessibilityLabel={confirm ? 'Back to timer' : resting ? 'End break' : 'End focus session'} onPress={() => setConfirm(!confirm)} />
 				<CuePressable
 					cue={false}
 					accessibilityRole="button"
@@ -76,26 +80,30 @@ export default function FocusSessionRoute() {
 				</CuePressable>
 				<ActionButton compact tone="quiet" style={styles.headerButton} label="Hide" accessibilityLabel="Minimize session" onPress={() => router.canGoBack() ? router.back() : router.replace("/(_tabs)/earth?tab=command")} />
 			</View>
-			<ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.session}>
-				{stackTitle && sessionTitle}
-				{confirm ? <Card style={styles.controls}>
-					<Text style={styles.title}>{pomodoro.status === "countdown-break" ? "End this break?" : "End this session?"}</Text>
-					{mode !== "wall" && <Text style={styles.detail}>{formatClock(pomodoro.elapsedSeconds)} elapsed</Text>}
-					{pomodoro.status !== "countdown-break" && <ActionButton cue={false} label="Save focused time" onPress={() => pomodoro.endSession(true)} />}
-					<ActionButton cue={false} tone="danger" label={pomodoro.status === "countdown-break" ? "End break" : "Discard session"} onPress={() => pomodoro.endSession(false)} />
+			<ScrollView automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled" contentContainerStyle={styles.session}>
+				<View style={styles.headerCopy}>
+					<Text style={[styles.eyebrow, resting && styles.rest]}>{copy.eyebrow}</Text>
+					<Text numberOfLines={2} style={styles.title}>{current?.title || copy.title}</Text>
+				</View>
+				{confirm ? <Card style={styles.confirm}>
+					<Text style={styles.title}>{resting ? 'End this break?' : 'Finish focusing?'}</Text>
+					{!pomodoro.timerHidden && <Text style={styles.detail}>{formatClock(pomodoro.elapsedSeconds)} elapsed</Text>}
+					{resting ? <ActionButton cue={false} label="End break" onPress={() => pomodoro.endSession(false)} />
+					: <ActionButton cue={false} label="Save session" disabled={pomodoro.elapsedSeconds <= 0} onPress={() => pomodoro.endSession(true)} />}
 					<ActionButton tone="quiet" label="Keep going" onPress={() => setConfirm(false)} />
+					{!resting && <ActionButton cue={false} tone="danger" label="Discard session" onPress={() => pomodoro.endSession(false)} />}
 				</Card> : <>
-				<Animated.View entering={FadeIn.duration(400)} style={[styles.dial, { width: diameter, height: diameter }]}>
+				<Animated.View key={pomodoro.status} entering={reduced ? undefined : FadeIn.duration(320)} style={[styles.dial, resting && styles.restDial, mode === 'wall' && styles.quiet, { width: diameter, height: diameter }]}>
 					{mode !== 'wall' && <>
-						<DialMarks filled={pomodoro.timerHidden ? 0 : Math.floor(progress * 60)} />
-						<DragonSprite stage={pomodoro.status === 'countdown-break' ? 'sun' : 'heart-of-chaos'} size={diameter * 0.34} />
+						{!pomodoro.timerHidden && <DialMarks resting={resting} filled={Math.floor(progress * 60)} />}
+						<DragonSprite stage={resting ? 'sun' : 'heart-of-chaos'} size={diameter * 0.28} />
 					</>}
 					{pomodoro.timerHidden ?
-						<Text style={styles.hiddenMessage}>{mode === 'wall' ? 'Look away from the screen.' : 'Timer hidden'}</Text>
+						<Text style={styles.hiddenMessage}>{mode === 'wall' ? 'You can look away.' : 'Timer hidden'}</Text>
 					: <Text accessibilityRole="timer" numberOfLines={1} adjustsFontSizeToFit style={[styles.timer, { fontSize: diameter * 0.182 }]}>{formatClock(countUp ? seconds : Math.ceil(seconds))}</Text>}
-					<Text accessibilityLiveRegion="polite" style={styles.eyebrow}>{pomodoro.isPaused ? 'PAUSED' : pomodoro.timerHidden ? 'FOCUSING' : countUp ? 'ELAPSED' : 'REMAINING'}</Text>
+					<Text accessibilityLiveRegion="polite" style={[styles.eyebrow, resting && styles.rest]}>{pomodoro.isPaused ? 'PAUSED' : pomodoro.timerHidden ? resting ? 'RESTING' : 'FOCUSING' : countUp ? 'ELAPSED' : 'REMAINING'}</Text>
 				</Animated.View>
-				{mode !== 'wall' && !pomodoro.controlsHidden && <Text style={styles.detail}>{step ? 'Next · ' + step.title : current ? current.subgoals.length ? 'All steps checked. Mark the task done below.' : 'Stay with this task until the timer ends.' : pomodoro.status === 'countdown-break' ? 'Rest your eyes and stretch before the next session.' : copy.detail}</Text>}
+				{!!detail && !pomodoro.controlsHidden && <Text style={styles.detail}>{detail}</Text>}
 				{!pomodoro.controlsHidden ?
 					<View style={styles.controls}>
 						<TimerActions panel={panel} onToggle={next => setPanel(value => value === next ? undefined : next)} />
@@ -106,12 +114,13 @@ export default function FocusSessionRoute() {
 								{[-600, -60, -10, 10, 60, 600].map(amount => <Chip key={amount} label={`${amount > 0 ? '+' : ''}${Math.abs(amount) >= 60 ? `${amount / 60}m` : `${amount}s`}`} onPress={() => pomodoro.adjustTime(amount)} />)}
 							</View>
 						}
-						{mode === 'pomodoro' && pomodoro.status !== 'countdown-break' ?
+						{mode === 'pomodoro' && !resting && <>
+							<Text style={styles.detail}>Save this session and take a break</Text>
 							<View style={styles.actions}>
-								<ActionButton cue={false} tone="secondary" label={`Break · ${pomodoro.shortBreakSeconds / 60} min`} onPress={() => { setPanel(undefined); setShowStats(false); pomodoro.endSession(true); pomodoro.startBreak('short'); }} />
-								<ActionButton cue={false} tone="secondary" label={`Break · ${pomodoro.longBreakSeconds / 60} min`} onPress={() => { setPanel(undefined); setShowStats(false); pomodoro.endSession(true); pomodoro.startBreak('long'); }} />
+								{(['short', 'long'] as const).map(kind => <ActionButton key={kind} cue={false} tone="secondary" disabled={pomodoro.elapsedSeconds <= 0}
+									label={'Break · ' + (kind === 'short' ? pomodoro.shortBreakSeconds : pomodoro.longBreakSeconds) / 60 + ' min'} onPress={() => takeBreak(kind)} />)}
 							</View>
-						: null}
+						</>}
 						<View style={styles.actions}>
 							{!lockedIn && mode !== 'wall' && <ActionButton compact tone="quiet" label={showStats ? 'Hide stats' : 'Show stats'} onPress={() => setShowStats(value => !value)} />}
 							<ActionButton compact tone="quiet" label="Hide controls" onPress={() => { setPanel(undefined); pomodoro.setControlsHidden(true); }} />
@@ -135,11 +144,11 @@ export default function FocusSessionRoute() {
 	);
 }
 
-const DialMarks = memo(function DialMarks({ filled }: { filled: number }) {
+const DialMarks = memo(function DialMarks({ filled, resting }: { filled: number; resting: boolean }) {
 	return <View pointerEvents="none" style={styles.marks}>
 		{Array.from({ length: 60 }, (_, index) => (
 			<View key={index} style={[styles.markArm, { transform: [{ rotate: (index * 6) + 'deg' }] }]}>
-				<View style={[styles.mark, index % 5 === 0 && styles.major, index < filled && styles.filled]} />
+				<View style={[styles.mark, index % 5 === 0 && styles.major, index < filled && (resting ? styles.restFilled : styles.filled)]} />
 			</View>
 		))}
 	</View>;

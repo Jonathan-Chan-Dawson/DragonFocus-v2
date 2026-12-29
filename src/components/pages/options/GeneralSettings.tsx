@@ -2,7 +2,7 @@ import { Scenery, DragonSprite } from '@/components/ui/Scenery';
 import { CuePressable } from '@/components/ui/CuePressable';
 import { TemporaryCheats } from '@/components/features/development/TemporaryCheats';
 import { SettingSlider, ToggleRow } from '@/components/pages/options/SettingsControls';
-import { ActionButton, Card, Chip, PageIntro, SectionTitle, uiStyles } from '@/components/ui/DragonUI';
+import { ActionButton, Card, Chip, SectionTitle, uiStyles } from '@/components/ui/DragonUI';
 import { useWorldStore } from '@/store/store-world/_useWorldStore';
 import { useAppStore } from '@/store/useAppStore';
 import { confirmAction } from '@/components/ui/confirmAction';
@@ -24,7 +24,6 @@ export function GeneralSettings() {
 	const [group, setGroup] = useState<(typeof GROUPS)[number]['id']>('appearance');
 	return (
 		<>
-			<PageIntro centered title="Make it yours" />
 			<View style={styles.groups} accessibilityRole="tablist">
 				{GROUPS.map(({ id, label }) => (
 					<CuePressable key={id} cue="select" accessibilityRole="tab" accessibilityState={{ selected: group === id }}
@@ -37,15 +36,16 @@ export function GeneralSettings() {
 			{group === 'audio' && <AudioSettings />}
 			{group === "appearance" && <>
 			<Card>
-				<SectionTitle centered title="Your Lair" />
+				<SectionTitle centered title="Scenery & dragon" />
 				<View style={styles.preview}>
 					<Scenery />
 					<DragonSprite stage={stage} size={132} />
 				</View>
 				<SettingSlider label="Brightness" value={(app.brightness - 0.5) / 0.7} onChange={value => app.setBrightness(0.5 + value * 0.7)} />
-				<ToggleRow label="Painted scenery" detail="Show the landscape behind your dragon and timer." value={app.showScenery} onChange={app.setShowScenery} />
-				<Text style={styles.fieldLabel}>Background</Text>
-				<View style={styles.choices}>{(['nexus', 'ember', 'void'] as const).map(background => <Chip key={background} label={background === "nexus" ? "Dawn" : background === "ember" ? "Ember" : "Moonrise"} selected={app.backgroundStyle === background} onPress={() => app.setBackgroundStyle(background)} />)}</View>
+				<ToggleRow label="Painted scenery" detail="Show landscapes on Earth, in the Lair and behind the timer." value={app.showScenery} onChange={app.setShowScenery} />
+				{app.showScenery && <ToggleRow label="Follow local time on Earth" detail="See sunrise in the morning and the Observatory at night." value={app.followDaylight} onChange={app.setFollowDaylight} />}
+				<Text style={styles.fieldLabel}>Landscape</Text>
+				<View style={styles.choices}>{(['nexus', 'ember', 'void'] as const).map(background => <Chip key={background} label={background === "nexus" ? "Cavern" : background === "ember" ? "Ember" : "Moonrise"} selected={app.backgroundStyle === background} onPress={() => app.setBackgroundStyle(background)} />)}</View>
 				<Text style={styles.fieldLabel}>Dragon cosmetic</Text>
 				<View style={styles.choices}>{(['classic', 'ember', 'astral'] as const).map(cosmetic => <Chip key={cosmetic} label={cosmetic[0].toUpperCase() + cosmetic.slice(1)} selected={app.dragonCosmetic === cosmetic} onPress={() => app.setDragonCosmetic(cosmetic)} />)}</View>
 			</Card>
@@ -60,7 +60,7 @@ export function GeneralSettings() {
 			</Card>
 			</>}
 			{group === "device" && <Card>
-				<SectionTitle centered title="Display refresh rate" detail={`Up to ${app.progressUpdateFrequencyHz.toLocaleString()} updates per second. This doesn’t change your rewards.`} />
+				<SectionTitle centered title="Game updates" detail={`Up to ${app.progressUpdateFrequencyHz.toLocaleString()} updates per second. This doesn’t change your rewards.`} />
 				<View style={styles.choices}>
 					{PROGRESS_UPDATE_FREQUENCIES.map(frequency => (
 						<Chip key={frequency} label={`${frequency.toLocaleString()}×/sec${frequency === 10 ? ' · Recommended' : ''}`} selected={app.progressUpdateFrequencyHz === frequency} onPress={() => app.setProgressUpdateFrequency(frequency)} />
@@ -69,13 +69,13 @@ export function GeneralSettings() {
 				<Text style={[uiStyles.muted, styles.centerText]}>At 100× or 1,000×, the screen updates once per frame to save battery. Calculations still use the full elapsed time.</Text>
 			</Card>}
 			{group === "appearance" && <Card>
-				<SectionTitle centered title="Secondary panel" detail="Choose how expanded resource details appear." />
+				<SectionTitle centered title="Resource panel" detail="Choose how expanded resource details appear." />
 				<View style={styles.choices}>
 					<Chip label="Across" selected={app.secondaryPanelLayout === 'horizontal'} onPress={() => app.setSecondaryPanelLayout('horizontal')} />
 					<Chip label="Columns" selected={app.secondaryPanelLayout === 'vertical'} onPress={() => app.setSecondaryPanelLayout('vertical')} />
 				</View>
 			</Card>}
-			{__DEV__ ? <TemporaryCheats /> : null}
+			{__DEV__ && group === 'device' && <TemporaryCheats />}
 			{group === "device" && <Card accent="crimson">
 				<SectionTitle centered title="Reset all data" detail="Permanently erase your goals, game progress, records, saved account details and settings on this device." />
 				<ActionButton tone="danger" label="Reset everything" onPress={() => confirmFullReset(app.resetEverything)} />

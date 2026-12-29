@@ -39,6 +39,7 @@ export function ReportText({ file }: { file: GovernmentLog }) {
 				{expanded && (
 					<Animated.View entering={reducedMotion ? undefined : FadeIn.duration(170)} style={styles.attachment}>
 						<Text style={styles.body}>{text}</Text>
+						{file.id === 'pomodoro-blueprint' && <Text style={styles.note}>Pencilled under the signatures — “Find Night Shift in the Nexus. Knock three times. Bring a saved watch.”</Text>}
 					</Animated.View>
 				)}
 			</View>
@@ -54,6 +55,7 @@ const styles = StyleSheet.create({
 	toggle: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, minHeight: 46 },
 	pressed: { backgroundColor: colors.goldSoft },
 	label: { flex: 1, fontFamily: appFonts.semibold, color: colors.gold, fontSize: 14 },
-	attachment: { marginHorizontal: 12, paddingVertical: 12, borderTopWidth: StyleSheet.hairlineWidth, borderColor: colors.lineStrong },
+	attachment: { marginHorizontal: 12, paddingVertical: 12, gap: 10, borderTopWidth: StyleSheet.hairlineWidth, borderColor: colors.lineStrong },
+	note: { fontFamily: appFonts.display, color: colors.gold, fontSize: 17, lineHeight: 23 },
 	hint: { fontFamily: appFonts.medium, color: colors.muted, fontSize: 13, lineHeight: 20 },
 });

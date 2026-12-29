@@ -5,7 +5,6 @@ import { focusTime } from '@/components/pages/earth/living/week';
 import { plannerSection, rankGoals, shiftDate } from '@/components/pages/earth/planner';
 import { CuePressable } from '@/components/ui/CuePressable';
 import { ActionButton, uiStyles } from '@/components/ui/DragonUI';
-import { Scenery } from '@/components/ui/Scenery';
 import { appFonts, dragonTheme } from '@/constants/dragon-theme';
 import { isHardMode } from '@/data/calculations/formula-resources';
 import { DRAGON_QUOTES } from '@/data/statistics-data/dragon-quotes';
@@ -34,7 +33,6 @@ export function SurveyPage({ kind }: { kind: SurveyKind }) {
 	const blocked = kind === 'check-out' && (checkOutCompleted || (required && (!checkInCompleted || !checkOutAvailable)));
 
 	return <SafeAreaView style={styles.safe}>
-		<Scenery dim />
 		{blocked ? <View style={[styles.shell, styles.blocked]}>
 			<Text style={styles.title}>{checkOutCompleted ? 'Check-out complete' : 'Check in first'}</Text>
 			<Text style={uiStyles.muted}>{checkOutCompleted ? 'Today’s reflection is saved.' : 'You can leave every answer blank.'}</Text>
@@ -64,7 +62,7 @@ function SurveyForm({ kind }: { kind: SurveyKind }) {
 	const [goalsAdded, setGoalsAdded] = useState(0);
 	const [completed, setCompleted] = useState<string[]>([]);
 	const [undoIds, setUndoIds] = useState<string[]>([]);
-	const [writing, setWriting] = useState(!!reflection);
+	const [writing, setWriting] = useState(false);
 	const [error, setError] = useState('');
 	const saving = useRef(false);
 	const [advice] = useState(() => getAdvice(1)[0]);
@@ -126,21 +124,21 @@ function SurveyForm({ kind }: { kind: SurveyKind }) {
 			<Text style={styles.barTitle}>{morning ? 'Check-in' : 'Check-out'}</Text>
 			<CuePressable accessibilityRole="button" accessibilityState={{ expanded: extras }} style={styles.link}
 				onPress={() => setExtras(!extras)}>
-				<Text style={styles.action}>Extra questions</Text>
+				<Text style={styles.action}>{extras ? 'Quick view' : 'More prompts'}</Text>
 				<ShellIcon name={extras ? 'up' : 'down'} color={colors.gold} size={15} />
 			</CuePressable>
 		</View>
-		<ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+		<ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
 			<View style={styles.intro}>
 				<View style={styles.date}>
 					<ShellIcon name={morning ? 'sun' : 'moon'} color={colors.gold} size={19} />
 					<Text style={styles.dateText}>{now.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })}</Text>
 				</View>
-				<Text accessibilityRole="header" style={styles.title}>{morning ? previous ? 'Update your plan' : 'Start your day' : 'Your day in review'}</Text>
+				<Text accessibilityRole="header" style={styles.title}>{morning ? previous ? 'Update your plan' : 'Start your day' : 'Today in review'}</Text>
 				<Text style={uiStyles.muted}>{morning
 					? questions.includes('create-task') || (questions.includes('review-goals') && choices.length)
-						? 'Choose one priority for Focus, or leave it open.' : 'Every answer is optional.'
-					: focusTime(seconds) + ' focused  ·  ' + count + (count === 1 ? ' goal done' : ' goals done')}</Text>
+						? 'Pick a priority for Focus or skip straight to check-in.' : 'Every answer is optional.'
+					: focusTime(seconds) + ' focused  ·  ' + count + (count === 1 ? ' goal done' : ' goals done') + '  ·  All answers optional'}</Text>
 			</View>
 			{preferences.quotePosition === 'start' && quoteList}
 			{!morning && <CompletedGoals goals={review} undoIds={undoIds}
@@ -152,9 +150,9 @@ function SurveyForm({ kind }: { kind: SurveyKind }) {
 					case 'create-task':
 						return <View key={question} style={styles.group}>
 							<View style={styles.inputRow}>
-								<ShellIcon name="add" color={colors.gold} size={19} />
-								<TextInput accessibilityLabel="New priority task" value={newTask} placeholder="Add a priority for today"
-									style={styles.field} placeholderTextColor={colors.muted} maxLength={100} returnKeyType="done"
+								<ShellIcon name="edit" color={colors.paperMuted} size={19} />
+								<TextInput accessibilityLabel="New priority task" value={newTask} placeholder="Add a task for today"
+									style={[styles.field, styles.entry]} placeholderTextColor={colors.paperMuted} maxLength={100} returnKeyType="done"
 									onChangeText={text => {
 										if (!newTask.trim()) setPrioritizeNewTask(true);
 										setError('');
@@ -192,8 +190,8 @@ function SurveyForm({ kind }: { kind: SurveyKind }) {
 								<Text style={uiStyles.body} numberOfLines={extras ? undefined : 3}>{note}</Text>
 							</View>}
 							{extras && <Text style={styles.heading}>{morning ? 'What would make today worthwhile?' : 'What would you like to remember tomorrow?'}</Text>}
-							{writing || extras || !!reflection ? <TextInput accessibilityLabel="Reflection" multiline value={reflection} onChangeText={setReflection}
-								placeholder={morning ? 'A note for later today' : 'A note for tomorrow'} placeholderTextColor={colors.muted} style={[styles.field, styles.journal]} />
+							{writing || extras || !!reflection ? <TextInput autoFocus={writing} accessibilityLabel="Reflection" multiline value={reflection} onChangeText={setReflection}
+								placeholder={morning ? 'A note for later today' : 'A note for tomorrow'} placeholderTextColor={colors.paperMuted} style={[styles.field, styles.entry, styles.journal]} />
 								: <CuePressable style={styles.link} accessibilityRole="button" onPress={() => setWriting(true)}>
 									<ShellIcon name="edit" color={colors.gold} size={16} /><Text style={styles.action}>Add a note</Text>
 								</CuePressable>}
@@ -224,18 +222,19 @@ const styles = StyleSheet.create({
 	barTitle: { flex: 1, fontFamily: appFonts.semibold, fontSize: 16, color: colors.ink },
 	link: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44 },
 	action: { color: colors.gold, fontFamily: appFonts.medium, fontSize: 13 },
-	content: { paddingHorizontal: space.lg, paddingTop: space.lg, paddingBottom: space.xl, gap: space.lg },
+	content: { paddingHorizontal: space.lg, paddingTop: space.lg, paddingBottom: space.xl, gap: space.md },
 	intro: { gap: space.xs },
 	date: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
 	dateText: { color: colors.gold, fontFamily: appFonts.semibold, fontSize: 13 },
-	title: { fontFamily: appFonts.bold, fontSize: 25, color: colors.ink },
+	title: { fontFamily: appFonts.display, fontSize: 32, color: colors.ink },
 	group: { gap: space.sm },
 	heading: { fontFamily: appFonts.semibold, fontSize: 16, color: colors.ink },
 	note: { paddingLeft: space.md, borderLeftColor: colors.gold, borderLeftWidth: 2, gap: space.xs },
-	advice: { borderRadius: radius.medium, backgroundColor: colors.surface, borderColor: colors.violet, borderWidth: 1, padding: space.md, gap: space.xs },
-	inputRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, borderRadius: radius.medium, backgroundColor: colors.surface, borderColor: colors.line, borderWidth: 1, paddingHorizontal: space.md, minHeight: 50 },
+	advice: { borderRadius: radius.medium, backgroundColor: colors.surface, padding: space.md, gap: space.xs },
+	inputRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, borderRadius: radius.medium, backgroundColor: colors.paper, paddingHorizontal: space.md, minHeight: 50 },
 	field: { flex: 1, minWidth: 0, fontFamily: appFonts.regular, color: colors.ink, fontSize: 15, minHeight: 46, paddingVertical: space.sm },
-	journal: { borderWidth: 1, borderColor: colors.line, borderRadius: radius.medium, backgroundColor: colors.surface, padding: space.md, minHeight: 90, textAlignVertical: 'top' },
+	entry: { color: colors.paperInk, fontSize: 16 },
+	journal: { borderRadius: radius.medium, backgroundColor: colors.paper, padding: space.md, minHeight: 90, textAlignVertical: 'top' },
 	footer: { padding: space.lg, gap: space.sm, borderTopWidth: 1, borderColor: colors.line, backgroundColor: colors.canvasRaised },
 	collect: { fontFamily: appFonts.regular, fontSize: 12, color: colors.muted, textAlign: 'center' },
 	error: { color: colors.crimsonBright, fontFamily: appFonts.medium, fontSize: 13 },

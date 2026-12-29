@@ -50,13 +50,17 @@ for (const duration of [1, 5, 25]) {
 	}
 }
 
-freshSave();
-for (let i = 0; i < 50; i++) world().dragonStore.clickDragon();
-buyAffordable();
-assert.ok(timer().startCountdown(25, 'pomodoro'));
-for (let elapsed = 10; elapsed <= 1500; elapsed += 10) {
-	advance(10);
+// Isolate shopping frequency. Every run starts from the same taps and purchases,
+// uses the same 25-minute timer, and advances in identical ten-second steps.
+for (const interval of [1500, 300, 60, 10]) {
+	freshSave();
+	for (let i = 0; i < 50; i++) world().dragonStore.clickDragon();
 	buyAffordable();
-	if (elapsed % 300 === 0) report('Shop every 10 sec', elapsed / 60);
+	assert.ok(timer().startCountdown(25, 'pomodoro'));
+	for (let elapsed = 10; elapsed <= 1500; elapsed += 10) {
+		advance(10);
+		if (elapsed % interval === 0) buyAffordable();
+	}
+	report('Shop every ' + interval + ' sec', 25);
 }
 console.table(results);

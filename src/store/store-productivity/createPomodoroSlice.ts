@@ -1,4 +1,5 @@
 import { decimal } from '@/utils/decimal';
+import { advanceHistory, type EarthHistory } from '@/features/earth/history';
 import { POMODORO_BOOST_UPGRADES } from '@/data/production-data';
 import { useProductionStore } from '../store-production/_useProductionStore';
 import { useWorldStore } from '../store-world/_useWorldStore';
@@ -22,6 +23,7 @@ export interface SessionResourceGains {
 }
 
 export interface CompletedPomodoroSession {
+	breakTaken?: boolean;
 	seconds: number;
 	completed: boolean;
 	mode: FocusSessionMode;
@@ -47,6 +49,7 @@ export interface PomodoroStoreState {
 	setExpedition: (goalId?: string) => void;
 	activeFocus?: ActiveFocus;
 	focusHistory: FocusRecord[];
+	earthHistory?: EarthHistory;
 	priorFocus?: { date: string; seconds: number };
 	activeBoostIds: string[];
 	completedSessionCount: number;
@@ -109,6 +112,7 @@ const initialState = () => ({
 	expedition: undefined as PomodoroStoreState['expedition'],
 	activeFocus: undefined as ActiveFocus | undefined,
 	focusHistory: [] as FocusRecord[],
+	earthHistory: undefined as EarthHistory | undefined,
 	priorFocus: undefined as PomodoroStoreState['priorFocus'],
 	activeBoostIds: [] as string[],
 	completedSessionCount: 0,
@@ -147,13 +151,13 @@ export const createPomodoroSlice: ProductivitySlice<'pomodoro'> = (set, get) => 
 				const seconds = Math.round(minutes * 60);
 				if (!Number.isSafeInteger(seconds) || seconds < 1) return false;
 				const activeFocus = startFocus(goalIds, getRoot().goals, seconds, pillar);
-				setSlice({ activeFocus, status: 'countdown-active', sessionMode: mode, isPaused: false, timerHidden: mode === 'wall', controlsHidden: false, secondsRemaining: seconds, elapsedSeconds: 0, activeDurationSeconds: seconds, sessionStartResources: resourceSnapshot() });
+				setSlice({ activeFocus, lastSessionReward: undefined, status: 'countdown-active', sessionMode: mode, isPaused: false, timerHidden: mode === 'wall', controlsHidden: false, secondsRemaining: seconds, elapsedSeconds: 0, activeDurationSeconds: seconds, sessionStartResources: resourceSnapshot() });
 				return true;
 			},
 			startCountUp: (mode = 'stopwatch', goalIds = getSlice().pinnedGoalIds, pillar) => {
 				if (getSlice().status !== 'idle') return false;
 				const activeFocus = startFocus(goalIds, getRoot().goals, undefined, pillar);
-				setSlice({ activeFocus, status: 'count-up', sessionMode: mode, isPaused: false, timerHidden: mode === 'wall', controlsHidden: false, secondsRemaining: 0, elapsedSeconds: 0, sessionStartResources: resourceSnapshot() });
+				setSlice({ activeFocus, lastSessionReward: undefined, status: 'count-up', sessionMode: mode, isPaused: false, timerHidden: mode === 'wall', controlsHidden: false, secondsRemaining: 0, elapsedSeconds: 0, sessionStartResources: resourceSnapshot() });
 				return true;
 			},
 			pause: () => setSlice(state => (state.status === 'idle' ? state : { isPaused: true })),
@@ -207,6 +211,7 @@ export const createPomodoroSlice: ProductivitySlice<'pomodoro'> = (set, get) => 
 					expedition: current.expedition,
 					priorFocus: current.priorFocus,
 					focusHistory: record ? [record, ...current.focusHistory.slice(0, FOCUS_HISTORY_LIMIT - 1)] : current.focusHistory,
+					earthHistory: record ? advanceHistory(current.earthHistory, record, current.focusHistory) : current.earthHistory,
 					pinnedGoalIds: current.pinnedGoalIds,
 					activeBoostIds: current.activeBoostIds,
 					shortBreakSeconds: current.shortBreakSeconds,
@@ -232,7 +237,8 @@ export const createPomodoroSlice: ProductivitySlice<'pomodoro'> = (set, get) => 
 				const state = getSlice();
 				if (state.status !== 'idle') return false;
 				const seconds = kind === 'short' ? state.shortBreakSeconds : state.longBreakSeconds;
-				setSlice({ status: 'countdown-break', sessionMode: 'break', isPaused: false, timerHidden: false, controlsHidden: false, secondsRemaining: seconds, elapsedSeconds: 0, activeDurationSeconds: seconds, sessionStartResources: resourceSnapshot() });
+				const lastSessionReward = state.lastSessionReward && { ...state.lastSessionReward, breakTaken: true };
+				setSlice({ status: 'countdown-break', sessionMode: 'break', lastSessionReward, isPaused: false, timerHidden: false, controlsHidden: false, secondsRemaining: seconds, elapsedSeconds: 0, activeDurationSeconds: seconds, sessionStartResources: resourceSnapshot() });
 				return true;
 			},
 			adjustTime: seconds =>

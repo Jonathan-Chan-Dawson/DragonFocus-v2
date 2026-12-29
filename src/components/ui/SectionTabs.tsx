@@ -31,10 +31,10 @@ export function SectionTabs<T extends string>({ tabs, value, onChange }: {
 			accessibilityState={{ selected, disabled: !!tab.lock }} disabled={!!tab.lock} cue="select" onPress={() => select(tab.id)}
 			style={({ pressed }) => [row ? styles.row : styles.tab, !row && tab.id === 'command' && { flex: 1.5 }, pressed && styles.pressed]}>
 			<View>
-				 {tab.lock && !row ? <View style={styles.lock}>
+				{tab.lock && !row ? <View style={styles.lock}>
 					<ShellIcon name="lock" color={colors.muted} size={14} />
 					<Text style={styles.label}>M{tab.lock}</Text>
-				</View> : <ShellIcon name={tab.icon} color={tint} size={20} />}
+				</View> : <ShellIcon name={tab.icon} color={tint} size={18} />}
 				{tab.warning && <View style={styles.dot} />}
 			</View>
 			<Text numberOfLines={row ? undefined : 1} adjustsFontSizeToFit={!row} style={[styles.label, row && styles.full, !!tab.lock && { opacity: 0.8 }, selected && styles.active]}>{row ? tab.label : tab.short}</Text>
@@ -46,12 +46,12 @@ export function SectionTabs<T extends string>({ tabs, value, onChange }: {
 		</CuePressable>;
 	};
 	return <View onLayout={event => setWidth(event.nativeEvent.layout.width)}>
-		<View style={styles.strip}>
+		<View accessibilityRole="tablist" style={styles.strip}>
 			{tabs.slice(0, split).map(tab => render(tab))}
 			{extra.length > 0 && <CuePressable accessibilityRole="button" accessibilityLabel={(current ? current.label + ', more sections' : 'More sections') + (moreWarning ? ', needs attention' : '')}
 				accessibilityState={{ expanded, selected: !!current }} onPress={() => setExpanded(!expanded)} style={({ pressed }) => [styles.tab, pressed && styles.pressed]}>
 				<View>
-					<ShellIcon name={current?.icon ?? 'grid'} size={20} color={moreTint} />
+					<ShellIcon name={current?.icon ?? 'grid'} size={18} color={moreTint} />
 					<View style={styles.chevron}><ShellIcon name={expanded ? 'up' : 'down'} size={13} color={moreTint} /></View>
 					{moreWarning && <View style={[styles.dot, styles.moreDot]} />}
 				</View>
@@ -65,15 +65,15 @@ export function SectionTabs<T extends string>({ tabs, value, onChange }: {
 
 const styles = StyleSheet.create({
 	strip: { flexDirection: 'row', borderBottomWidth: 1, borderColor: colors.line },
-	tab: { flex: 1, minWidth: 0, alignItems: 'center', justifyContent: 'center', gap: 5, paddingVertical: 9 },
+	tab: { flex: 1, minWidth: 0, alignItems: 'center', justifyContent: 'center', gap: 4, minHeight: 48, paddingVertical: 6 },
 	label: { maxWidth: '100%', color: colors.muted, fontFamily: appFonts.medium, fontSize: 11, textAlign: 'center' },
 	active: { color: colors.gold, fontFamily: appFonts.semibold },
-	line: { height: 3, position: 'absolute', bottom: 0, left: '15%', right: '15%', backgroundColor: colors.gold, borderRadius: 2 },
+	line: { height: 2, position: 'absolute', bottom: 0, left: '15%', right: '15%', backgroundColor: colors.gold, borderRadius: 2 },
 	dot: { position: 'absolute', top: -1, right: -9, width: 6, height: 6, borderRadius: 3, backgroundColor: colors.gold },
 	list: { backgroundColor: colors.surface, borderRadius: radius.medium, marginTop: 6, padding: 5 },
 	row: { flexDirection: 'row', minHeight: 48, gap: 12, paddingHorizontal: 12, alignItems: 'center' },
 	full: { flex: 1, textAlign: 'left', fontSize: 14 },
-	lock: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 20 },
+	lock: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 18 },
 	lockRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
 	chevron: { position: 'absolute', top: 4, right: -15 },
 	moreDot: { right: 23 },

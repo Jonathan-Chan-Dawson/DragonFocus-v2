@@ -11,11 +11,12 @@ import { useWorldStore } from '@/store/store-world/_useWorldStore';
 import type { Goal, GoalReward, HabitGoal } from '@/types/goals.types';
 import { decimal, formatDecimal } from '@/utils/decimal';
 import { router } from 'expo-router';
-import { Fragment, useEffect, useState } from 'react';
-import { AppState, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { AppState, StyleSheet, Text, TextInput, View } from 'react-native';
+import { groupGoals } from './goal-groups';
 import { GoalChecklist } from './GoalChecklist';
 import { GoalEditorModal, type EditorTarget } from './GoalEditorModal';
-import { dateOptions, deadlineLabel, habitWeek, localDate, plannerSection, plannerSections, rankGoals, rescheduleTask, shiftDate, shortDate } from './planner';
+import { dateOptions, deadlineLabel, habitWeek, localDate, plannerSection, rescheduleTask, shiftDate, shortDate } from './planner';
 
 const { colors, radius, space } = dragonTheme;
 const filters = [
@@ -26,11 +27,13 @@ const filters = [
 ] as const;
 const rewardViews = [{ id: 'pending', label: 'To collect' }, { id: 'history', label: 'History' }] as const;
 const scheduleLabel = (habit: HabitGoal) => habit.repeat === 'custom'
-	? WEEKDAYS.filter(day => habit.daysOfWeek.includes(day)).map(day => day.slice(0, 3)).join(', ')
+	? WEEKDAYS.filter(day => habit.daysOfWeek.includes(day)).map(day => day[0].toUpperCase() + day.slice(1, 3)).join(', ')
 	: { daily: 'Daily', weekdays: 'Mon–Fri', weekly: 'Weekly', biweekly: 'Every 2 weeks' }[habit.repeat];
 
 export function GoalBoard({ completed, onReview }: { completed: boolean; onReview?: () => void }) {
 	const store = useProductivityStore(state => state.goals);
+	const priority = useProductivityStore(state => state.surveys.activeSession.checkIn?.priorityGoalId);
+	const [draft, setDraft] = useState('');
 	const customCategories = useProductivityStore(state => state.surveyPreferences.customGoalCategories);
 	const mode = useWorldStore(state => state.optionsStore.gameMode);
 	const lockIn = mode === 'lock-in';
@@ -57,8 +60,18 @@ export function GoalBoard({ completed, onReview }: { completed: boolean; onRevie
 		lockIn ? [...history].sort((a, b) => (b.completedAt ?? '').localeCompare(a.completedAt ?? '')).slice(0, limit)
 		: view === 'history' ? [...store.archived].reverse().slice(0, limit) : pending
 		: filter === 'special-habit' ? store.specialHabits
-		: rankGoals([...active, ...store.scheduledHabits].filter(goal => filter === 'all' || goal.type === filter), pins, now);
+		: [...active, ...store.scheduledHabits].filter(goal => filter === 'all' || goal.type === filter);
 	const grouped = !completed && filter !== 'special-habit';
+	const quickAdd = () => {
+		if (!draft.trim()) return false;
+		if (filter === 'habit') {
+			setEditorTarget({ kind: 'create', type: 'habit', title: draft.trim() });
+			return;
+		}
+		const added = store.addGoal({ title: draft.trim(), type: 'task', archetype: 'personal', category: 'custom' });
+		if (!added) return false;
+		setDraft('');
+	};
 	const [recentId, setRecentId] = useState<string>();
 	const recent = pending.find(goal => goal.id === recentId && canUndoCompletion(goal, store.scheduledHabits));
 	const renderGoal = (goal: Goal) => {
@@ -66,7 +79,7 @@ export function GoalBoard({ completed, onReview }: { completed: boolean; onRevie
 		const waiting = goal.type === 'habit' && scheduled && pending.some(item => item.id === goal.previousId);
 		const editable = goal.type !== 'special-habit' && !completed && !waiting;
 		return <GoalCard key={goal.id} goal={goal} now={now}
-			history={history}
+			history={history} priority={goal.id === priority}
 			reward={!lockIn && completed && goal.status === 'completed' ? store.previewGoalReward(goal.id, mode) : undefined}
 			onUndo={canUndoCompletion(goal, store.scheduledHabits) ? () => store.restoreGoal(goal.id) : undefined}
 			onComplete={() => {
@@ -79,7 +92,7 @@ export function GoalBoard({ completed, onReview }: { completed: boolean; onRevie
 		/>;
 	};
 	return <>
-		 {completed && <SectionTitle title="Completed" detail={doneToday + ' done today'} action={<ActionButton compact tone="quiet" label="Active goals" onPress={() => onReview?.()} />} />}
+		{completed && <SectionTitle title="Completed" detail={doneToday + ' done today'} action={<ActionButton compact tone="quiet" label="Active goals" onPress={() => onReview?.()} />} />}
 		{completed ? lockIn ? null : <>
 			<TabStrip tabs={rewardViews} value={view} onChange={setView} />
 			{view === 'pending' && <Card accent="gold">
@@ -101,19 +114,29 @@ export function GoalBoard({ completed, onReview }: { completed: boolean; onRevie
 				<SectionTitle title="Rewards collected" /><RewardLine reward={harvestSummary} />
 			</Card>}
 		</> : <>
-			<SectionTitle title="Tasks & habits" detail={`${doneToday} done today · ${dueCount} due or overdue`}
-				action={onReview ? <ActionButton compact tone="secondary" label={pending.length ? 'Completed (' + pending.length + ')' : 'Completed'} onPress={onReview} /> : undefined} />
-			{doneToday + dueCount > 0 && <ProgressBar value={doneToday} max={doneToday + dueCount} color={colors.green} />}
-			<View style={uiStyles.row}>
-				{(['task', 'habit'] as const).map(type => <CuePressable key={type} accessibilityRole="button"
-					style={({ pressed }) => [styles.add, type === 'habit' && styles.addHabit, pressed && styles.pressed]}
-					onPress={() => setEditorTarget({ kind: 'create', type })}>
-					<ShellIcon name="add" size={17} color={type === 'habit' ? colors.gold : colors.ink} />
-					<Text style={[styles.addText, type === 'habit' && styles.gold]}>New {type}</Text>
+			<View style={styles.row}>
+				<View style={styles.copy}>
+					<Text style={styles.gold}>{now.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })}</Text>
+					<Text accessibilityRole="header" style={styles.heading}>Field Notes</Text>
+				</View>
+				{onReview && <CuePressable accessibilityRole="button" style={styles.link} onPress={onReview}>
+					<Text style={styles.gold}>Completed{!lockIn && pending.length ? ' (' + pending.length + ')' : ''}</Text>
+					<ShellIcon name="right" color={colors.gold} size={15} />
+				</CuePressable>}
+			</View>
+			{doneToday + dueCount > 0 && <View style={styles.progress}>
+				<Text style={styles.caption}>{doneToday} done today</Text>
+				<View style={styles.copy}><ProgressBar value={doneToday} max={doneToday + dueCount} color={colors.green} /></View>
+				<Text style={styles.caption}>{dueCount} due</Text>
+			</View>}
+			<View style={styles.filters}>
+				{(lockIn ? filters.slice(0, 3) : filters).map(item => <CuePressable key={item.id}
+					accessibilityRole="tab" accessibilityState={{ selected: filter === item.id }} onPress={() => setFilter(item.id)}
+					style={[styles.filter, filter === item.id && styles.selected]}>
+					<Text style={filter === item.id ? styles.gold : styles.caption}>{item.label}</Text>
 				</CuePressable>)}
 			</View>
-			<TabStrip tabs={lockIn ? filters.slice(0, 3) : filters} value={filter} onChange={setFilter} />
-			{recent && <View style={uiStyles.row}>
+			{recent && filter !== 'special-habit' && <View style={uiStyles.row}>
 				<Text accessibilityLiveRegion="polite" numberOfLines={2} style={[styles.copy, styles.success]}>{recent.title} completed</Text>
 				<ActionButton compact tone="quiet" label="Undo" onPress={() => store.restoreGoal(recent.id)} />
 			</View>}
@@ -124,31 +147,61 @@ export function GoalBoard({ completed, onReview }: { completed: boolean; onRevie
 		</>}
 		{store.lastWarning && (!lockIn || !/reward|harvest|challenge|shard/i.test(store.lastWarning)) &&
 			<View style={uiStyles.row}><ShellIcon name="warning" color={colors.danger} size={18} /><Text accessibilityRole="alert" style={[styles.copy, styles.warning]}>{store.lastWarning}</Text></View>}
-		{grouped ? plannerSections.map(section => {
-			const goals = shown.filter(goal => plannerSection(goal, now) === section);
-			if (!goals.length) return null;
-			return <Fragment key={section}>
-				<Text accessibilityRole="header" style={[styles.heading, section === 'Overdue' && styles.overdue]}>{section} · {goals.length}</Text>
+		{grouped && <View style={styles.page}>
+			<View style={styles.composer}>
+				<ShellIcon name="edit" size={19} color={colors.paperMuted} />
+				<TextInput style={styles.input} accessibilityLabel={filter === 'habit' ? 'New habit name' : 'New task name'}
+					value={draft} maxLength={100} onChangeText={setDraft} onSubmitEditing={quickAdd}
+					placeholder={filter === 'habit' ? 'Add a habit' : 'Add a task'} placeholderTextColor={colors.paperMuted}
+					returnKeyType={filter === 'habit' ? 'next' : 'done'} />
+				{!!draft.trim() && <CuePressable accessibilityRole="button" accessibilityLabel={filter === 'habit' ? 'Choose a repeat schedule' : 'Add task'}
+					style={({ pressed }) => [styles.submit, pressed && styles.pressed]}
+					onPress={quickAdd}>
+					<ShellIcon name={filter === 'habit' ? 'right' : 'add'} color={colors.paper} size={21} />
+				</CuePressable>}
+			</View>
+			<View style={styles.tools}>
+				{(['task', 'habit'] as const).filter(type => filter !== 'habit' || !draft.trim() || type === 'task').map(type => <CuePressable key={type} accessibilityRole="button"
+					style={({ pressed }) => [styles.link, pressed && styles.pressed]}
+					onPress={() => setEditorTarget({ kind: 'create', type, title: draft.trim() })}>
+					<ShellIcon name={type === 'task' ? 'sliders' : 'loop'} size={17} color={colors.paperInk} />
+					<Text style={styles.tool}>{type === 'task' ? draft.trim() ? 'Task details' : 'New task' : 'New habit'}</Text>
+				</CuePressable>)}
+			</View>
+			{groupGoals(shown, pins, priority, now).map(([section, goals]) => <View key={section}>
+				<View style={styles.section}>
+					<Text accessibilityRole="header" style={[styles.sectionName, section === 'Overdue' && styles.late]}>{section}</Text>
+					<Text style={styles.meta}>{goals.length}</Text>
+				</View>
 				{goals.map(renderGoal)}
-			</Fragment>;
-		}) : shown.map(renderGoal)}
-		{!shown.length && (completed ? lockIn ? <EmptyState icon="check" title="No completed goals" description="Completed tasks and habits will appear here." /> :
-			<EmptyState icon="spark" title={view === 'pending' ? 'No rewards waiting' : 'No history yet'} description={view === 'pending' ? 'Finish a task or habit to earn rewards.' : 'Collected tasks and habits will appear here.'} />
-			: <EmptyState icon="check" title={filter === 'task' ? 'No open tasks' : filter === 'habit' ? 'No habits yet' : 'Your list is clear'}
-				description={filter === 'habit' ? 'Choose New habit to set a repeat schedule.' : 'Choose New task for one-time work or New habit for a routine.'} />)}
+			</View>)}
+			{!shown.length && <View style={styles.empty}>
+				<ShellIcon name={filter === 'habit' ? 'loop' : doneToday ? 'check' : 'leaf'} color={colors.paperMuted} size={26} />
+				<Text style={styles.emptyTitle}>{filter === 'habit' ? 'No habits yet' : filter === 'task' ? 'No open tasks' : doneToday ? 'All caught up' : 'A fresh page'}</Text>
+				<Text style={styles.emptyBody}>{filter === 'habit' ? 'Name your habit above, then pick the days you want to repeat it.'
+					: 'Add a task above or choose New habit for a routine.'}</Text>
+			</View>}
+		</View>}
+		{!grouped && shown.length > 0 && <View style={styles.page}>{shown.map(renderGoal)}</View>}
+		{completed && !shown.length && (lockIn ? <EmptyState icon="check" title="No completed goals" description="Completed tasks and habits will appear here." /> :
+			<EmptyState icon="spark" title={view === 'pending' ? 'No rewards waiting' : 'No history yet'} description={view === 'pending' ? 'Finish a task or habit to earn rewards.' : 'Collected tasks and habits will appear here.'} />)}
 		{completed && (lockIn ? history.length > limit : view === 'history' && store.archived.length > limit) && <ActionButton tone="quiet" label="Show older goals" onPress={() => setLimit(limit + 20)} />}
 		{editorTarget && <GoalEditorModal target={editorTarget} customCategories={customCategories}
 			onClose={() => setEditorTarget(undefined)}
 			onSaved={() => {
-				if (editorTarget.kind === 'create' && filter !== 'all') setFilter(editorTarget.type);
+				if (editorTarget.kind === 'create') {
+					setDraft('');
+					if (filter !== 'all') setFilter(editorTarget.type);
+				}
 			}} />}
 	</>;
 }
 
-function GoalCard({ goal, history, reward, onComplete, onUndo, onEdit, onRemove, now }: {
-	goal: Goal; history: Goal[]; reward?: GoalReward; onComplete: () => boolean; now: Date;
+function GoalCard({ goal, priority, history, reward, onComplete, onUndo, onEdit, onRemove, now }: {
+	goal: Goal; priority: boolean; history: Goal[]; reward?: GoalReward; onComplete: () => boolean; now: Date;
 	onUndo?: () => boolean; onEdit?: () => void; onRemove?: () => void;
 }) {
+	const [stepsOpen, setStepsOpen] = useState(false);
 	const [deleting, setDeleting] = useState(false);
 	const lockIn = useWorldStore(state => state.optionsStore.gameMode === 'lock-in');
 	const [expanded, setExpanded] = useState(false);
@@ -162,24 +215,34 @@ function GoalCard({ goal, history, reward, onComplete, onUndo, onEdit, onRemove,
 	const blocked = Boolean(next);
 	const plannedFor = goal.type === 'task' && goal.plannedFor;
 	const recovering = goal.type === 'habit' && (goal.streakState === 'frozen' || goal.streakState === 'cracked');
-	const meta = goal.type === 'task' ? 'Task · Est. ' + goal.estimatedMinutes + ' min'
+	const meta = goal.type === 'task' ? 'Est. ' + goal.estimatedMinutes + ' min'
 		: ritual ? (goal.lastRewardedOn === new Date().toISOString().slice(0, 10) ? 'Done today' : 'Automatic')
-		: scheduleLabel(goal) + ' · ' + goal.streak + ' streak';
-	return <Card style={styles.card} accent={active && pinned ? 'gold' : undefined}>
-		<View style={styles.row}>
-			{active && <CuePressable accessibilityRole="checkbox" accessibilityLabel={'Complete ' + goal.title}
-				accessibilityState={{ checked: false, disabled: blocked }} disabled={blocked} cue={lockIn ? 'select' : 'reward'} style={styles.touch} onPress={onComplete}>
-				<View style={[styles.box, blocked && styles.blocked]} />
-			</CuePressable>}
+		: scheduleLabel(goal) + (goal.streak ? ' · Streak ' + goal.streak : '');
+	const detail = [active && priority ? 'Today’s priority' : active && pinned ? 'Pinned' : '',
+		meta, active && goal.importance !== 'not-important' && (goal.importance === 'important-plus' ? 'Highest' : 'High')].filter(Boolean).join(' · ');
+	const toggleDetails = () => { setExpanded(!expanded); setDeleting(false); };
+	return <View style={styles.card}>
+		<View style={[styles.row, styles.mainRow]}>
+			{active ? <CuePressable accessibilityRole={blocked ? 'button' : 'checkbox'}
+				accessibilityLabel={(blocked ? 'Checklist for ' : 'Complete ') + goal.title}
+				accessibilityState={blocked ? { expanded: stepsOpen } : { checked: false }}
+				cue={lockIn || blocked ? 'select' : 'reward'} style={styles.touch}
+				onPress={blocked ? () => setStepsOpen(!stepsOpen) : onComplete}>
+				<View style={[styles.box, goal.type === 'habit' && styles.round]}>
+					{blocked && <ShellIcon name={stepsOpen ? 'up' : 'down'} size={14} color={colors.paperInk} />}
+				</View>
+			</CuePressable> : <View style={styles.touch}>
+				<ShellIcon name={scheduled ? 'loop' : ritual && goal.status === 'incomplete' ? 'spark' : 'check'} color={colors.paperInk} />
+			</View>}
 			<CuePressable accessibilityRole="button" accessibilityState={{ expanded }} accessibilityHint="Show goal details"
-				style={styles.copy} onPress={() => setExpanded(!expanded)}>
-				<Text style={styles.meta}>{meta}</Text>
+				style={[styles.copy, styles.titleTouch]} onPress={toggleDetails}>
 				<Text style={styles.goalTitle}>{goal.title}</Text>
-				{scheduled && <Text style={styles.success}>Next · {shortDate(scheduled, now)}</Text>}
-				{goal.completedAt && <Text style={uiStyles.muted}>{new Date(goal.completedAt).toLocaleString()}</Text>}
-				{active && plannedFor && <Text style={styles.gold}>Planned for {shortDate(plannedFor, now)}</Text>}
-				{active && goal.dueAt && <Text style={[uiStyles.muted, new Date(goal.dueAt) < now && styles.warning]}>{deadlineLabel(goal.dueAt, now)}</Text>}
-				{active && !expanded && !pinned && next && <Text numberOfLines={2} style={uiStyles.muted}>Next · {next.title}</Text>}
+				<Text style={styles.meta}>{detail}</Text>
+				{scheduled && <Text style={styles.tool}>Next · {shortDate(scheduled, now)}</Text>}
+				{goal.completedAt && <Text style={styles.meta}>{new Date(goal.completedAt).toLocaleString()}</Text>}
+				{active && plannedFor && <Text style={styles.tool}>Planned for {shortDate(plannedFor, now)}</Text>}
+				{active && goal.dueAt && <Text style={[styles.meta, new Date(goal.dueAt) < now && styles.late]}>{deadlineLabel(goal.dueAt, now)}</Text>}
+				{!lockIn && goal.challenge !== 'none' && <Text style={styles.tool}>Challenge · {goal.challenge}</Text>}
 			</CuePressable>
 			{active && <CuePressable accessibilityRole="button" accessibilityState={{ selected: pinned }}
 				accessibilityLabel={(pinned ? 'Unpin ' : 'Pin to focus session, ') + goal.title} style={styles.touch}
@@ -188,60 +251,63 @@ function GoalCard({ goal, history, reward, onComplete, onUndo, onEdit, onRemove,
 					if (pinned) timer.unpinGoal(goal.id);
 					else timer.pinGoal(goal.id);
 				}}>
-				<ShellIcon name="pin" size={20} color={pinned ? colors.gold : colors.muted} />
+				<ShellIcon name="pin" size={20} color={pinned ? '#9B471B' : colors.paperMuted} />
 			</CuePressable>}
-			{onUndo && <ActionButton compact tone="quiet" label="Undo" accessibilityLabel={'Undo ' + goal.title} onPress={onUndo} />}
+			{onUndo && <CuePressable accessibilityRole="button" style={styles.touch} accessibilityLabel={'Undo ' + goal.title} onPress={onUndo}>
+				<Text style={styles.tool}>Undo</Text>
+			</CuePressable>}
 			<CuePressable accessibilityRole="button" accessibilityLabel={'Details for ' + goal.title} accessibilityState={{ expanded }}
-				style={styles.touch} onPress={() => setExpanded(!expanded)}>
-				<ShellIcon name={expanded ? 'up' : 'down'} size={18} color={colors.muted} />
+				style={styles.touch} onPress={toggleDetails}>
+				<ShellIcon name={expanded ? 'up' : 'down'} size={18} color={colors.paperMuted} />
 			</CuePressable>
 		</View>
 		{goal.type === 'habit' && goal.status === 'incomplete' && <HabitWeek habit={goal} history={history} now={now} />}
-		{active && recovering && <Text style={uiStyles.muted}>{goal.streakState === 'frozen'
+		<GoalChecklist paper goal={goal} open={stepsOpen} onToggle={() => setStepsOpen(!stepsOpen)} />
+		{reward && <RewardLine reward={reward} paper />}
+		{expanded && ritual && <Text style={styles.note}>{goal.description}</Text>}
+		{active && recovering && <Text style={styles.note}>{goal.streakState === 'frozen'
 			? 'Streak frozen. Your progress is saved. Check in when you’re ready to continue.'
 			: 'Streak cracked. Complete this habit again to continue your streak for free.'}</Text>}
-		{active && !running && (expanded || pinned) && !deleting && <View style={styles.focus}>
-			<Text style={[uiStyles.body, styles.copy]}>{next ? 'Next · ' + next.title : goal.subgoals.length ? 'Steps complete. Check off the goal when ready.' : goal.archetype.charAt(0).toUpperCase() + goal.archetype.slice(1)}</Text>
-			<ActionButton compact cue={false} tone="secondary" label={'Focus · ' + minutes + ' min'}
-				accessibilityLabel={'Focus for ' + minutes + ' minutes on ' + (next?.title ?? goal.title)}
-				onPress={() => launchFocus({ goalIds: [goal.id] })} />
-		</View>}
-		<GoalChecklist goal={goal} />
-		{!lockIn && goal.challenge !== 'none' && <Text style={styles.gold}>Challenge · {goal.challenge}</Text>}
-		{reward && <RewardLine reward={reward} />}
-		{ritual && <Text style={uiStyles.muted}>{goal.description}</Text>}
-		{expanded && !ritual && <>
-			{goal.description && <Text style={uiStyles.body}>{goal.description}</Text>}
-			<Text style={uiStyles.muted}>{goal.category} · {goal.archetype} · {goal.difficulty} · {goal.importance.replace('-', ' ')}{goal.type === 'habit' ? ' · ' + goal.streakState : ''}</Text>
-			{scheduled && !onEdit && <Text style={uiStyles.muted}>{lockIn ? 'Edit this habit when its next cycle starts.' : 'Collect the last check-in to edit this upcoming habit.'}</Text>}
-			{active && goal.type === 'task' && !deleting && <>
-				<Text style={uiStyles.muted}>{goal.dueAt && Date.parse(goal.dueAt) <= now.getTime()
-					? 'Plan a work day. The original deadline stays the same.'
-					: goal.challenge !== 'none' || goal.challengeFailed ? 'Plan a work day without changing the deadline.' : 'Set due date'}</Text>
-				<View style={uiStyles.wrap}>{dateOptions.map(({ label, offset }) => {
-					const value = plannedFor || goal.dueAt;
-					const day = localDate(shiftDate(now, offset));
-					const cutoff = goal.dueAt && new Date(goal.dueAt);
-					const beyondChallenge = Boolean((goal.challenge !== 'none' || goal.challengeFailed) && cutoff && cutoff > now && day > localDate(cutoff));
-					return <Chip key={label} label={label} disabled={beyondChallenge} selected={Boolean(value && localDate(new Date(value)) === day)}
-						onPress={() => {
-							const goals = useProductivityStore.getState().goals;
-							const current = goals.getGoal(goal.id);
-							if (current?.type === 'task') goals.updateGoal(goal.id, rescheduleTask(current, new Date(), offset));
-						}} />;
-				})}
-				{plannedFor && <Chip label="Clear plan" onPress={() => useProductivityStore.getState().goals.updateGoal(goal.id, { plannedFor: undefined })} />}
-				</View>
-			</>}
-			{onEdit && <View style={uiStyles.wrap}>
-				{deleting ?
-					<><ActionButton compact tone="danger" label="Confirm deletion" onPress={onRemove} />
-					<ActionButton compact tone="quiet" label="Cancel" onPress={() => setDeleting(false)} /></>
-					: <><ActionButton compact tone="secondary" label="Edit" onPress={onEdit} />
-					<ActionButton compact tone="quiet" label="Delete" onPress={() => setDeleting(true)} /></>}
+		{!ritual && (expanded || (active && pinned && !running)) && <View style={styles.details}>
+			{active && !running && !deleting && <View style={styles.focus}>
+				<Text style={[uiStyles.body, styles.copy]}>{next ? 'Next · ' + next.title : goal.subgoals.length ? 'Steps complete. Check off the goal when ready.' : goal.archetype.charAt(0).toUpperCase() + goal.archetype.slice(1)}</Text>
+				<ActionButton compact cue={false} tone="secondary" label={'Focus · ' + minutes + ' min'}
+					accessibilityLabel={'Focus for ' + minutes + ' minutes on ' + (next?.title ?? goal.title)}
+					onPress={() => launchFocus({ goalIds: [goal.id] })} />
 			</View>}
-		</>}
-	</Card>;
+			{expanded && <>
+				{goal.description && <Text style={uiStyles.body}>{goal.description}</Text>}
+				<Text style={uiStyles.muted}>{goal.category} · {goal.archetype} · {goal.difficulty} · {goal.importance === 'not-important' ? 'normal importance' : goal.importance === 'important' ? 'high importance' : 'highest importance'}{goal.type === 'habit' ? ' · ' + goal.streakState : ''}</Text>
+				{scheduled && !onEdit && <Text style={uiStyles.muted}>{lockIn ? 'Edit this habit when its next cycle starts.' : 'Collect the last check-in to edit this upcoming habit.'}</Text>}
+				{active && goal.type === 'task' && !deleting && <>
+					<Text style={uiStyles.muted}>{goal.dueAt && Date.parse(goal.dueAt) <= now.getTime()
+						? 'Plan a work day. The original deadline stays the same.'
+						: goal.challenge !== 'none' || goal.challengeFailed ? 'Plan a work day without changing the deadline.' : 'Set due date'}</Text>
+					<View style={uiStyles.wrap}>{dateOptions.map(({ label, offset }) => {
+						const value = plannedFor || goal.dueAt;
+						const day = localDate(shiftDate(now, offset));
+						const cutoff = goal.dueAt && new Date(goal.dueAt);
+						const beyondChallenge = Boolean((goal.challenge !== 'none' || goal.challengeFailed) && cutoff && cutoff > now && day > localDate(cutoff));
+						return <Chip key={label} label={label} disabled={beyondChallenge} selected={Boolean(value && localDate(new Date(value)) === day)}
+							onPress={() => {
+								const goals = useProductivityStore.getState().goals;
+								const current = goals.getGoal(goal.id);
+								if (current?.type === 'task') goals.updateGoal(goal.id, rescheduleTask(current, new Date(), offset));
+							}} />;
+					})}
+					{plannedFor && <Chip label="Clear plan" onPress={() => useProductivityStore.getState().goals.updateGoal(goal.id, { plannedFor: undefined })} />}
+					</View>
+				</>}
+				{onEdit && <View style={uiStyles.wrap}>
+					{deleting ?
+						<><ActionButton compact tone="danger" label="Confirm deletion" onPress={onRemove} />
+						<ActionButton compact tone="quiet" label="Cancel" onPress={() => setDeleting(false)} /></>
+						: <><ActionButton compact tone="secondary" label="Edit" onPress={onEdit} />
+						<ActionButton compact tone="quiet" label="Delete" onPress={() => setDeleting(true)} /></>}
+				</View>}
+			</>}
+		</View>}
+	</View>;
 }
 
 function HabitWeek({ habit, history, now }: { habit: HabitGoal; history: Goal[]; now: Date }) {
@@ -249,25 +315,25 @@ function HabitWeek({ habit, history, now }: { habit: HabitGoal; history: Goal[];
 	const missed = days.filter(day => day.status === 'missed').length;
 	const next = habit.scheduledFor ?? nextHabitDate(habit, now, true).toISOString();
 	const today = days[6].status;
-	return <>
-	<View style={styles.week}>
-		{days.map(({ date, status }, index) => {
-			const checked = status === 'completed';
-			return <View key={index} accessible accessibilityLabel={date.toDateString() + ', ' + status}
-				style={[styles.day, status === 'missed' && styles.missed, index === 6 && styles.today, checked && styles.checked]}>
-				<Text style={[styles.weekday, checked && styles.dark]}>{date.toLocaleDateString('en-US', { weekday: 'short' })}</Text>
-				{checked ? <ShellIcon name="check" size={16} color={colors.canvas} />
-					: status === 'rest' ? <ShellIcon name="moon" size={13} color={colors.muted} />
-					: <Text style={[styles.date, status === 'missed' && styles.warning]}>{status === 'before start' ? '–' : date.getDate()}</Text>}
-			</View>;
-		})}
-	</View>
-	<Text style={uiStyles.muted}>{today === 'completed' ? 'Done today' : today === 'rest' ? habit.scheduledFor ? 'Rest day' : 'Rest day · Next ' + shortDate(next, now) : 'Check in today'}
-		{missed ? ` · ${missed} missed in 7 days` : ''}</Text>
-	</>;
+	return <View style={styles.habit}>
+		<View style={styles.week}>
+			{days.map(({ date, status }, index) => {
+				const checked = status === 'completed';
+				return <View key={index} accessible accessibilityLabel={date.toDateString() + ', ' + status}
+					style={[styles.day, status === 'missed' && styles.missed, index === 6 && styles.today, checked && styles.checked]}>
+					<Text style={[styles.weekday, checked && styles.light]}>{date.toLocaleDateString('en-US', { weekday: 'short' })}</Text>
+					{checked ? <ShellIcon name="check" size={16} color={colors.paper} />
+						: status === 'rest' ? <ShellIcon name="moon" size={13} color={colors.paperMuted} />
+						: <Text style={[styles.date, status === 'missed' && styles.late]}>{status === 'before start' ? '–' : date.getDate()}</Text>}
+				</View>;
+			})}
+		</View>
+		<Text style={styles.meta}>{today === 'completed' ? 'Done today' : today === 'rest' ? habit.scheduledFor ? 'Rest day' : 'Rest day · Next ' + shortDate(next, now) : 'Check in today'}
+			{missed ? ` · ${missed} missed in 7 days` : ''}</Text>
+	</View>;
 }
 
-function RewardLine({ reward }: { reward: GoalReward }) {
+function RewardLine({ reward, paper }: { reward: GoalReward; paper?: boolean }) {
 	const entries = [
 		['XP', reward.xp],
 		['Dark Energy', reward.darkEnergy],
@@ -275,7 +341,7 @@ function RewardLine({ reward }: { reward: GoalReward }) {
 		['Quarks', reward.quarks],
 		['Fury ↓', reward.furyReduction],
 	].filter(([, value]) => !decimal(value).eq(0));
-	return <Text style={styles.reward}>{entries.length ? entries.map(([label, value]) => `${label} ${formatDecimal(value)}`).join('  ·  ') : 'No reward (Emergency Directive)'}</Text>;
+	return <Text style={[styles.reward, paper && styles.note]}>{entries.length ? entries.map(([label, value]) => `${label} ${formatDecimal(value)}`).join('  ·  ') : 'No reward (Emergency Directive)'}</Text>;
 }
 
 const sumRewards = (rewards: GoalReward[]): GoalReward =>
@@ -285,32 +351,51 @@ const sumRewards = (rewards: GoalReward[]): GoalReward =>
 	);
 
 const styles = StyleSheet.create({
-	card: { padding: space.md, gap: space.sm },
-	heading: { color: colors.ink, fontFamily: appFonts.semibold, fontSize: 15 },
-	overdue: { color: colors.crimsonBright },
+	heading: { color: colors.ink, fontFamily: appFonts.display, fontSize: 31 },
+	link: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6 },
+	progress: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+	caption: { color: colors.muted, fontFamily: appFonts.medium, fontSize: 13 },
+	filters: { flexDirection: 'row', borderBottomWidth: 1, borderColor: colors.line },
+	filter: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderBottomWidth: 2, borderColor: 'transparent' },
+	selected: { borderColor: colors.gold },
+	page: { backgroundColor: colors.paper, borderRadius: radius.medium, overflow: 'hidden', paddingBottom: 6 },
+	composer: { flexDirection: 'row', gap: space.sm, marginHorizontal: space.md, paddingLeft: space.xs, paddingTop: space.sm, paddingBottom: 6, alignItems: 'center', borderBottomWidth: 1, borderColor: colors.paperLine },
+	input: { flex: 1, minWidth: 0, padding: 4, minHeight: 44, color: colors.paperInk, fontFamily: appFonts.medium, fontSize: 16 },
+	submit: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.paperInk, justifyContent: 'center', alignItems: 'center' },
+	tools: { flexDirection: 'row', gap: space.lg, flexWrap: 'wrap', justifyContent: 'space-between', paddingHorizontal: space.lg },
+	tool: { fontFamily: appFonts.semibold, color: colors.paperInk, fontSize: 13 },
+	section: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: '#E8E6D4', paddingHorizontal: space.lg, paddingVertical: 7 },
+	sectionName: { color: colors.paperInk, fontFamily: appFonts.semibold, fontSize: 12, textTransform: 'uppercase', letterSpacing: 1.2 },
+	empty: { alignItems: 'center', gap: space.sm, padding: space.xl, borderTopWidth: 1, borderColor: colors.paperLine },
+	emptyTitle: { fontFamily: appFonts.display, fontSize: 25, color: colors.paperInk },
+	emptyBody: { color: colors.paperMuted, fontFamily: appFonts.regular, fontSize: 14, textAlign: 'center', maxWidth: 280 },
+	card: { borderTopWidth: 1, borderColor: colors.paperLine },
+	mainRow: { paddingHorizontal: 4, paddingVertical: space.sm },
+	details: { padding: space.md, margin: space.sm, borderRadius: radius.medium, backgroundColor: colors.surface, gap: space.sm },
+	note: { color: colors.paperMuted, fontFamily: appFonts.medium, fontSize: 13, marginHorizontal: space.lg, marginBottom: space.md },
 	focus: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, alignItems: 'center' },
 	row: { flexDirection: 'row', alignItems: 'center' },
-	copy: { flex: 1, gap: 2 },
+	copy: { flex: 1, minWidth: 0, gap: 2 },
+	titleTouch: { minHeight: 44, justifyContent: 'center' },
 	touch: { minHeight: 44, width: 44, justifyContent: 'center', alignItems: 'center' },
-	box: { width: 24, height: 24, borderRadius: 8, borderWidth: 2, borderColor: colors.gold },
-	blocked: { borderColor: colors.lineStrong },
-	add: { flex: 1, minHeight: 48, borderRadius: radius.medium, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, backgroundColor: colors.crimson },
-	addHabit: { backgroundColor: colors.goldSoft, borderColor: colors.gold + '88', borderWidth: 1 },
+	box: { width: 22, height: 22, borderRadius: 6, borderWidth: 1.5, borderColor: colors.paperMuted, alignItems: 'center', justifyContent: 'center' },
+	round: { borderRadius: 12 },
 	pressed: { opacity: 0.7 },
-	addText: { color: colors.ink, fontFamily: appFonts.semibold, fontSize: 14, flexShrink: 1 },
 	switchRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44, flexWrap: 'wrap' },
-	goalTitle: { color: colors.ink, fontFamily: appFonts.semibold, fontSize: 16 },
-	meta: { color: colors.gold, fontFamily: appFonts.medium, fontSize: 12, textTransform: 'capitalize' },
+	goalTitle: { color: colors.paperInk, fontFamily: appFonts.semibold, fontSize: 16 },
+	meta: { color: colors.paperMuted, fontFamily: appFonts.medium, fontSize: 12 },
 	gold: { color: colors.gold, fontFamily: appFonts.semibold, fontSize: 13 },
 	warning: { color: colors.crimsonBright, fontFamily: appFonts.semibold, fontSize: 12 },
 	success: { color: colors.green, fontFamily: appFonts.semibold, fontSize: 13 },
 	reward: { color: colors.gold, fontFamily: appFonts.semibold, fontSize: 12, lineHeight: 18 },
+	habit: { gap: 5, marginHorizontal: space.lg, marginBottom: space.md },
 	week: { flexDirection: 'row', gap: 4 },
-	day: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surfaceRaised, borderRadius: 9, borderWidth: 1, borderColor: colors.surfaceRaised },
-	today: { borderColor: colors.gold },
-	missed: { backgroundColor: colors.crimson + '20' },
-	checked: { backgroundColor: colors.green },
-	weekday: { color: colors.muted, fontFamily: appFonts.medium, fontSize: 10 },
-	date: { color: colors.ink, fontFamily: appFonts.semibold, fontSize: 12 },
-	dark: { color: colors.canvas },
+	day: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 9, borderWidth: 1, borderColor: colors.paperLine },
+	today: { borderColor: colors.paperInk, borderWidth: 1.5 },
+	missed: { backgroundColor: '#F1DDCB' },
+	late: { color: '#923A2A' },
+	checked: { backgroundColor: colors.paperInk },
+	weekday: { color: colors.paperMuted, fontFamily: appFonts.medium, fontSize: 10 },
+	date: { color: colors.paperInk, fontFamily: appFonts.semibold, fontSize: 12 },
+	light: { color: colors.paper },
 });

@@ -43,7 +43,7 @@ export default function TabLayout() {
 				tabBarIconStyle: { width: 72, height: 56 },
 				tabBarHideOnKeyboard: true,
 				sceneStyle: { backgroundColor: dragonTheme.colors.canvas },
-				tabBarStyle: { display: focusSessionActive ? 'none' : 'flex', position: 'absolute', height: 70 + insets.bottom, paddingTop: 6, paddingBottom: 6 + insets.bottom, paddingHorizontal: Math.max(0, (width - 820) / 2), backgroundColor: '#191123FC', borderTopColor: dragonTheme.colors.line, borderTopWidth: 1, elevation: 0 },
+				tabBarStyle: { display: focusSessionActive ? 'none' : 'flex', position: 'absolute', height: 70 + insets.bottom, paddingTop: 6, paddingBottom: 6 + insets.bottom, paddingHorizontal: Math.max(0, (width - 820) / 2), backgroundColor: dragonTheme.colors.canvasRaised, borderTopColor: dragonTheme.colors.line, borderTopWidth: 1, elevation: 0 },
 			}}>
 			<Tabs.Screen name="earth" listeners={{ focus: () => { dismissNotice('earth'); } }} options={{ title: lockedIn ? 'Focus' : 'The Earth', tabBarIcon: ({ focused }) => <BottomTabIcon symbol={lockedIn ? 'sun' : 'earth'} label={lockedIn ? 'Focus' : 'Earth'} focused={focused} warning={!lockedIn && earthWarning} /> }} />
 			<Tabs.Screen name="lair" options={{ href: lockedIn ? null : undefined, title: "Dragon's Lair", tabBarIcon: ({ focused }) => <BottomTabIcon symbol="lair" label="Lair" focused={focused} warning={lairWarning} /> }} />

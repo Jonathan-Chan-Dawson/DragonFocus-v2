@@ -41,7 +41,7 @@ export function FleetMetrics({ kind, wind, owned, contribution }: {
 		</>}
 		<View style={styles.next}>
 			<ShellIcon name="growth" size={14} color={colors.gold} />
-			<Text style={styles.bonus}>×{next.multiplier} at level {next.level.toLocaleString('en-US')}</Text>
+			<Text style={styles.bonus}>{(next.level - owned).toLocaleString('en-US')} more for ×{next.multiplier} at level {next.level.toLocaleString('en-US')}</Text>
 		</View>
 	</View>;
 }
@@ -61,6 +61,8 @@ export function FleetSummary({ quantity, select, amplifier }: {
 	const sessionBoost = pomodoroMultiplier(levels, activity, 'energy-boost', 'dual-boost', 'trio-boost');
 	const raw = online.calculateProducerEnergy(WORLD_CONSTANTS.resourceTickSeconds, 1, activity);
 	const rate = energyPerTick.times(charge);
+	const subtotal = raw.times(boost).times(goals).times(sessionBoost);
+	const other = !energyBlocked && subtotal.gt(0) ? energyPerTick.div(subtotal) : undefined;
 	return <Card style={styles.summary}>
 		<View style={styles.line}>
 			<View style={styles.cell}>
@@ -74,8 +76,19 @@ export function FleetSummary({ quantity, select, amplifier }: {
 		</View>
 		<LairDetails icon="heart" label={energyBlocked ? 'Production paused' : formatDecimal(rate) + ' Energy/s'}
 			summary={formatDecimal(charge) + ' ticks/s'}>
-			<Text style={styles.detail}>Producers supply {formatDecimal(raw, 4)} Energy per tick before global boosts.</Text>
-			<Text style={styles.rate}>×{formatDecimal(boost)} amplification · ×{formatDecimal(goals, 3)} linked goals · ×{formatDecimal(sessionBoost)} session boosts</Text>
+			<View style={styles.breakdown}>
+				{[
+					['Base Energy per tick', formatDecimal(raw, 4)],
+					['Amplifiers', '×' + formatDecimal(boost, 3)],
+					['Linked goals', '×' + formatDecimal(goals, 3)],
+					['Session boosts', '×' + formatDecimal(sessionBoost, 3)],
+					...(other && Math.abs(other.toNumber() - 1) > 0.00001 ? [['Other active effects', '×' + formatDecimal(other, 4)]] : []),
+					['Heart ticks per second', '×' + formatDecimal(charge, 3)],
+				].map(([name, value]) => <View key={name} style={styles.line}>
+					<Text style={styles.detail}>{name}</Text>
+					<Text style={styles.factor}>{value}</Text>
+				</View>)}
+			</View>
 			<Text style={styles.detail}>A Pomodoro charges the Heart toward {formatDecimal(heart.getTargetCharge('pomodoro'))} ticks/s. The stopwatch targets {formatDecimal(heart.getTargetCharge('pomodoro-break'))} ticks/s.</Text>
 		</LairDetails>
 		{!energyBlocked && rate.eq(0) && <Text style={styles.detail}>{raw.eq(0) ? 'Buy a producer to turn Heart ticks into Energy.' : 'Start a focus session to charge the Heart.'}</Text>}
@@ -92,10 +105,12 @@ export function FleetSummary({ quantity, select, amplifier }: {
 
 const styles = StyleSheet.create({
 	summary: { gap: 6, padding: 13, borderRadius: 18 },
-	line: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+	line: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'space-between' },
+	breakdown: { gap: 6, paddingVertical: 8, borderTopWidth: 1, borderColor: colors.line },
+	factor: { color: colors.gold, fontSize: 12, fontFamily: appFonts.mono },
 	cell: { flexGrow: 1, flexBasis: 115 },
-	caption: { color: colors.muted, fontSize: 11, fontFamily: appFonts.medium },
-	total: { color: colors.gold, fontFamily: appFonts.bold, fontSize: 18 },
+	caption: { color: colors.muted, fontSize: 12, fontFamily: appFonts.medium },
+	total: { color: colors.gold, fontFamily: appFonts.semibold, fontSize: 20 },
 	options: { backgroundColor: colors.canvas, borderRadius: 13, flexDirection: 'row', padding: 3, marginTop: 4, flexWrap: 'wrap' },
 	option: { flexGrow: 1, minWidth: 44, minHeight: 40, justifyContent: 'center', alignItems: 'center', borderRadius: 10, paddingHorizontal: 3 },
 	choice: { color: colors.muted, fontSize: 12, fontFamily: appFonts.semibold },
@@ -103,8 +118,8 @@ const styles = StyleSheet.create({
 	track: { height: 4, borderRadius: 3, overflow: 'hidden', backgroundColor: colors.line, marginVertical: 2 },
 	share: { height: 4, borderRadius: 3 },
 	metrics: { gap: 3, marginTop: 3 },
-	detail: { color: colors.muted, fontSize: 11, fontFamily: appFonts.medium },
-	rate: { color: colors.blue, fontSize: 11, fontFamily: appFonts.semibold },
+	detail: { color: colors.muted, fontSize: 12, fontFamily: appFonts.medium },
+	rate: { color: colors.ink, fontSize: 12, fontFamily: appFonts.semibold },
 	next: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-	bonus: { fontFamily: appFonts.semibold, fontSize: 11, color: colors.gold, flexShrink: 1 },
+	bonus: { fontFamily: appFonts.medium, fontSize: 12, color: colors.gold, flexShrink: 1 },
 });

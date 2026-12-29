@@ -23,7 +23,7 @@ export function BottomTabIcon({ symbol, label, focused, locked = false, warning 
 const styles = StyleSheet.create({
 	lock: { minHeight: 22, flexDirection: 'row', gap: 4, alignItems: 'center' },
 	wrap: { alignItems: 'center', justifyContent: 'center', gap: 3, width: 72, height: 56 },
-	highlight: { ...StyleSheet.absoluteFill, borderRadius: 18, backgroundColor: '#FBAF5418', borderColor: '#FFBE693D', borderWidth: 1 },
+	highlight: { ...StyleSheet.absoluteFill, borderRadius: 14, backgroundColor: colors.goldSoft },
 	label: { fontFamily: appFonts.semibold, fontSize: 11 },
 	warning: { position: 'absolute', top: 5, right: 15, width: 10, height: 10, borderRadius: 5, backgroundColor: colors.gold, borderColor: colors.canvas, borderWidth: 1.5 },
 });

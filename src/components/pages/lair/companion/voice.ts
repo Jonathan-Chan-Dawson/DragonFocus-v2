@@ -3,18 +3,18 @@ import { localDay, type FocusRecord } from '@/store/store-productivity/focus-his
 import type { DragonStage } from '@/types/world.types';
 
 const greeting: Record<DragonStage, string> = {
-	egg: 'Hello? It echoes in this shell.',
-	hatchling: 'I sneezed a spark! Did you see?',
-	dragonet: 'I caught my tail. Now what?',
-	juvenile: 'I can land quietly now. Usually.',
+	egg: 'Three knocks. Was that you, on the other side?',
+	hatchling: 'The river sounds different outside the shell.',
+	dragonet: 'I know which window is yours now.',
+	juvenile: 'I can land on the roof without waking Mara.',
 	'young-adult': 'I found a warm ledge big enough for two.',
 	'grown-adult': 'I’ll guard the door while you work.',
-	'apex-adult': 'Even a dragon needs a good stretch.',
-	'elder-dragon': 'I still remember your first tap.',
-	'sovereign-dragon': 'The throne can wait. Come sit by me.',
-	'great-wyrm': 'A year of scales, and I still love a scratch.',
+	'apex-adult': 'From up here the river looks like a loose thread.',
+	'elder-dragon': 'I still remember how the key turned in that door.',
+	'sovereign-dragon': 'The throne can wait. I want to see the lights.',
+	'great-wyrm': 'A whole year, and that kitchen lamp still burns.',
 	'heart-of-chaos': 'Can you hear me under all that thunder?',
-	'absolute-chaos-overlord': 'I rule chaos. You still get the warm seat.',
+	'absolute-chaos-overlord': 'I can hear a smaller sky inside this one.',
 };
 
 type Context = {
@@ -53,11 +53,17 @@ export function nexusLine({ stage, status, focused, lastDay, session, mood, chec
 export function savedLine(record: FocusRecord, count: number) {
 	const steps = record.completedSteps ?? 0;
 	if (steps > 0) return steps === 1 ? 'I heard that checkmark all the way down here.' : `${steps} steps! I tapped along with each one.`;
-	if (record.mode === 'wall') return 'That wall was a worthy opponent.';
+	if (record.mode === 'wall') return 'A quiet room. One wall. Two of us listening.';
 	if (count === 1) return 'Our first session. I’m keeping this spark.';
 	if (record.seconds < 60) return 'Even a tiny spark glows in here.';
-	if (record.seconds >= 1500) return 'That was a long watch. Shall we stretch?';
-	return count % 2 ? 'I like the sound of us working together.' : 'I saved you the warm stone by the fire.';
+	const minutes = Math.floor(record.seconds / 60);
+	const time = minutes + (minutes === 1 ? ' minute' : ' minutes');
+	return [
+		'The river held your reflection for ' + time + '.',
+		time + ' on the meter. They missed the light under the door.',
+		'I counted ' + time + ' between the bells.',
+		'For ' + time + ' I could hear the city breathe.',
+	][count % 4];
 }
 
 export function heartLine(stage: DragonStage, charge: number, maximum: number, taps: number) {

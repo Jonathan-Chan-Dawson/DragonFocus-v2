@@ -1,3 +1,5 @@
+import { districts } from '@/features/earth/history';
+import { useWorldStore } from '@/store/store-world/_useWorldStore';
 import { router } from 'expo-router';
 import { StyleSheet, Text, View } from 'react-native';
 import { ShellIcon } from '@/components/app-shell/ShellIcon';
@@ -10,6 +12,7 @@ import { reviewPillars } from './pillars';
 const { colors } = dragonTheme;
 
 export function PillarReview({ days, onClose }: { days: ReturnType<typeof focusWeek>; onClose?: () => void }) {
+	const lockIn = useWorldStore(state => state.optionsStore.gameMode === 'lock-in');
 	const goals = useProductivityStore(state => state.goals);
 	const { rows, unassigned, shared } = reviewPillars(days, [...goals.incompleteHabits, ...goals.incompleteTasks, ...goals.completed, ...goals.archived]);
 	const total = days.reduce((sum, day) => sum + day.seconds, 0);
@@ -29,6 +32,7 @@ export function PillarReview({ days, onClose }: { days: ReturnType<typeof focusW
 				<View style={styles.column}>
 					<View style={styles.labels}>
 						<Text style={styles.name}>{row.name}</Text>
+						{!lockIn && <Text style={styles.place}>{districts[row.id].name}</Text>}
 						<Text style={styles.caption}>{time}{row.completed > 0 ? ' · ' + row.completed + ' done' : ''}</Text>
 					</View>
 					<View style={styles.track}>
@@ -50,6 +54,7 @@ const styles = StyleSheet.create({
 	column: { flex: 1, gap: 6 },
 	labels: { flexDirection: 'row', flexWrap: 'wrap', gap: 4, justifyContent: 'space-between', alignItems: 'baseline' },
 	name: { fontFamily: appFonts.medium, fontSize: 14, color: colors.ink },
+	place: { fontFamily: appFonts.regular, fontSize: 11, color: colors.muted },
 	caption: { fontFamily: appFonts.regular, fontSize: 13, color: colors.muted },
 	track: { height: 4, borderRadius: 2, backgroundColor: colors.line },
 	pressed: { opacity: 0.68 },

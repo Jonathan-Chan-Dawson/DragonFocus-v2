@@ -128,9 +128,9 @@ export function AppManagers() {
 		specialReward?.specialKind ? specialReward.specialKind === kind : specialReward?.id.startsWith(`special-${kind}-`),
 	);
 	const lifecycleCopy = lifecyclePhase === 'spawn' ? {
-		eyebrow: 'YOUR COMPANION',
+		eyebrow: 'RIVERSIDE  /  NIGHT WATCH',
 		title: 'A spark in the shell',
-		body: 'A heartbeat stirs inside the egg. Give your dragon a name. It will hatch after 25 minutes of active play.',
+		body: 'The shell is warm. Give your dragon a name, or keep Ember. It hatches after 25 minutes of active play.',
 		button: 'Begin together',
 	} : lifecyclePhase === 'bury' ? {
 		eyebrow: 'DRAGON FALLEN',
@@ -281,6 +281,6 @@ const managerStyles = StyleSheet.create({
 	rewards: { gap: 8, paddingVertical: 4 },
 	rewardRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
 	reward: { flexShrink: 1, color: dragonTheme.colors.ink, fontSize: 16, fontWeight: '700' },
-	button: { backgroundColor: dragonTheme.colors.crimson, borderRadius: 12, padding: 14, alignItems: 'center' },
-	buttonText: { color: dragonTheme.colors.ink, fontWeight: '700' },
+	button: { backgroundColor: dragonTheme.colors.apricot, borderRadius: 12, padding: 14, alignItems: 'center' },
+	buttonText: { color: dragonTheme.colors.onApricot, fontWeight: '700' },
 });

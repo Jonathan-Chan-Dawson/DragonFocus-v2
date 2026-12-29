@@ -26,7 +26,7 @@ export function TimerActions({ panel, onToggle }: { panel?: TimerPanel; onToggle
 			<CuePressable cue={false} accessibilityRole="button" accessibilityLabel={label}
 				onPress={timer.isPaused ? timer.resume : timer.pause}
 				style={({ pressed }) => [styles.primary, timer.isPaused && styles.resume, pressed && styles.pressed]}>
-				<ShellIcon name={timer.isPaused ? 'play' : 'pause'} color={timer.isPaused ? colors.canvas : colors.ink} />
+				<ShellIcon name={timer.isPaused ? 'play' : 'pause'} color={timer.isPaused ? colors.onApricot : colors.ink} />
 				<Text style={[styles.primaryText, timer.isPaused && styles.dark]}>{label}</Text>
 			</CuePressable>
 			<View style={styles.bar}>
@@ -40,11 +40,11 @@ export function TimerActions({ panel, onToggle }: { panel?: TimerPanel; onToggle
 }
 
 const styles = StyleSheet.create({
-	primary: { flexDirection: 'row', gap: space.sm, justifyContent: 'center', alignItems: 'center', minHeight: 54, backgroundColor: colors.crimson, borderColor: colors.crimsonBright, borderWidth: 1, borderRadius: radius.medium },
-	resume: { backgroundColor: colors.gold, borderColor: colors.gold },
+	primary: { flexDirection: 'row', gap: space.sm, justifyContent: 'center', alignItems: 'center', alignSelf: 'center', minWidth: '54%', minHeight: 54, paddingHorizontal: space.xl, backgroundColor: colors.surfaceRaised, borderColor: colors.lineStrong, borderWidth: 1, borderRadius: radius.pill },
+	resume: { backgroundColor: colors.apricot, borderColor: colors.apricot },
 	primaryText: { fontFamily: appFonts.semibold, fontSize: 16, color: colors.ink },
-	dark: { color: colors.canvas },
-	bar: { flexDirection: 'row', padding: 4, backgroundColor: '#1A1129E8', borderRadius: radius.medium, borderWidth: 1, borderColor: colors.line },
+	dark: { color: colors.onApricot },
+	bar: { flexDirection: 'row', padding: 4, borderRadius: radius.medium },
 	tool: { flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 56, paddingVertical: 6, gap: 4, borderRadius: radius.small },
 	selected: { backgroundColor: colors.surfaceRaised },
 	label: { color: colors.ink, fontFamily: appFonts.medium, fontSize: 12, textAlign: 'center' },

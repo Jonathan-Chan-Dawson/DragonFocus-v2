@@ -165,7 +165,7 @@ function DashboardHeader({ title, milestone, expanded, onMenu, onToggle }: {
 					<ShellIcon name="menu" color={colors.gold} />
 				</CuePressable>
 				<View style={styles.heading}>
-					<Text numberOfLines={compact && fontScale > 1.15 ? 2 : 1} adjustsFontSizeToFit style={[styles.headerTitle, compact && styles.compactTitle]}>{title}</Text>
+					<Text accessibilityRole="header" numberOfLines={compact && fontScale > 1.15 ? 2 : 1} adjustsFontSizeToFit style={[styles.headerTitle, compact && styles.compactTitle]}>{title}</Text>
 					<Text numberOfLines={1} adjustsFontSizeToFit style={styles.level}>{lockedIn ? 'LOCK-IN' : 'MILESTONE ' + milestoneLabel(milestone)}</Text>
 				</View>
 				{lockedIn ? <FocusBalance /> : <CuePressable accessibilityRole="button" accessibilityState={{ expanded }}
@@ -223,14 +223,14 @@ function MenuModal({ visible, title, onClose, children }: PropsWithChildren<{ vi
 
 const styles = StyleSheet.create({
 	safe: { flex: 1, backgroundColor: colors.canvas },
-	header: { backgroundColor: '#1D142B' },
-	headerInner: { width: '100%', maxWidth: 820, alignSelf: 'center', minHeight: 72, flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.md, paddingVertical: space.sm, gap: 10 },
-	iconButton: { width: 44, height: 44, borderRadius: 15, borderWidth: 1, borderColor: '#604262', backgroundColor: '#33243F', alignItems: 'center', justifyContent: 'center' },
+	header: { backgroundColor: colors.canvas },
+	headerInner: { width: '100%', maxWidth: 820, alignSelf: 'center', minHeight: 60, flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.md, paddingVertical: 6, gap: 6 },
+	iconButton: { width: 44, height: 44, borderRadius: radius.small, alignItems: 'center', justifyContent: 'center' },
 	heading: { flex: 1, minWidth: 0 },
-	headerTitle: { color: colors.ink, fontFamily: appFonts.bold, fontSize: 19, letterSpacing: -0.45 },
-	compactTitle: { fontSize: 17 },
-	level: { color: colors.gold, fontFamily: appFonts.semibold, fontSize: 9, letterSpacing: 1 },
-	wallet: { maxWidth: '51%', borderRadius: 16, minHeight: 44, paddingHorizontal: 9, flexDirection: 'row', gap: 7, alignItems: 'center', backgroundColor: '#100B19', borderWidth: 1, borderColor: colors.line },
+	headerTitle: { color: colors.ink, fontFamily: appFonts.display, fontSize: 23, letterSpacing: -0.35 },
+	compactTitle: { fontSize: 21 },
+	level: { color: colors.gold, fontFamily: appFonts.semibold, fontSize: 9, letterSpacing: 1.4 },
+	wallet: { maxWidth: '51%', borderRadius: 16, minHeight: 44, paddingHorizontal: 9, flexDirection: 'row', gap: 7, alignItems: 'center', backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line },
 	compactWallet: { width: '38%', maxWidth: 152, paddingHorizontal: space.sm, paddingVertical: space.xs, gap: space.xs },
 	walletActive: { borderColor: '#B7885B', backgroundColor: '#2D1F2F' },
 	balances: { flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: 7 },
@@ -238,10 +238,10 @@ const styles = StyleSheet.create({
 	currency: { flexShrink: 1, minWidth: 33, flexDirection: 'row', alignItems: 'center', gap: 3 },
 	amount: { color: colors.ink, fontFamily: appFonts.semibold, fontSize: 13, flexShrink: 1 },
 	divider: { height: 18, width: 1, backgroundColor: colors.line },
-	track: { height: 2, backgroundColor: '#503849' },
+	track: { height: 2, backgroundColor: colors.line },
 	scroll: { flex: 1 },
 	frame: { width: '100%', maxWidth: 820, alignSelf: 'center', paddingHorizontal: space.lg, paddingTop: space.md },
-	content: { paddingHorizontal: space.lg, paddingTop: space.md, width: '100%', maxWidth: 820, alignSelf: 'center', gap: space.lg },
+	content: { paddingHorizontal: space.lg, paddingTop: 4, width: '100%', maxWidth: 820, alignSelf: 'center', gap: space.md },
 	scrim: { flex: 1, backgroundColor: '#050308D9', justifyContent: 'flex-end' },
 	drawer: { width: '100%', maxWidth: 540, alignSelf: 'center', maxHeight: '90%', backgroundColor: colors.surface, borderTopLeftRadius: 28, borderTopRightRadius: 28, borderWidth: 1, borderColor: colors.line, padding: space.lg, paddingBottom: 34, gap: 5 },
 	drawerHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingBottom: space.md },

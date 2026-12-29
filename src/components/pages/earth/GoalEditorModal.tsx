@@ -1,7 +1,7 @@
 import { ActionButton, Card, Chip, SectionTitle, uiStyles } from '@/components/ui/DragonUI';
 import { ShellIcon } from '@/components/app-shell/ShellIcon';
 import { CuePressable } from '@/components/ui/CuePressable';
-import { WEEKDAYS } from '@/store/store-productivity/habit-schedule';
+import { nextHabitDate, WEEKDAYS } from '@/store/store-productivity/habit-schedule';
 import { appFonts, dragonTheme } from '@/constants/dragon-theme';
 import { DEFAULT_GOAL_CATEGORIES } from '@/store/store-productivity/createSurveyPreferencesSlice';
 import { useProductivityStore } from '@/store/store-productivity/_useProductivityStore';
@@ -12,16 +12,17 @@ import { usePremiumStore } from '@/store/store-premium/_usePremiumStore';
 import type { Goal, GoalArchetype, GoalCategory, GoalDifficulty, GoalImportance, SubGoal, Weekday } from '@/types/goals.types';
 import { useMemo, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useReducedMotion } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useShallow } from 'zustand/react/shallow';
-import { dateOptions, deadlineInput, localDate, parseDeadline, shiftDate } from './planner';
+import { dateOptions, deadlineInput, localDate, parseDeadline, shiftDate, shortDate } from './planner';
 
 const { colors, radius, space } = dragonTheme;
 type EditableGoalType = 'habit' | 'task';
-export type EditorTarget = { kind: 'create'; type: EditableGoalType } | { kind: 'edit'; goal: Goal };
+export type EditorTarget = { kind: 'create'; type: EditableGoalType; title?: string } | { kind: 'edit'; goal: Goal };
 
 const DIFFICULTIES: readonly GoalDifficulty[] = ['trivial', 'easy', 'medium', 'hard', 'hard-plus'];
-const IMPORTANCE: readonly GoalImportance[] = ['important-plus', 'important', 'not-important'];
+const IMPORTANCE: Record<GoalImportance, string> = { 'not-important': 'Normal', important: 'High', 'important-plus': 'Highest' };
 const REPEATS = ['daily', 'weekdays', 'weekly', 'biweekly', 'custom'] as const;
 const repeatLabels = { daily: 'Daily', weekdays: 'Mon–Fri', weekly: 'Weekly', biweekly: 'Every 2 weeks', custom: 'Pick days' };
 const CHALLENGES: readonly Goal['challenge'][] = ['none', 'harvest', 'quantum', 'both'];
@@ -34,6 +35,7 @@ const challengeLabel = (challenge: Goal['challenge'], difficulty: GoalDifficulty
 	: `Both · cost 9 · ×2 rewards · +${challengeShardBonus[difficulty]} shard${challengeShardBonus[difficulty] === 1 ? '' : 's'} · +${challengeQuarkBonus[difficulty]} quarks`;
 
 export function GoalEditorModal({ target, customCategories, onClose, onSaved }: { target: EditorTarget; customCategories: GoalCategory[]; onClose: () => void; onSaved?: () => void }) {
+	const reduced = useReducedMotion();
 	const [savedGoal, setSavedGoal] = useState<Goal>();
 	const existing = target.kind === 'edit' ? target.goal : savedGoal;
 	const type: EditableGoalType = target.kind === 'create' ? target.type : target.goal.type === 'task' ? 'task' : 'habit';
@@ -41,7 +43,7 @@ export function GoalEditorModal({ target, customCategories, onClose, onSaved }: 
 	const milestone = useProductionStore(state => state.unlockState.milestone);
 	const lockIn = useWorldStore(state => state.optionsStore.gameMode === 'lock-in');
 	const isPremium = usePremiumStore(state => state.isPremium);
-	const [title, setTitle] = useState(existing?.title ?? '');
+	const [title, setTitle] = useState(existing?.title ?? (target.kind === 'create' ? target.title ?? '' : ''));
 	const [description, setDescription] = useState(existing?.description ?? '');
 	const [category, setCategory] = useState<GoalCategory>(existing?.category ?? 'custom');
 	const [archetype, setArchetype] = useState<GoalArchetype>(existing?.archetype ?? 'personal');
@@ -62,6 +64,11 @@ export function GoalEditorModal({ target, customCategories, onClose, onSaved }: 
 	const categories = useMemo(() => [...new Set([...DEFAULT_GOAL_CATEGORIES, ...customCategories, ...(existing?.category ? [existing.category] : [])])], [customCategories, existing]);
 	const dueLocked = Boolean(existing?.dueAt && Date.parse(existing.dueAt) <= openedAt);
 	const quantumLocked = milestone < 6;
+	const habit = existing?.type === 'habit' ? existing : undefined;
+	const originalSchedule = habit?.scheduledFor && habit.repeat === repeat && habit.daysOfWeek.join() === daysOfWeek.join();
+	const start = originalSchedule ? habit?.scheduledFor : type === 'habit' && (repeat !== 'custom' || daysOfWeek.length)
+		? nextHabitDate({ repeat, daysOfWeek }, new Date(openedAt), !(habit?.scheduledFor && habit.seriesId)).toISOString()
+		: undefined;
 
 	const toggleDay = (day: Weekday) => setDaysOfWeek(current => current.includes(day) ? current.filter(item => item !== day) : [...current, day]);
 	const pendingItem = () => ({ id: `step-${Date.now()}-${subgoals.length}`, title: subgoalTitle.trim() });
@@ -133,19 +140,28 @@ export function GoalEditorModal({ target, customCategories, onClose, onSaved }: 
 	};
 
 	return (
-		<Modal visible animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
+		<Modal visible animationType={reduced ? 'none' : 'slide'} presentationStyle="pageSheet" onRequestClose={onClose}>
 			<SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
 				<KeyboardAvoidingView style={styles.safeArea} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
 					<View style={styles.top}>
-						<SectionTitle title={`${existing ? 'Edit' : 'New'} ${type}`} action={<ActionButton compact tone="quiet" label="Cancel" onPress={onClose} />} />
+						<View style={styles.inputRow}>
+							<Text accessibilityRole="header" style={[styles.step, styles.heading]}>{existing ? 'Edit' : 'New'} {type}</Text>
+							<ActionButton compact tone="quiet" label="Cancel" onPress={onClose} />
+						</View>
 					</View>
-					<ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+					<ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
 						<Field label={type === 'task' ? 'Task name' : 'Habit name'} value={title} onChangeText={setTitle} placeholder={type === 'task' ? 'Read one chapter' : 'Take a morning walk'} />
+						<View style={styles.field}>
+							<Text style={styles.label}>Importance</Text>
+							<View style={uiStyles.wrap}>{(Object.keys(IMPORTANCE) as GoalImportance[]).map(level =>
+								<Chip key={level} label={IMPORTANCE[level]} selected={importance === level} onPress={() => setImportance(level)} />)}</View>
+						</View>
 						<PillarPicker value={archetype} onChange={setArchetype} />
 						{type === 'habit' ?
 							<Card>
 								<SectionTitle title="Repeat" detail={repeat === 'weekly' || repeat === 'biweekly' ? 'The interval starts each time you finish.' : undefined} />
 								<View style={uiStyles.wrap}>{REPEATS.map(item => <Chip key={item} label={repeatLabels[item]} selected={repeat === item} onPress={() => setRepeat(item)} />)}</View>
+								{start && <Text style={uiStyles.muted}>Next check-in {shortDate(start, new Date(openedAt))}</Text>}
 								{repeat === 'custom' && <View style={uiStyles.wrap}>{WEEKDAYS.map(day => <Chip key={day} label={day[0].toUpperCase() + day.slice(1, 3)} selected={daysOfWeek.includes(day)} onPress={() => toggleDay(day)} />)}</View>}
 							</Card>
 						: <View style={styles.field}>
@@ -162,7 +178,7 @@ export function GoalEditorModal({ target, customCategories, onClose, onSaved }: 
 							<Text style={uiStyles.muted}>{dueLocked ? 'Past deadlines stay fixed. Use Plan in the task details to choose a new work day.' : 'Leave the time blank for the end of the day.'}</Text>
 						</View>}
 						<Card>
-							<SectionTitle title="Checklist" detail={type === 'habit' ? 'Steps reset each time this habit repeats.' : 'Optional steps to check off as you go.'} />
+							<SectionTitle title="Checklist" detail={type === 'habit' ? 'Finish the steps to check in. They reset each time.' : 'Finish these steps before checking off the task.'} />
 							{subgoals.map((item, index) => <View key={item.id} style={styles.inputRow}>
 								<TextInput accessibilityLabel={`Step ${index + 1}`} value={item.title} style={[styles.input, styles.step]}
 									onChangeText={value => setSubgoals(current => current.map(step => step.id === item.id ? { ...step, title: value } : step))} />
@@ -193,7 +209,6 @@ export function GoalEditorModal({ target, customCategories, onClose, onSaved }: 
 								<Field label="Estimated Pomodoros" value={estimatedPomodoros} onChangeText={setEstimatedPomodoros} keyboardType="number-pad" />
 							</Card>
 							<ChoiceSection title="Difficulty" options={DIFFICULTIES} value={difficulty} onChange={setDifficulty} />
-							<ChoiceSection title="Importance" options={IMPORTANCE} value={importance} onChange={setImportance} />
 							<ChoiceSection title="Category" options={categories} value={category} onChange={setCategory} />
 							{!lockIn && <Card accent="violet">
 								<SectionTitle title="Challenge" detail="Premium challenges scale with difficulty. Harvest doubles non-Shard rewards and adds 1–3 extra Shards. Quantum adds 4–12 Quarks." />
@@ -227,6 +242,7 @@ function ChoiceSection<T extends string>({ title, options, value, onChange }: { 
 }
 
 const styles = StyleSheet.create({
+	heading: { fontFamily: appFonts.display, fontSize: 29, color: colors.ink },
 	safeArea: { flex: 1, backgroundColor: colors.canvas },
 	top: { paddingHorizontal: space.lg, paddingTop: space.md, width: '100%', maxWidth: 640, alignSelf: 'center' },
 	content: { padding: space.lg, gap: space.md, paddingBottom: 24, width: '100%', maxWidth: 640, alignSelf: 'center' },

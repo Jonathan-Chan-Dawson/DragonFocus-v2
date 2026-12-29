@@ -5,7 +5,10 @@ import { styles } from './lair.styles';
 import { ActionButton, Card, SectionTitle, uiStyles } from '@/components/ui/DragonUI';
 import { AMPLIFIER_EFFICIENCY_UPGRADES, PRODUCERS, PRODUCER_GLOBAL_UPGRADES, PRODUCER_UPGRADES } from '@/data/production-data';
 import { useProductionStore } from '@/store/store-production/_useProductionStore';
-import { getProducerDisplayName } from '@/store/store-production/createProducerSlice';
+import { getEvolutionSerumCost, getProducerDisplayName, getQuantumGrowthCost } from '@/store/store-production/createProducerSlice';
+import { useWorldStore } from '@/store/store-world/_useWorldStore';
+import { calculateExponentialGrowth } from '@/data/calculations/formula-production';
+import { formatPurchaseCosts, missingPurchaseCosts } from './LairPurchaseButton';
 import { Text, View } from 'react-native';
 import { ItemList } from './ItemList';
 import { CrimsonHeart } from './CrimsonHeart';
@@ -27,6 +30,8 @@ export function Upgrades({ tab }: { tab: UpgradeTab }) {
 		<>
 			{tab === 'boosts' && <Text style={uiStyles.muted}>Choose boosts in Focus on Earth. Dual and Trio activate automatically.</Text>}
 			{tab === 'amplifier' && <DarkEnergyBalance detail="Collect Dark Energy from finished goals on Earth." />}
+			{tab === 'producer1' && <DarkEnergyBalance detail="Type I strengthens output and durability. After Armageddon, reactivate paid core levels with Energy alone." />}
+			{tab === 'producer2' && <DarkEnergyBalance detail="Type II improves the bonus each building gets from your activity or resources." />}
 			<ItemList items={items} />
 		</>
 	);
@@ -34,19 +39,39 @@ export function Upgrades({ tab }: { tab: UpgradeTab }) {
 
 function Evolution() {
 	const producerStore = useProductionStore(state => state.producerStore);
+	const effects = useProductionStore(state => state.effects);
+	const resources = useWorldStore(state => state.resourceStore.resources);
+	const transformed = Object.values(producerStore.progress).filter(progress => progress.metamorphosed).length;
 	return (
 		<View style={styles.itemList}>
 			{PRODUCERS.map(producer => {
 				const progress = producerStore.progress[producer.id] ?? { durability: producer.baseDurability * 100, quantumGrowths: 0, evolutions: 0, metamorphosed: false };
+				const growth = getQuantumGrowthCost(producer, progress.quantumGrowths);
+				const growthCost = { [growth.plasmaResource]: growth.plasma, [growth.quarkResource]: growth.quarks };
+				const serumCost = getEvolutionSerumCost(producer, progress.evolutions + 1);
+				const required = (progress.evolutions + 1) * producer.evolution.requiredGrowths;
+				const morph = producer.metamorphosis;
+				const morphCost = { [morph.cost.resource]: calculateExponentialGrowth(morph.cost, transformed) };
+				const evolutionFactor = progress.metamorphosed ? producer.evolution.metamorphosedProductionMultiplier : producer.evolution.productionMultiplier;
 				return (
 					<Card key={producer.id} accent={progress.metamorphosed ? 'gold' : undefined}>
 						<SectionTitle action={<ItemIcon id={producer.id} />} title={getProducerDisplayName(producer, progress)} detail={`${progress.quantumGrowths} Quantum Growths · ${progress.evolutions} Evolutions`} />
-						<Text style={uiStyles.muted}>{progress.metamorphosed ? 'Active' : 'After metamorphosis'} · {producer.metamorphosis.specialEffect}</Text>
-						<View style={uiStyles.wrap}>
-							<ActionButton cue="purchase" compact label="Quantum Growth" onPress={() => producerStore.grow(producer.id)} />
-							<ActionButton cue="awaken" compact tone="secondary" label="Evolution Serum" onPress={() => producerStore.evolve(producer.id)} />
-							<ActionButton cue="awaken" compact tone="danger" disabled={progress.metamorphosed} label={progress.metamorphosed ? 'Metamorphosed' : 'Metamorphose'} onPress={() => producerStore.metamorphose(producer.id)} />
-						</View>
+						<Text style={uiStyles.muted}>{progress.metamorphosed ? 'Active' : 'After metamorphosis'} · {morph.specialEffect}</Text>
+						{[
+							{ label: 'Quantum Growth', factor: producer.quantumGrowth.productionMultiplier, cost: growthCost,
+								lock: !effects['signal-chaos'] && 'Requires Signal Chaos', buy: () => producerStore.grow(producer.id) },
+							{ label: 'Evolution Serum', factor: evolutionFactor, cost: serumCost,
+								lock: !effects['chaos-awakened'] ? 'Requires Awaken Chaos' : progress.quantumGrowths < required && 'Requires ' + required + ' Growths', buy: () => producerStore.evolve(producer.id) },
+							...(progress.metamorphosed ? [] : [{ label: 'Metamorphose', factor: morph.productionMultiplier, cost: morphCost,
+								lock: !effects['chaos-unleashed'] ? 'Requires Unleash Chaos' : progress.evolutions < 5 && 'Requires 5 Evolutions', buy: () => producerStore.metamorphose(producer.id) }]),
+						].map(({ label, factor, cost, lock, buy }) => <View key={label} style={styles.ability}>
+							<View style={styles.itemCopy}>
+								<Text style={uiStyles.body}>×{factor} output</Text>
+								<Text style={uiStyles.muted}>{lock || formatPurchaseCosts(cost)}</Text>
+							</View>
+							<ActionButton cue={label === 'Quantum Growth' ? 'purchase' : 'awaken'} compact tone="secondary" label={label}
+								disabled={!!lock || missingPurchaseCosts(cost, resources).length > 0} onPress={buy} />
+						</View>)}
 					</Card>
 				);
 			})}

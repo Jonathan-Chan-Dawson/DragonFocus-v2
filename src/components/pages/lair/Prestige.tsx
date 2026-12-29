@@ -123,7 +123,8 @@ function Armageddon() {
 	const goalLevels = useProductionStore(state => state.goalMultiplierStore.levels);
 	const { actual, casualties } = previewArmageddon(prestige);
 	const { targets, ready: canCommit } = armageddonGate(resources, actual);
-	const loss = 'Lose about ' + formatDecimal(casualties) + ' population. Energy, fury and temporary production reset. Your focus history stays.';
+	const survivors = resources.resources.population.minus(casualties).max(0);
+	const loss = 'About ' + formatDecimal(survivors) + ' people will remain. Buildings take damage. Energy, Fury, Amplifiers and Type I producer levels reset. You keep Dark Energy, Type II upgrades and focus history.';
 	const apocalypseNames: Record<keyof typeof prestige.apocalypseLevels, string> = {
 		sacrifice: 'Great Sacrifice',
 		shadow: 'Shadow Apocalypse',
@@ -146,9 +147,9 @@ function Armageddon() {
 					<Stat label="Plasma gained" value={'+' + formatDecimal(actual)} tone="gold" />
 					<Stat label="Population lost" value={formatDecimal(casualties)} tone="crimson" />
 				</View>
-				<Text style={uiStyles.muted}>{resources.resources.population.lte(0) ? 'Restore population to earn Plasma.' : 'Energy, fury and temporary production reset. You keep your focus history.'}</Text>
+				<Text style={uiStyles.muted}>{resources.resources.population.lte(0) ? 'Restore population to earn Plasma.' : loss}</Text>
 				{prestige.armageddonCount >= WORLD_CONSTANTS.transcensionArmageddons && <Text style={uiStyles.body}>Another Armageddon restarts the 1T Energy rebuild for Transcension.</Text>}
-				<ActionButton tone="danger" disabled={!canCommit} label={canCommit ? 'Review Armageddon' : 'Armageddon locked'} onPress={() => confirmAction('Commit Armageddon?', 'Gain about ' + formatDecimal(actual) + ' Plasma. ' + loss + ' This cannot be undone.', [
+				<ActionButton tone="danger" disabled={!canCommit} label={canCommit ? 'Review Armageddon' : 'Armageddon locked'} onPress={() => confirmAction('Commit Armageddon?', 'Gain about ' + formatDecimal(actual) + ' Plasma and lose about ' + formatDecimal(casualties) + ' people. ' + loss + ' This cannot be undone.', [
 					{ text: 'Cancel', style: 'cancel' }, { text: 'Commit', style: 'destructive', onPress: () => prestige.commitArmageddon() },
 				])} />
 			</Card>
@@ -198,6 +199,10 @@ function Transcension() {
 	const darkEnergyEarned = resourceState.totalThisTranscension.darkEnergy;
 	const { targets, ready: canTranscend } = transcensionGate(resourceState, prestige);
 	const rewards = calculateTranscensionRewards(resourceState.totalAllTime.plasma, resourceState.totalAllTime.quarks, darkEnergyEarned, prestige.anomaliesFromPlasma);
+	const protectedPopulation = useProductionStore(state => state.effects['nyx-realm']);
+	const population = protectedPopulation ? 'Nyx preserves your population.' : 'Population returns to ' + formatDecimal(WORLD_CONSTANTS.initialPopulation) + '.';
+	const loss = 'Energy, Fury, Dark Energy, Plasma, buildings, goal multipliers, Apocalypse levels, spells, fuel and Heart charge reset. ' + population;
+	const keep = 'Focus history, tap upgrades and metamorphoses stay. Quantum Growth Quarks are refunded.';
 	return (
 		<>
 			<Card accent="violet">
@@ -205,12 +210,14 @@ function Transcension() {
 				<View style={styles.heartStatsRow}>
 					<Stat label="Current Plasma" value={formatDecimal(resourceState.resources.plasma)} tone="gold" />
 					<Stat label="Current Dark Energy" value={formatDecimal(resourceState.resources.darkEnergy)} tone="blue" />
-					<Stat label="Potential Dark Plasma" value={formatDecimal(darkEnergyEarned)} tone="crimson" />
+					<Stat label="Potential Dark Plasma" value={formatDecimal(rewards.darkPlasma)} tone="crimson" />
 					<Stat label="Potential Anomalies" value={formatDecimal(rewards.anomalies)} tone="gold" />
 				</View>
 				<ResetProgress targets={targets} />
 				<Text style={uiStyles.muted}>{prestige.armageddonCount < WORLD_CONSTANTS.transcensionArmageddons ? 'After the second Armageddon, rebuild to 1T Energy in one run.' : 'Another Armageddon restarts the Energy rebuild.'}</Text>
-				<ActionButton tone="danger" disabled={!canTranscend} label={canTranscend ? 'Review Transcension' : 'Transcension locked'} onPress={() => confirmAction('Transcend?', 'Gain ' + formatDecimal(darkEnergyEarned) + ' Dark Plasma and ' + formatDecimal(rewards.anomalies) + ' Anomalies. Temporary production, Armageddon progress, spells, fuel and Heart charge reset. This cannot be undone.', [
+				<Text style={uiStyles.body}>{loss}</Text>
+				<Text style={uiStyles.muted}>{keep}</Text>
+				<ActionButton tone="danger" disabled={!canTranscend} label={canTranscend ? 'Review Transcension' : 'Transcension locked'} onPress={() => confirmAction('Transcend?', 'Gain ' + formatDecimal(rewards.darkPlasma) + ' Dark Plasma and ' + formatDecimal(rewards.anomalies) + ' Anomalies. ' + loss + ' ' + keep + ' This cannot be undone.', [
 					{ text: 'Cancel', style: 'cancel' }, { text: 'Transcend', style: 'destructive', onPress: () => prestige.commitTranscension() },
 				])} />
 			</Card>

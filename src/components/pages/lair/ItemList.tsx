@@ -99,6 +99,7 @@ export function ItemList({ items, quantity = 1, revealSequentially = false, purc
 				const progress = store.producerStore.progress[item.id];
 				const producer = item.kind === 'producer' && 'baseProduction' in item ? item : undefined;
 				const activity = producer && producerActivity(producer, store.levels[item.id + '-special-upgrade'] ?? 0);
+				const repairs = producer ? Math.min(count, store.producerStore.destroyedLevels[item.id] ?? 0, Math.max(0, (store.producerStore.bestLevels[item.id] ?? level) - level)) : 0;
 				const forgeTarget = item.kind === 'deity' ? 'deity' : item.kind === 'titan' ? 'titan' : undefined;
 				const forgeLevel = forgeTarget ? (store.levels[forgeTarget === 'deity' ? 'olympian-cyclopes-forge' : 'titan-cyclopes-forge'] ?? 0) : 0;
 				const forgedIds = forgeTarget === 'deity' ? store.forgedDeityIds : store.forgedTitanIds;
@@ -119,6 +120,10 @@ export function ItemList({ items, quantity = 1, revealSequentially = false, purc
 									<Text style={uiStyles.muted}>
 										{activity ?? item.description}
 									</Text>
+									{producer && level === 0 && <Text style={styles.metric}>Base · {formatDecimal(producer.baseProduction)} Energy every {producer.tickInterval} ticks</Text>}
+									{repairs > 0 && <Text style={styles.metric}>Restores {repairs} damaged {repairs === 1 ? 'level' : 'levels'}</Text>}
+									{(item.kind === 'energy-upgrade' || item.kind === 'producer-upgrade' || item.kind === 'pomodoro-boost') &&
+										<Text style={styles.metric}>{item.persistsOnTranscension ? 'Permanent' : item.persistsOnArmageddon ? 'Lasts until Transcension' : 'Resets at Armageddon'}</Text>}
 									{(item.kind === 'producer' || item.kind === 'amplifier') &&
 										<FleetMetrics kind={item.kind} owned={level} wind={item.id === 'wind-turbine'} contribution={(item.kind === 'producer' ? contributions?.producers : contributions?.amplifiers)?.[item.id]} />}
 								</View>
@@ -126,7 +131,7 @@ export function ItemList({ items, quantity = 1, revealSequentially = false, purc
 							<View style={[styles.purchaseRow, reverseItemLayout && styles.itemRowReversed]}>
 								<Text style={styles.cost}>{maxed ? 'Maximum level reached' : formatPurchaseCosts(costs) || 'Free'}</Text>
 								<View style={styles.itemActions}>
-									{maxed ? null : <LairPurchaseButton
+									{maxed ? null : <LairPurchaseButton itemName={item.name}
 										compact
 										label={item.kind === 'deity' || item.kind === 'titan' ? (level > 0 ? 'Upgrade' : 'Summon') : item.maxLevel === 1 ? 'Unlock' : quantity === 999 ? `Buy MAX (${count.toLocaleString('en-US')})` : `Buy ${count.toLocaleString('en-US')}`}
 										disabled={!count || !store.canPurchase(item.id) || missing.length > 0}

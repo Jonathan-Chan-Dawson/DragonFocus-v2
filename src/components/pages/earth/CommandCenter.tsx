@@ -1,22 +1,20 @@
 import { ShellIcon } from '@/components/app-shell/ShellIcon';
 import { CuePressable } from '@/components/ui/CuePressable';
 import { ActionButton, uiStyles } from '@/components/ui/DragonUI';
-import { Scenery, useMinimalArtwork } from '@/components/ui/Scenery';
+import { EarthScene } from './living/EarthScene';
 import { appFonts, dragonTheme } from '@/constants/dragon-theme';
 import { launchFocus } from '@/features/focus/launch';
 import { useProductivityStore } from '@/store/store-productivity/_useProductivityStore';
 import { localDay } from '@/store/store-productivity/focus-history';
 import { useWorldStore } from '@/store/store-world/_useWorldStore';
-import { formatDecimal } from '@/utils/decimal';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { DailySheet } from './DailySheet';
-import { EarthGlobe } from './EarthGlobe';
 import { earthAccess, type EarthDestination } from './earth-tabs';
 import type { useFocusPlan } from './FocusPlan';
 import { LivingEarth } from './living/LivingEarth';
-import { focusTime, lights } from './living/week';
+import { focusTime } from './living/week';
 import { WorldDetails } from './WorldDetails';
 
 const { colors, radius, space } = dragonTheme;
@@ -32,18 +30,15 @@ export function CommandCenter({ open, plan, milestone, showReview }: Props) {
 	const [overview, setOverview] = useState(showReview);
 	const [details, setDetails] = useState(false);
 	const { height, width } = useWindowDimensions();
-	const minimal = useMinimalArtwork();
+	const wide = width >= 790;
 	const lockedIn = useWorldStore(state => state.optionsStore.gameMode === 'lock-in');
 	const world = !lockedIn && earthAccess(milestone).world;
-	const population = useWorldStore(state => formatDecimal(state.resourceStore.resources.population, 3, 'short'));
-	const opening = useWorldStore(state => Math.min(50, Math.floor(state.resourceStore.totalAllTime.energy.toNumber())));
 	const timer = useProductivityStore(state => state.pomodoro);
 	const survey = useProductivityStore(state => state.surveys);
 	const pending = useProductivityStore(state => lockedIn ? state.goals.completed.filter(goal => goal.type !== 'special-habit').length : state.goals.pendingHarvestIds.length);
 	const seconds = timer.dailyFocusDate === localDay(new Date()) ? timer.dailyFocusedSeconds : 0;
-	const count = timer.completedSessionCount;
-	const latest = lights.filter(light => count >= light.at).at(-1);
-	const size = Math.min(width - 96, Math.max(146, Math.min(252, height - 581)));
+	const size = wide ? 246 : Math.min(width - 106, Math.max(142, Math.min(264, height - 565)));
+	const date = new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' });
 	const running = timer.status !== 'idle';
 	const { primary, minutes } = plan;
 	const review = survey.checkOutCompleted;
@@ -58,51 +53,39 @@ export function CommandCenter({ open, plan, milestone, showReview }: Props) {
 		return launchFocus({ goalIds, pillar: goalIds.length ? undefined : plan.pillar });
 	};
 
+	const note = plan.nextNote ? 'Next time · ' + plan.nextNote : plan.detail;
 	return <>
-		<View style={styles.panel}>
-			<View style={styles.stage}>
-				{!minimal && <><Scenery /><View pointerEvents="none" style={styles.tint} /></>}
-				{world ? <View style={styles.reading}>
-					<ShellIcon name="people" color={colors.gold} size={18} />
-					<Text style={styles.number}>{population}</Text>
-					<Text style={styles.unit}>Population</Text>
-				</View> : <Text style={styles.eyebrow}>{lockedIn ? 'Lock-In' : 'Earth transmission'}</Text>}
-				{!minimal && <View style={styles.orbit} pointerEvents="none">
-					<View style={[styles.ring, { width: size + 18, height: size + 18 }]} />
-					<View style={[styles.ring, styles.faint, { width: size + 46, height: size + 46 }]} />
-				</View>}
-				<EarthGlobe size={size} unlocked={world} minimal={minimal} />
-				{!lockedIn && <View style={styles.signal}>
-					<ShellIcon name={world ? 'spark' : 'lock'} size={14} color={colors.gold} />
-					<Text style={styles.signalText} numberOfLines={2}>{world
-						? latest ? latest.name + ' online · ' + count + (count === 1 ? ' session' : ' sessions') : 'Save a session to light the Observatory'
-						: 'Earth taps unlock at 50 Energy · ' + opening + ' / 50'}</Text>
-				</View>}
+		<View style={[styles.panel, wide && styles.wide]}>
+			<View style={wide && styles.scene}>
+				<EarthScene unlocked={world} size={size} lockedIn={lockedIn} />
 			</View>
-			<View style={styles.menu}>
-				<CuePressable accessibilityRole="button" onPress={check} style={styles.link}>
-					<ShellIcon name={review ? 'check' : survey.checkInCompleted ? 'moon' : 'sun'} color={colors.gold} size={17} />
-					<Text style={styles.gold}>{review ? 'Review day & shortcuts' : survey.checkInCompleted ? 'Check out' : 'Check in'}</Text>
-				</CuePressable>
-				{!review && <>
-					<View style={styles.rule} />
-					<CuePressable accessibilityRole="button" onPress={() => setOverview(true)} style={styles.link}>
-						<ShellIcon name="grid" color={colors.muted} size={16} />
-						<Text style={styles.secondary}>Shortcuts</Text>
+			<View style={[styles.notes, wide && styles.side]}>
+				<View style={styles.menu}>
+					<CuePressable accessibilityRole="button" onPress={check} style={styles.link}>
+						<ShellIcon name={review ? 'check' : survey.checkInCompleted ? 'moon' : 'sun'} color={colors.paperInk} size={17} />
+						<Text style={styles.menuText}>{review ? 'Review day & shortcuts' : survey.checkInCompleted ? 'Check out' : 'Check in'}</Text>
 					</CuePressable>
-				</>}
+					{!review && <>
+						<View style={styles.rule} />
+						<CuePressable accessibilityRole="button" onPress={() => setOverview(true)} style={styles.link}>
+							<ShellIcon name="grid" color={colors.paperMuted} size={16} />
+							<Text style={styles.menuText}>Shortcuts</Text>
+						</CuePressable>
+					</>}
+				</View>
+				{!running && <View style={[styles.launch, wide && styles.room]}>
+					<CuePressable accessibilityRole="button" accessibilityLabel="Choose focus task and duration"
+						onPress={() => open('focus')} style={styles.priority}>
+						<View style={styles.copy}>
+							<Text style={styles.eyebrow}>{date}</Text>
+							<Text numberOfLines={2} style={styles.title}>{primary?.title ?? (plan.drafting ? 'Finish planning' : 'Open focus')}</Text>
+							<Text numberOfLines={2} style={styles.detail}>{note || (plan.drafting ? 'Your task is ready to add' : 'Choose a task or start without one')}</Text>
+						</View>
+						<ShellIcon name="sliders" size={19} color={colors.paperInk} />
+					</CuePressable>
+					<ActionButton icon="play" label={(plan.drafting ? 'Add & focus' : 'Start focus') + ' · ' + minutes + ' min'} cue={false} onPress={focus} />
+				</View>}
 			</View>
-			{!running && <View style={styles.launch}>
-				<CuePressable accessibilityRole="button" accessibilityLabel="Choose focus task and duration"
-					onPress={() => open('focus')} style={styles.priority}>
-					<View style={styles.copy}>
-						<Text numberOfLines={2} style={styles.title}>{primary?.title ?? (plan.drafting ? 'Continue planning your task' : 'Open focus')}</Text>
-						<Text numberOfLines={2} style={uiStyles.muted}>{plan.detail || (plan.drafting ? 'Ready to add' : 'Choose a goal or start without one')}</Text>
-					</View>
-					<ShellIcon name="sliders" size={19} color={colors.gold} />
-				</CuePressable>
-				<ActionButton label={(plan.drafting ? 'Add & focus' : 'Start focus') + ' · ' + minutes + ' min'} cue={false} onPress={focus} />
-			</View>}
 		</View>
 		<View style={styles.footer}>
 			<Text style={uiStyles.muted}>{focusTime(seconds)} focused today</Text>
@@ -120,27 +103,23 @@ export function CommandCenter({ open, plan, milestone, showReview }: Props) {
 }
 
 const styles = StyleSheet.create({
-	panel: { backgroundColor: colors.surface, borderRadius: radius.large, borderColor: colors.line, borderWidth: 1, overflow: 'hidden' },
-	stage: { alignItems: 'center', justifyContent: 'center', gap: space.md, backgroundColor: '#150F24', paddingVertical: space.md },
-	tint: { ...StyleSheet.absoluteFill, backgroundColor: '#130A2829' },
-	orbit: { position: 'absolute', alignItems: 'center', justifyContent: 'center' },
-	ring: { position: 'absolute', borderRadius: 999, borderWidth: 1, borderColor: '#FFDE9A78' },
-	faint: { borderColor: '#FFDE9A32' },
-	reading: { flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 14, borderRadius: radius.large, minHeight: 44, backgroundColor: '#130C21DC' },
-	number: { fontFamily: appFonts.bold, fontSize: 19, color: colors.ink },
-	unit: { fontFamily: appFonts.medium, color: colors.muted, fontSize: 12 },
-	eyebrow: { backgroundColor: '#130C21C9', paddingHorizontal: 14, borderRadius: 18, fontFamily: appFonts.semibold, textTransform: 'uppercase', letterSpacing: 2, fontSize: 11, color: colors.gold, paddingVertical: space.sm },
-	signal: { flexDirection: 'row', gap: 6, alignItems: 'center', paddingHorizontal: space.md, backgroundColor: '#100A1BD9', paddingVertical: 6, borderRadius: radius.medium, marginHorizontal: space.md },
-	signalText: { flexShrink: 1, color: colors.ink, fontFamily: appFonts.medium, fontSize: 12, textAlign: 'center' },
-	menu: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#1A1327', borderBottomWidth: 1, borderColor: colors.line },
-	rule: { height: 18, width: 1, backgroundColor: colors.lineStrong },
-	link: { flex: 1, minHeight: 48, flexDirection: 'row', gap: 7, alignItems: 'center', justifyContent: 'center' },
-	gold: { fontSize: 13, color: colors.gold, fontFamily: appFonts.semibold },
+	panel: { backgroundColor: colors.surface, borderRadius: radius.large, overflow: 'hidden' },
+	wide: { flexDirection: 'row' },
+	scene: { width: '53%' },
+	side: { flex: 1, justifyContent: 'center' },
+	notes: { backgroundColor: colors.paper },
+	menu: { flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1, borderColor: colors.paperLine, marginHorizontal: space.lg },
+	rule: { height: 16, width: 1, backgroundColor: colors.paperLine },
+	link: { flex: 1, minHeight: 45, flexDirection: 'row', gap: 7, alignItems: 'center', justifyContent: 'center' },
+	menuText: { fontSize: 13, color: colors.paperInk, fontFamily: appFonts.semibold },
 	secondary: { fontSize: 13, color: colors.ink, fontFamily: appFonts.medium },
-	priority: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 48 },
+	priority: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 58 },
 	copy: { flex: 1, minWidth: 0 },
-	title: { color: colors.ink, fontFamily: appFonts.semibold, fontSize: 16 },
-	launch: { gap: space.md, padding: space.lg },
+	eyebrow: { color: colors.paperMuted, fontFamily: appFonts.semibold, fontSize: 10, letterSpacing: 1.3, textTransform: 'uppercase' },
+	title: { color: colors.paperInk, fontFamily: appFonts.display, fontSize: 25, lineHeight: 32, marginVertical: 2 },
+	detail: { color: colors.paperMuted, fontFamily: appFonts.regular, fontSize: 13, lineHeight: 19 },
+	launch: { gap: 13, padding: space.lg, paddingTop: 12 },
+	room: { paddingTop: 25, gap: 26 },
 	footer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', paddingHorizontal: space.xs },
 	disclosure: { minHeight: 48, flexDirection: 'row', gap: space.md, alignItems: 'center', paddingHorizontal: space.md, backgroundColor: colors.surface, borderRadius: radius.medium },
 });

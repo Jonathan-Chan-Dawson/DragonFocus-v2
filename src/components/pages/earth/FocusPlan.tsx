@@ -1,4 +1,5 @@
 import { createTask } from '@/features/goals/create-task';
+import { NextNote } from '@/components/pages/focus/NextNote';
 import { ShellIcon } from '@/components/app-shell/ShellIcon';
 import { CuePressable } from '@/components/ui/CuePressable';
 import { Chip, uiStyles } from '@/components/ui/DragonUI';
@@ -54,6 +55,7 @@ export function useFocusPlan(initialPillar?: GoalArchetype) {
 	const selected = all.find(goal => goal.id === choice);
 	const usePins = !initialPillar && pinned.length > 0 && choice === 'pins';
 	const primary = choice === 'new' ? undefined : selected ?? (usePins ? pinned[0] : suggested);
+	const nextNote = primary?.type === 'task' ? primary.nextFocusNote : undefined;
 	const select = (id?: string) => {
 		setExpanded(false);
 		setError('');
@@ -87,6 +89,7 @@ export function useFocusPlan(initialPillar?: GoalArchetype) {
 			</View>
 			<ShellIcon name={expanded ? 'up' : 'down'} size={17} color={colors.gold} />
 		</CuePressable>}
+		{!expanded && primary?.type === 'task' && <NextNote key={primary.id} task={primary} />}
 		{expanded && <View style={styles.choices}>
 			<CuePressable accessibilityRole="button" style={styles.row} onPress={() => select('new')}>
 				<ShellIcon name="add" color={colors.gold} size={17} />
@@ -116,7 +119,7 @@ export function useFocusPlan(initialPillar?: GoalArchetype) {
 			{!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
 		</>}
 	</View>;
-	return { minutes, setMinutes, initialPillar, pillar, ordered, primary, detail, selector, resolve, drafting: !primary && !!title.trim() };
+	return { minutes, setMinutes, initialPillar, pillar, ordered, primary, detail, nextNote, selector, resolve, drafting: !primary && !!title.trim() };
 }
 
 const styles = StyleSheet.create({

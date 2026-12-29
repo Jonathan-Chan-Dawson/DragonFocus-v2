@@ -49,7 +49,7 @@ export function SectionTitle({ title, detail, action, centered }: { title: strin
 	);
 }
 
-export function ActionButton({ label, tone = 'primary', compact = false, disabled, cue, onPress, onDisabledPress, onPressIn, onPressOut, style, ...props }: CuePressableProps & { label: string; tone?: 'primary' | 'secondary' | 'danger' | 'quiet'; compact?: boolean; onDisabledPress?: () => void }) {
+export function ActionButton({ label, icon, tone = 'primary', compact = false, disabled, cue, onPress, onDisabledPress, onPressIn, onPressOut, style, ...props }: CuePressableProps & { label: string; icon?: ShellIconName; tone?: 'primary' | 'secondary' | 'danger' | 'quiet'; compact?: boolean; onDisabledPress?: () => void }) {
 	const scale = useSharedValue(1);
 	const animatedStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
 	return (
@@ -73,7 +73,8 @@ export function ActionButton({ label, tone = 'primary', compact = false, disable
 					scale.value = withSpring(1, { damping: 18, stiffness: 320 });
 				}}
 				style={state => [styles.button, styles[`button_${tone}`], compact && styles.buttonCompact, state.pressed && styles.pressed, typeof style === 'function' ? style(state) : style]}>
-				<Text style={[styles.buttonText, tone === 'secondary' && styles.buttonGoldText]}>{label}</Text>
+				{icon && <ShellIcon name={icon} size={17} color={tone === 'primary' ? colors.onApricot : tone === 'secondary' ? colors.gold : colors.ink} />}
+				<Text style={[styles.buttonText, tone === 'primary' && styles.buttonPrimaryText, tone === 'secondary' && styles.buttonGoldText]}>{label}</Text>
 			</CuePressable>
 		</Animated.View>
 	);
@@ -240,25 +241,26 @@ const styles = StyleSheet.create({
 	centered: { alignSelf: 'center', textAlign: 'center' },
 	intro: { gap: 5, paddingTop: 4 },
 	eyebrow: { color: colors.gold, fontFamily: appFonts.semibold, fontSize: 11, letterSpacing: 1.8, textTransform: 'uppercase' },
-	title: { color: colors.ink, fontFamily: appFonts.bold, fontSize: 28, lineHeight: 35, letterSpacing: -0.7 },
+	title: { color: colors.ink, fontFamily: appFonts.display, fontSize: 29, lineHeight: 36, letterSpacing: -0.4 },
 	description: { color: colors.muted, fontFamily: appFonts.regular, fontSize: 13, lineHeight: 21, maxWidth: 620 },
-	card: { backgroundColor: colors.surface, borderColor: colors.line, borderWidth: 1, borderRadius: radius.large, padding: space.lg, gap: space.md, boxShadow: '0px 5px 14px rgba(4,2,9,0.18)' },
+	card: { backgroundColor: colors.surface, borderColor: colors.line, borderWidth: 1, borderRadius: radius.large, padding: space.lg, gap: space.md },
 	sectionHeader: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: space.md },
 	sectionCopy: { flex: 1, gap: 3 },
 	sectionTitle: { color: colors.ink, fontFamily: appFonts.bold, fontSize: 17, lineHeight: 23 },
 	sectionDetail: { color: colors.muted, fontFamily: appFonts.regular, fontSize: 12, lineHeight: 18 },
-	button: { minHeight: 48, borderRadius: radius.medium, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 18, paddingVertical: 12, borderWidth: 1 },
-	buttonCompact: { minHeight: 39, paddingHorizontal: 12, paddingVertical: 8, borderRadius: radius.small },
-	button_primary: { backgroundColor: '#AB374F', borderColor: '#E77179', borderBottomWidth: 3, borderBottomColor: '#772239' },
-	button_secondary: { backgroundColor: '#3D2930', borderColor: '#876044' },
+	button: { flexDirection: 'row', gap: 8, minHeight: 48, borderRadius: radius.medium, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 18, paddingVertical: 12, borderWidth: 1 },
+	buttonCompact: { minHeight: 42, paddingHorizontal: 12, paddingVertical: 8, borderRadius: radius.small },
+	button_primary: { backgroundColor: colors.apricot, borderColor: colors.apricot },
+	button_secondary: { backgroundColor: colors.goldSoft, borderColor: '#715139' },
 	button_danger: { backgroundColor: '#461C25', borderColor: colors.danger },
 	button_quiet: { backgroundColor: colors.surfaceRaised, borderColor: colors.line },
-	buttonText: { textAlign: 'center', color: '#FFF9F0', fontFamily: appFonts.semibold, fontSize: 13 },
+	buttonPrimaryText: { color: colors.onApricot },
+	buttonText: { flexShrink: 1, textAlign: 'center', color: '#FFF9F0', fontFamily: appFonts.semibold, fontSize: 13 },
 	buttonGoldText: { color: colors.gold },
 	pressed: { opacity: 0.72 },
 	disabled: { opacity: 0.65 },
-	chip: { minHeight: 40, maxWidth: '100%', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, paddingHorizontal: 12, borderRadius: radius.pill, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line },
-	chipSelected: { backgroundColor: '#432C32', borderColor: '#DAA463' },
+	chip: { minHeight: 40, maxWidth: '100%', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, paddingHorizontal: 12, borderRadius: radius.small, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line },
+	chipSelected: { backgroundColor: colors.goldSoft, borderColor: '#DAA463' },
 	chipText: { flexShrink: 1, textAlign: 'center', color: colors.muted, fontFamily: appFonts.medium, fontSize: 12 },
 	chipTextSelected: { color: colors.gold, fontFamily: appFonts.semibold },
 	tabFrame: { flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1, borderBottomColor: colors.line },

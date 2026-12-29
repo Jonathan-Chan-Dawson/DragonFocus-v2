@@ -47,7 +47,7 @@ export function ClickerList({ items }: { items: readonly ClickerDefinition[] }) 
 							<View style={[styles.purchaseRow, reverseItemLayout && styles.itemRowReversed]}>
 								<Text style={styles.cost}>{costText}</Text>
 								<View style={styles.itemActions}>
-									{maxed ? null : <LairPurchaseButton compact label={item.maxLevel === 1 ? 'Unlock' : 'Buy 1'} disabled={!store.canPurchase(item.id) || missing.length > 0} missing={missing} onPress={() => store.purchase(item.id, 1)} />}
+									{maxed ? null : <LairPurchaseButton itemName={item.name} compact label={item.maxLevel === 1 ? 'Unlock' : 'Buy 1'} disabled={!store.canPurchase(item.id) || missing.length > 0} missing={missing} onPress={() => store.purchase(item.id, 1)} />}
 								</View>
 							</View>
 						</Card>

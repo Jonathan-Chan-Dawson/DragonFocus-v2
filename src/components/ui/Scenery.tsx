@@ -37,14 +37,14 @@ export function useMinimalArtwork() {
 	return useWorldStore(state => state.optionsStore.gameMode === 'lock-in' ? state.optionsStore.lockInMinimalist : normal);
 }
 
-export function Scenery({ dim = false }: { dim?: boolean }) {
+export function Scenery({ dim = false, sky }: { dim?: boolean; sky?: 'dawn' | 'night' }) {
 	const landscape = useAppStore(state => state.backgroundStyle);
 	const visible = useAppStore(state => state.showScenery);
 	const cosmetic = useAppStore(state => state.dragonCosmetic);
 	const reduceMotion = useReducedMotion();
 	if (!visible) return null;
 	return <View pointerEvents="none" style={[StyleSheet.absoluteFill, { overflow: 'hidden' }]}>
-		<Image accessible={false} source={landscapes[landscape]}
+		<Image accessible={false} source={sky === 'dawn' ? require('@/assets/images/dawn.png') : sky === 'night' ? require('@/assets/images/world/observatory.png') : landscapes[landscape]}
 			style={{ width: '100%', height: '100%', opacity: dim ? 0.16 : 1 }} />
 		{!dim && cosmetic !== 'classic' && <View style={[StyleSheet.absoluteFill, { backgroundColor: cosmetic === 'astral' ? '#37229166' : '#F64E133D' }]} />}
 		{!dim && !reduceMotion && [7, 16, 28, 37, 63, 76, 83, 94].map((offset, index) =>

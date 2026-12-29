@@ -33,16 +33,16 @@ export const TUTORIAL_CHAPTERS: readonly Chapter[] = [
 		steps: [
 			['Set a finish line', 'Use a Pomodoro or countdown for a fixed session. Both let the Heart reach full charge.'],
 			['Work at your own pace', 'Use the stopwatch or quiet focus for an open session. Both aim for half charge.'],
-			['Step away', 'Hide keeps your session running. Pause stops the timer. Save your time before ending early.'],
+			['Step away', 'Hide keeps time running. Pause stops it. Save before leaving, and add a note to remind yourself where to resume a task.'],
 		],
 		detail: ['When do boosts start?', 'Buy boosts in the Lair under Upgrades. Select them before starting. They kick in at 30 seconds, Dual at 15 minutes with two selected and Trio at 30 minutes with three.'],
 	},
 	{
 		id: 'pillars', icon: 'book', label: 'Pillars', title: 'Where did your week go?',
 		steps: [
-			['Give the work a home', 'Choose a pillar for your task. Try Scholar for reading or Fellowship for calling a friend.'],
+			['Give the work a home', 'Reading lights the Star library if you choose Scholar. A call under Fellowship lights Lantern quay. Linked tasks share time equally.'],
 			['Stay on track', 'Use Capture during focus to save a new thought in Goals without switching tasks.'],
-			['Make room for what matters', 'In Command Center, open Week & pillars. Tap any pillar to plan a session. A shared session splits its time evenly across linked goals.'],
+			['Visit a district', 'Open Week & pillars. Tap a pillar to plan work, or open Earth through time to see which districts you’ve lit.'],
 		],
 	},
 	{

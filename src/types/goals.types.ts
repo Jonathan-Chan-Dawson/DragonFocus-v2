@@ -42,6 +42,8 @@ export interface GoalBase {
 }
 
 export interface TaskGoal extends GoalBase {
+	/** A private reminder for the next focus session on this task. */
+	nextFocusNote?: string;
 	/** Optional planning date. Never moves the challenge deadline. */
 	plannedFor?: string;
 	type: 'task';

@@ -1,3 +1,4 @@
+import { WorldHistory } from '../earth/living/WorldHistory';
 import { ShellIcon } from '@/components/app-shell/ShellIcon';
 import { CuePressable } from '@/components/ui/CuePressable';
 import { ActionButton, Card, EmptyState, TabStrip, uiStyles } from '@/components/ui/DragonUI';
@@ -51,9 +52,10 @@ export function Journal() {
 	const [view, setView] = useState<'journal' | 'table'>('journal');
 	const [limit, setLimit] = useState(7);
 	const visible = sessions.slice(0, limit);
-	if (!sessions.length) return <EmptyState icon="book" title="Your journal" description="Check in or check out on Earth to save your first entry." />;
+	if (!sessions.length) return <><WorldHistory /><EmptyState icon="book" title="Your journal" description="Check in or check out on Earth to save your first entry." /></>;
 	return (
 		<>
+			<WorldHistory />
 			<TabStrip tabs={[{ id: 'journal', label: 'Entries' }, { id: 'table', label: 'Compare days' }]} value={view} onChange={setView} />
 			{view === 'journal' ?
 				visible.map(session => <Entry key={session.id} session={session} />)

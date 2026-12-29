@@ -34,17 +34,17 @@ export const missingPurchaseCosts = (costs: PurchaseCosts, resources: ResourceAm
 		return [`Need ${formatDecimal(amount.minus(current))} more ${resourceNames[resource] ?? resource}`];
 	});
 
-export function LairPurchaseButton({ label, compact = false, disabled = false, missing, onPress }: { label: string; compact?: boolean; disabled?: boolean; missing: readonly string[]; onPress: () => boolean }) {
+export function LairPurchaseButton({ label, itemName, compact = false, disabled = false, missing, onPress }: { label: string; itemName?: string; compact?: boolean; disabled?: boolean; missing: readonly string[]; onPress: () => boolean }) {
 	const [visible, setVisible] = useState(false);
 	const reason = missing.length ? missing : ['This purchase is not available right now.'];
 	return (
 		<>
-			<ActionButton cue="purchase" compact={compact} label={label} disabled={disabled} onDisabledPress={() => setVisible(true)} onPress={onPress} />
+			<ActionButton accessibilityLabel={itemName ? label + ', ' + itemName : label} cue="purchase" compact={compact} label={label} disabled={disabled} onDisabledPress={() => setVisible(true)} onPress={onPress} />
 			<Modal visible={visible} transparent animationType="fade" onRequestClose={() => setVisible(false)}>
 				<CuePressable style={styles.scrim} onPress={() => setVisible(false)}>
 					<CuePressable cue={false} style={styles.dialog} onPress={event => event.stopPropagation()}>
 						<Text style={styles.title}>Cannot purchase yet</Text>
-						<Text style={uiStyles.muted}>You need the following before this purchase is available:</Text>
+						<Text style={uiStyles.muted}>{itemName || 'Purchase requirements'}</Text>
 						<View style={styles.requirements}>
 							{reason.map(requirement => <Text key={requirement} style={styles.requirement}>• {requirement}</Text>)}
 						</View>
@@ -58,7 +58,7 @@ export function LairPurchaseButton({ label, compact = false, disabled = false, m
 
 const styles = StyleSheet.create({
 	scrim: { flex: 1, backgroundColor: '#050308E8', justifyContent: 'center', padding: space.lg },
-	dialog: { backgroundColor: colors.canvasRaised, borderColor: colors.lineStrong, borderWidth: 1, borderRadius: radius.large, padding: space.lg, gap: space.md },
+	dialog: { backgroundColor: colors.canvasRaised, borderColor: colors.lineStrong, borderWidth: 1, borderRadius: radius.large, width: '100%', maxWidth: 440, alignSelf: 'center', padding: space.lg, gap: space.md },
 	title: { color: colors.ink, fontFamily: appFonts.bold, fontSize: 19 },
 	requirements: { gap: space.xs },
 	requirement: { color: colors.gold, fontFamily: appFonts.semibold, fontSize: 13, lineHeight: 19 },

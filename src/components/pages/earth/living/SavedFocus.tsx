@@ -6,7 +6,6 @@ import { ActionButton, uiStyles } from '@/components/ui/DragonUI';
 import { useCompanionName } from '@/components/pages/lair/companion/useCompanion';
 import { savedLine } from '@/components/pages/lair/companion/voice';
 import { Text, View } from 'react-native';
-import { LivingEarth } from './LivingEarth';
 import { lights, nextStep } from './week';
 
 export function SavedFocus() {
@@ -30,6 +29,5 @@ export function SavedFocus() {
 		{unfinished && !unfinished.subgoals.some(step => !step.completedAt) &&
 			<ActionButton compact tone="quiet" label={'Complete ' + unfinished.title} onPress={() => goals.completeGoal(unfinished.id)} />}
 		{visible && landmark && <Text style={uiStyles.muted}>{landmark.name} lit up on Earth.</Text>}
-		<LivingEarth />
 	</View>;
 }
