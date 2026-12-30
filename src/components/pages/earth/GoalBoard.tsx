@@ -33,7 +33,7 @@ const scheduleLabel = (habit: HabitGoal) => habit.repeat === 'custom'
 
 export function GoalBoard({ completed, onReview }: { completed: boolean; onReview?: () => void }) {
 	const store = useProductivityStore(state => state.goals);
-	const priority = useProductivityStore(state => state.surveys.activeSession.checkIn?.priorityGoalId);
+	const priority = useProductivityStore(state => state.surveys.activeSession.checkIn ? state.surveys.activeSession.checkIn.priorityGoalId : state.surveys.activeSession.suggestedGoalId);
 	const [draft, setDraft] = useState('');
 	const customCategories = useProductivityStore(state => state.surveyPreferences.customGoalCategories);
 	const mode = useWorldStore(state => state.optionsStore.gameMode);

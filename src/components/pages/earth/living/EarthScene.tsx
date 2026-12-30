@@ -1,3 +1,4 @@
+import { ResourceTotal } from '@/components/ui/TapReward';
 import { useEffect, useState } from 'react';
 import { Platform, StyleSheet, Text, View } from 'react-native';
 import { ShellIcon } from '@/components/app-shell/ShellIcon';
@@ -46,6 +47,7 @@ export function EarthOrbit({ unlocked, size, lockedIn }: { unlocked: boolean; si
 		: latest.name + ' online  ·  ' + count + (count === 1 ? ' session' : ' sessions');
 	if (minimal && lockedIn) return null;
 	return <View style={styles.stage}>
+		{!lockedIn && <ResourceTotal resource="population" />}
 		<View style={styles.orbit}>
 			{!minimal && <>
 				<View pointerEvents="none" style={[styles.ring, { width: size + 14, height: size + 14 }]} />

@@ -1,10 +1,11 @@
+import { launchFocus } from '@/features/focus/launch';
+import { CarryForward } from './CarryForward';
 import { ShellIcon } from '@/components/app-shell/ShellIcon';
 import { PillarPicker } from '@/components/pages/earth/FocusPlan';
 import { GoalEditorModal, type EditorTarget } from '@/components/pages/earth/GoalEditorModal';
 import { focusTime } from '@/components/pages/earth/living/week';
 import { plannerSection, rankGoals, shiftDate } from '@/components/pages/earth/planner';
 import { CuePressable } from '@/components/ui/CuePressable';
-import { confirmAction } from '@/components/ui/confirmAction';
 import { ActionButton, uiStyles } from '@/components/ui/DragonUI';
 import { SurveyArtwork } from './SurveyArtwork';
 import { useMinimalArtwork } from '@/components/ui/Scenery';
@@ -19,8 +20,8 @@ import { useWorldStore } from '@/store/store-world/_useWorldStore';
 import { useAppStore } from '@/store/useAppStore';
 import type { GoalArchetype } from '@/types/goals.types';
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useRef, useState } from 'react';
-import { BackHandler, Keyboard, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AppState, BackHandler, Keyboard, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { QuickMood } from './QuickMood';
 import { CompletedGoals, SurveyGoals } from './SurveyGoals';
@@ -60,28 +61,40 @@ export function SurveyPage({ kind }: { kind: SurveyKind }) {
 }
 
 function SurveyForm({ kind }: { kind: SurveyKind }) {
-	const { activeSession, checkOutCompleted, archived, getQuote, getAdvice } = useProductivityStore(state => state.surveys);
+	const { activeSession, checkOutCompleted, archived, getQuote, getAdvice, saveDraft } = useProductivityStore(state => state.surveys);
 	const goals = useProductivityStore(state => state.goals);
-	const { pinnedGoalIds, dailyFocusDate, dailyFocusedSeconds } = useProductivityStore(state => state.pomodoro);
+	const pinnedGoalIds = useProductivityStore(state => state.pomodoro.pinnedGoalIds);
+	const dailyFocusDate = useProductivityStore(state => state.pomodoro.dailyFocusDate);
+	const dailyFocusedSeconds = useProductivityStore(state => state.pomodoro.dailyFocusedSeconds);
+	const available = useProductivityStore(state => state.pomodoro.status === 'idle');
+	const minutes = useProductivityStore(state => state.pomodoro.preferredMinutes);
 	const preferences = useProductivityStore(state => state.surveyPreferences);
 	const lockedIn = useWorldStore(state => state.optionsStore.gameMode === 'lock-in');
+	const compact = useWindowDimensions().width < 360;
 	const minimal = useMinimalArtwork();
 	const scenery = useAppStore(state => state.showScenery) && !minimal && !lockedIn;
 	const morning = kind === 'check-in';
 	const previous = checkOutCompleted ? undefined : activeSession.checkIn;
 	const initial = morning ? previous : undefined;
+	const [resume] = useState(() => useProductivityStore.getState().surveys.drafts[kind]);
+	const [initialPriority] = useState(() => {
+		const active = [...goals.incompleteTasks, ...goals.incompleteHabits];
+		const source = previous ? [previous.priorityGoalId] : [activeSession.suggestedGoalId, ...pinnedGoalIds];
+		return source.find(id => active.some(goal => goal.id === id));
+	});
+	const [carry, setCarry] = useState(() => goals.incompleteTasks.find(goal => goal.id === resume?.carry)?.id);
 	const [extras, setExtras] = useState(preferences.guidedByDefault);
 	const [anchor, setAnchor] = useState<SurveyQuestionId>();
-	const [mood, setMood] = useState(initial?.mood ?? '');
-	const [reflection, setReflection] = useState(initial?.reflection ?? '');
-	const [priority, setPriority] = useState(previous?.priorityGoalId);
-	const [newTask, setNewTask] = useState('');
-	const [prioritizeNewTask, setPrioritizeNewTask] = useState(true);
-	const [pillar, setPillar] = useState<GoalArchetype>();
+	const [mood, setMood] = useState(resume?.mood ?? initial?.mood ?? '');
+	const [reflection, setReflection] = useState(resume?.reflection ?? initial?.reflection ?? '');
+	const [priority, setPriority] = useState(() => resume ? [...goals.incompleteTasks, ...goals.incompleteHabits].find(goal => goal.id === resume.priority)?.id : initialPriority);
+	const [newTask, setNewTask] = useState(resume?.newTask ?? '');
+	const [prioritizeNewTask, setPrioritizeNewTask] = useState(resume?.prioritizeNewTask ?? true);
+	const [pillar, setPillar] = useState<GoalArchetype | undefined>(resume?.pillar);
 	const [editor, setEditor] = useState<EditorTarget>();
-	const [goalsAdded, setGoalsAdded] = useState(0);
-	const [completed, setCompleted] = useState<string[]>([]);
-	const [undoIds, setUndoIds] = useState<string[]>([]);
+	const [goalsAdded, setGoalsAdded] = useState(resume?.goalsAdded ?? 0);
+	const [completed, setCompleted] = useState<string[]>(() => resume?.completed.filter(id => [...goals.incompleteTasks, ...goals.incompleteHabits].some(goal => goal.id === id)) ?? []);
+	const [undoIds, setUndoIds] = useState<string[]>(() => resume?.undoIds.filter(id => goals.completed.some(goal => goal.id === id)) ?? []);
 	const [writing, setWriting] = useState(false);
 	const [error, setError] = useState('');
 	const saving = useRef(false);
@@ -97,7 +110,7 @@ function SurveyForm({ kind }: { kind: SurveyKind }) {
 	const note = morning ? !previous && archived[0]?.date === localDay(shiftDate(now, -1)) && archived[0].checkOut?.reflection : previous?.reflection;
 	const today = rankGoals([...goals.incompleteTasks, ...goals.incompleteHabits], pinnedGoalIds, now)
 		.filter(goal => plannerSection(goal, now) !== 'Upcoming' || priority === goal.id || completed.includes(goal.id));
-	const suggested = today.find(goal => goal.id === previous?.priorityGoalId);
+	const suggested = today.find(goal => goal.id === initialPriority);
 	const choices = suggested ? [suggested, ...today.filter(goal => goal !== suggested)] : today;
 	const pending = morning ? [] : goals.completed.filter(goal => goal.type !== 'special-habit');
 	const finished = morning ? [] : goals.archived.filter(goal => goal.type !== 'special-habit' && goal.completedAt && localDay(new Date(goal.completedAt)) === day);
@@ -110,38 +123,54 @@ function SurveyForm({ kind }: { kind: SurveyKind }) {
 	const last = index === steps.length - 1;
 	const guided = preferences.layout === 'guided';
 	const reviewing = questions.includes('review-goals') || (!preferences.enabledQuestions['review-goals'] && first);
-	const title = guided && questions.includes('journal') ? 'Leave a note'
+	const title = guided && questions.includes('mood') ? 'Your mood'
+		: guided && questions.includes('journal') ? 'Leave a note'
 		: guided && questions.some(id => id === 'create-habit' || id === 'create-task' || id === 'review-goals')
 			? morning ? 'Plan your day' : 'Review your goals'
-			: morning ? previous ? 'Update your plan' : 'Start your day' : 'Today in review';
+			: morning ? previous ? 'Update your plan' : 'Today’s priority' : 'Today in review';
 	const previousStep = !first ? stepAnchor(steps[index - 1]) : undefined;
 	const changeStep = useCallback((question?: SurveyQuestionId) => {
 		Keyboard.dismiss();
 		setAnchor(question);
 	}, []);
 	const dirty = mood !== (initial?.mood ?? '') || reflection !== (initial?.reflection ?? '') ||
-		priority !== previous?.priorityGoalId || !!newTask.trim() || completed.length > 0 || undoIds.length > 0;
-	const exit = useCallback(() => {
-		if (!dirty) return closeSurvey();
-		confirmAction('Discard your answers?', 'Goals already saved in the editor will stay in your list.', [
-			{ text: 'Keep editing', style: 'cancel' },
-			{ text: 'Discard', style: 'destructive', onPress: closeSurvey },
-		]);
-	}, [dirty]);
+		priority !== initialPriority || !!newTask.trim() || completed.length > 0 || undoIds.length > 0 || !!carry || goalsAdded > 0;
+	const draft = useMemo(() => dirty ? { mood, reflection, priority, newTask, prioritizeNewTask, pillar, completed, undoIds, carry, goalsAdded } : undefined,
+		[dirty, mood, reflection, priority, newTask, prioritizeNewTask, pillar, completed, undoIds, carry, goalsAdded]);
+	const keepDraft = useCallback(() => {
+		if (!saving.current) saveDraft(activeSession.id, kind, draft);
+	}, [activeSession.id, draft, kind, saveDraft]);
+	useEffect(() => {
+		const timeout = setTimeout(keepDraft, 400);
+		return () => clearTimeout(timeout);
+	}, [keepDraft]);
+	useEffect(() => {
+		const subscription = AppState.addEventListener('change', state => {
+			if (state !== 'active') keepDraft();
+		});
+		return () => subscription.remove();
+	}, [keepDraft]);
+	const exit = useCallback(() => { keepDraft(); closeSurvey(); }, [keepDraft]);
 	useSurveyBack(previousStep, changeStep, exit);
 	const seconds = dailyFocusDate === day ? dailyFocusedSeconds : 0;
 	const count = finished.length + completed.length + pending.filter(goal => !undoIds.includes(goal.id) && goal.completedAt && localDay(new Date(goal.completedAt)) === day).length;
 	const collect = !morning && !lockedIn && (completed.length > 0 || goals.pendingHarvestIds.some(id => !undoIds.includes(id)));
 	const newPriority = !!newTask.trim() && prioritizeNewTask;
 	const label = morning ? previous ? 'Save changes' : 'Check in' : collect ? 'Check out & collect' : 'Check out';
-	const save = () => {
+	const save = (focus = false) => {
 		if (saving.current) return;
 		saving.current = true;
 		const warning = submitSurvey({
 			kind, sessionId: activeSession.id, mood, reflection, newTask, pillar, goalsAdded,
-			priorityGoalId: priority, prioritizeNewTask, completedIds: completed, undoIds,
+			priorityGoalId: priority, prioritizeNewTask, completedIds: completed, undoIds, carry,
 		});
-		if (!warning) return closeSurvey();
+		if (!warning) {
+			if (focus && morning) {
+				const id = useProductivityStore.getState().surveys.activeSession.checkIn?.priorityGoalId;
+				if (launchFocus({ goalIds: id ? [id] : [], replace: true })) return;
+			}
+			return closeSurvey();
+		}
 		saving.current = false;
 		const target = morning ? 'create-task' : 'review-goals';
 		if (steps.some(step => step.includes(target))) changeStep(target);
@@ -153,6 +182,7 @@ function SurveyForm({ kind }: { kind: SurveyKind }) {
 			setPriority(!newPriority && priority === id ? undefined : id);
 			setPrioritizeNewTask(false);
 		} else {
+			if (carry === id) setCarry(undefined);
 			setCompleted(current => toggle(current, id));
 		}
 	};
@@ -165,7 +195,7 @@ function SurveyForm({ kind }: { kind: SurveyKind }) {
 
 	return <KeyboardAvoidingView style={styles.shell} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
 		<View style={styles.bar}>
-			<CuePressable accessibilityRole="button" accessibilityLabel="Exit survey" onPress={exit} style={styles.touch}>
+			<CuePressable accessibilityRole="button" accessibilityLabel={dirty ? "Save draft and close" : "Exit survey"} onPress={exit} style={styles.touch}>
 				<ShellIcon name="close" size={20} color={colors.ink} />
 			</CuePressable>
 			<Text style={styles.barTitle}>{morning ? 'Check-in' : 'Check-out'}</Text>
@@ -176,16 +206,16 @@ function SurveyForm({ kind }: { kind: SurveyKind }) {
 			</CuePressable>
 		</View>
 		<ScrollView key={index} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
-			<View style={styles.intro}>
+			<View style={[styles.intro, compact && styles.compactIntro]}>
 				{scenery && <SurveyArtwork morning={morning} />}
 				<View style={[styles.date, scenery && styles.copy]}>
 					<ShellIcon name={morning ? 'sun' : 'moon'} color={colors.gold} size={19} />
 					<Text style={styles.dateText}>{now.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })}</Text>
 				</View>
-				<Text accessibilityRole="header" style={[styles.title, scenery && styles.copy]}>{title}</Text>
+				<Text accessibilityRole="header" style={[styles.title, scenery && styles.copy, compact && styles.compactTitle]}>{title}</Text>
 				<Text style={[uiStyles.muted, scenery && styles.caption]}>{morning
 					? questions.includes('create-task') || (questions.includes('review-goals') && choices.length)
-						? 'Choose a priority for Focus or leave it open.' : 'Every answer is optional.'
+						? initialPriority && initialPriority === activeSession.suggestedGoalId && !previous ? 'Carry on from yesterday or choose a new priority.' : 'Pick one task or start with open focus.' : 'Every answer is optional.'
 					: focusTime(seconds) + ' focused  ·  ' + count + (count === 1 ? ' goal done' : ' goals done') + '  ·  All answers optional'}</Text>
 				{steps.length > 1 && <View style={styles.track} accessibilityRole="progressbar" accessibilityLabel={`Survey progress, step ${index + 1} of ${steps.length}`}
 					accessibilityValue={{ min: 0, now: index + 1, max: steps.length }}>
@@ -193,18 +223,25 @@ function SurveyForm({ kind }: { kind: SurveyKind }) {
 					{steps.map((step, i) => <View key={stepAnchor(step)} style={[styles.segment, i <= index && styles.lit]} />)}
 				</View>}
 			</View>
+			{morning && first && suggested?.type === 'task' && suggested.nextFocusNote && <View style={styles.note}>
+				<Text style={styles.action}>Pick up where you left off</Text>
+				<Text style={uiStyles.body}>{suggested.title} · {suggested.nextFocusNote}</Text>
+			</View>}
 			{first && preferences.quotePosition === 'start' && quoteList}
 			{!morning && reviewing && <CompletedGoals goals={review} undoIds={undoIds}
 				onToggle={id => { setError(''); setUndoIds(current => toggle(current, id)); }} />}
 			{questions.map(question => {
 				switch (question) {
 					case 'mood':
-						return <QuickMood key={question} emotions={preferences.emotions} mood={mood} onChange={setMood} />;
+						return <View key={question} style={styles.group}>
+							<QuickMood emotions={preferences.emotions} mood={mood} onChange={setMood} />
+							{!!mood && !lockedIn && !archived.length && !previous?.mood && <Text style={uiStyles.muted}>Saving your mood adds it to the Journal and can calm your dragon’s Fury.</Text>}
+						</View>;
 					case 'create-task':
 						return <View key={question} style={styles.group}>
 							<View style={styles.inputRow}>
 								<ShellIcon name="edit" color={colors.muted} size={19} />
-								<TextInput accessibilityLabel="New priority task" value={newTask} placeholder="Add a task for today"
+								<TextInput accessibilityLabel="New priority task" value={newTask} placeholder="What comes first today?"
 									style={[styles.field, styles.entry]} placeholderTextColor={colors.muted} maxLength={100} returnKeyType="done"
 									onChangeText={text => {
 										if (!newTask.trim()) setPrioritizeNewTask(true);
@@ -218,7 +255,7 @@ function SurveyForm({ kind }: { kind: SurveyKind }) {
 									<ShellIcon name={prioritizeNewTask ? 'check' : 'add'} color={colors.gold} size={16} />
 									<Text style={styles.action}>Make this my Focus priority</Text>
 								</CuePressable>
-								<PillarPicker value={pillar ?? 'personal'} onChange={setPillar} />
+								<PillarPicker value={pillar} onChange={setPillar} onClear={() => setPillar(undefined)} />
 							</>}
 							{extras && <ActionButton compact tone="quiet" label="Add a separate task" onPress={() => setEditor({ kind: 'create', type: 'task' })} />}
 						</View>;
@@ -251,15 +288,20 @@ function SurveyForm({ kind }: { kind: SurveyKind }) {
 						</View>;
 				}
 			})}
+			{!morning && questions.includes('review-goals') && <CarryForward tasks={choices.filter(goal => goal.type === 'task' && !completed.includes(goal.id))}
+				selected={carry} onChange={setCarry} />}
 			{last && preferences.quotePosition === 'end' && quoteList}
 		</ScrollView>
 		<View style={styles.footer}>
+			{dirty && <Text style={styles.collect}>Close to keep your draft until midnight.</Text>}
+			{last && morning && available && !lockedIn && (newPriority || priority) && <ActionButton tone="secondary" icon="play"
+				label={'Save & focus · ' + minutes + ' min'} onPress={() => save(true)} />}
 			{!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
 			{last && collect && <Text style={styles.collect}>Collects all pending rewards and makes completions final.</Text>}
 			<View style={uiStyles.row}>
 				{previousStep && <ActionButton label="Back" tone="quiet" icon="left" onPress={() => changeStep(previousStep)} />}
 				<View style={styles.primary}>
-					{last ? <ActionButton label={label} cue="select" onPress={save} />
+					{last ? <ActionButton label={label} cue="select" onPress={() => save()} />
 						: <ActionButton label="Next" onPress={() => changeStep(stepAnchor(steps[index + 1]))} />}
 				</View>
 			</View>
@@ -283,6 +325,8 @@ const styles = StyleSheet.create({
 	action: { color: colors.gold, fontFamily: appFonts.medium, fontSize: 13 },
 	content: { paddingHorizontal: space.lg, paddingBottom: space.xl, gap: space.lg },
 	intro: { overflow: 'hidden', backgroundColor: colors.canvasRaised, gap: space.xs, marginHorizontal: -space.lg, padding: space.lg },
+	compactIntro: { paddingVertical: space.md },
+	compactTitle: { width: '76%', fontSize: 22, textShadowRadius: 4, textShadowColor: colors.canvas },
 	copy: { width: '66%' },
 	caption: { marginTop: space.sm, color: colors.ink, textShadowColor: '#090710', textShadowRadius: 4 },
 	date: { flexDirection: 'row', alignItems: 'center', gap: space.sm },

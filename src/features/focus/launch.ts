@@ -8,11 +8,12 @@ type Launch = {
 	mode?: Exclude<FocusSessionMode, 'break'>;
 	pillar?: GoalArchetype;
 	wallCountdown?: boolean;
+	replace?: boolean;
 	beforeOpen?: () => void;
 };
 
 /** Every shortcut uses the duration shown in Focus and resumes a running session. */
-export function launchFocus({ goalIds, pillar, mode = 'pomodoro', wallCountdown = false, beforeOpen }: Launch) {
+export function launchFocus({ goalIds, pillar, mode = 'pomodoro', wallCountdown = false, replace = false, beforeOpen }: Launch) {
 	const timer = useProductivityStore.getState().pomodoro;
 	if (timer.status !== 'idle') {
 		beforeOpen?.();
@@ -24,6 +25,8 @@ export function launchFocus({ goalIds, pillar, mode = 'pomodoro', wallCountdown 
 		: timer.startCountdown(timer.preferredMinutes, mode, goalIds, pillar);
 	if (!started) return false;
 	beforeOpen?.();
-	router.push({ pathname: '/focus-session', params: { mode, wallCountdown: String(wallCountdown) } });
+	const route = { pathname: '/focus-session' as const, params: { mode, wallCountdown: String(wallCountdown) } };
+	if (replace) router.replace(route);
+	else router.push(route);
 	return true;
 }

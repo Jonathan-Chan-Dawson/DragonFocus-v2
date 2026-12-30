@@ -1,11 +1,12 @@
+import { ResourceTotal, TapGain, useTapReward } from '@/components/ui/TapReward';
 import { router } from 'expo-router';
-import { memo, useEffect, useState } from 'react';
+import { memo, useCallback } from 'react';
 import { Platform, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSequence, withSpring, withTiming } from 'react-native-reanimated';
 import { ShellIcon } from '@/components/app-shell/ShellIcon';
 import { focusTime } from '@/components/pages/earth/living/week';
 import { CuePressable } from '@/components/ui/CuePressable';
-import { ProgressBar, SectionTitle, uiStyles } from '@/components/ui/DragonUI';
+import { ActionButton, ProgressBar, SectionTitle, uiStyles } from '@/components/ui/DragonUI';
 import { displayFuryStage } from '@/components/ui/fury-display';
 import { DragonSprite, Scenery } from '@/components/ui/Scenery';
 import { appFonts, dragonTheme } from '@/constants/dragon-theme';
@@ -14,6 +15,7 @@ import { DRAGON_CLICKERS } from '@/data/production-data';
 import { MILESTONES, worldMilestone } from '@/data/world-data/milestones';
 import { useProductivityStore } from '@/store/store-productivity/_useProductivityStore';
 import { localDay } from '@/store/store-productivity/focus-history';
+import { useProductionStore } from '@/store/store-production/_useProductionStore';
 import { useWorldStore } from '@/store/store-world/_useWorldStore';
 import { useAppStore } from '@/store/useAppStore';
 import { formatDecimal } from '@/utils/decimal';
@@ -45,41 +47,33 @@ function DragonStage({ focused, showFury }: { focused: number; showFury: boolean
 	const pulse = useSharedValue(1);
 	const pose = useAnimatedStyle(() => ({ transform: [{ scale: tap.get() }] }));
 	const ring = useAnimatedStyle(() => ({ opacity: 1 - pulse.get(), transform: [{ scale: 0.65 + pulse.get() * 0.65 }] }));
-	const [readout, setReadout] = useState<{ reward: ReturnType<typeof clickDragon>; expires: number }>();
-	const reward = readout?.reward;
-	const line = useNexusLine(stageId, focused, !!reward);
-	useEffect(() => {
-		if (!readout) return;
-		const timer = setTimeout(() => setReadout(undefined), Math.max(0, readout.expires - Date.now()));
-		return () => clearTimeout(timer);
-	}, [readout]);
-
-	function gather() {
-		const result = clickDragon();
-		if (!result) return false;
-		setReadout({ reward: result, expires: Date.now() + 2000 });
+	const animate = useCallback(() => {
 		if (!reduced) {
 			tap.set(withSequence(withTiming(0.94, { duration: 70 }), withSpring(1, { damping: 10, stiffness: 260 })));
 			pulse.set(0);
 			pulse.set(withTiming(1, { duration: 580 }));
 		}
-	}
+	}, [pulse, reduced, tap]);
+	const { total: reward, gather } = useTapReward(animate);
+	const line = useNexusLine(stageId, focused, !!reward);
 
-	return <CuePressable cue="gather" accessibilityRole="button" onPress={gather}
+	return <CuePressable cue={false} accessibilityRole="button" onPress={() => gather(clickDragon)}
 		accessibilityLabel={'Gather Energy from ' + name + ', ' + stage.label + '. ' + (line ?? '')}
-		accessibilityValue={reward ? { text: '+' + formatDecimal(reward.energy) + ' Energy' } : undefined}
+		accessibilityValue={reward ? { text: '+' + formatDecimal(reward.gain) + ' Energy' } : undefined}
 		style={styles.stage}>
 		{!minimal && <Backdrop />}
 		<View pointerEvents="none" style={styles.shade} />
 		<View pointerEvents="none" style={styles.identity}>
 			<Text style={styles.name} numberOfLines={1} adjustsFontSizeToFit>{name}</Text>
 			<Text style={styles.meta}>{stage.label}</Text>
+			<ResourceTotal resource="energy" />
 		</View>
 		<View pointerEvents="none" style={[styles.art, { height: size, width: size }]}>
 			{!minimal && <>
 				<View style={[styles.glow, { backgroundColor: glow, boxShadow: '0 0 45px 24px ' + glow }]} />
 				<Animated.View style={[styles.ring, { borderColor: glow }, ring]} />
 			</>}
+			<TapGain total={reward} energy />
 			<Animated.View style={pose}>
 				{minimal ? <ShellIcon name="lair" size={88} color={colors.gold} /> : <Sprite stage={stageId} size={size} />}
 			</Animated.View>
@@ -87,9 +81,9 @@ function DragonStage({ focused, showFury }: { focused: number; showFury: boolean
 		<View pointerEvents="none" style={styles.caption}>
 			{line && <Text style={styles.quote}>“{line}”</Text>}
 			<View style={styles.row}>
-				<ShellIcon name={reward ? 'energy' : 'tap'} size={15} color={colors.gold} />
+				<ShellIcon name={reward && showFury ? 'energy' : 'tap'} size={15} color={colors.gold} />
 				<Text accessibilityLiveRegion="polite" style={styles.hint}>
-					{reward ? '+' + formatDecimal(reward.energy) + ' Energy' + (showFury ? '   ·   +' + formatFury(Number(reward.fury)) + ' Fury' : '') : 'Tap to gather Energy'}
+					{reward && showFury ? '+' + formatFury(reward.fury.toNumber()) + ' Fury' : 'Tap to gather Energy'}
 				</Text>
 			</View>
 		</View>
@@ -137,6 +131,9 @@ export function Nexus() {
 	const spawned = useWorldStore(state => state.dragonStore.dragonSpawned);
 	const milestone = useWorldStore(worldMilestone);
 	const unlocked = milestone >= 0.25;
+	const needsPanel = useProductionStore(state => !state.levels['solar-panel'] && !state.producerStore.bestLevels['solar-panel']);
+	const panelPrice = useProductionStore(state => needsPanel && unlocked ? state.getCosts('solar-panel').energy?.toString() : undefined);
+	const firstPanel = useWorldStore(state => !!panelPrice && state.resourceStore.resources.energy.gte(panelPrice) && state.resourceStore.totalAllTime.energy.lt(1000));
 	return <>
 		<View style={styles.frame}>
 			<DragonStage focused={focused} showFury={unlocked && showFury} />
@@ -145,6 +142,7 @@ export function Nexus() {
 				{unlocked && showFury && <Fury />}
 			</View>}
 		</View>
+		{firstPanel && <ActionButton tone="secondary" icon="energy" label={'View Solar Panel · ' + formatDecimal(panelPrice ?? 0) + ' Energy'} onPress={() => router.setParams({ tab: 'production', view: 'producers' })} />}
 		{unlocked && <>
 			<SectionTitle title="Dragon upgrades" detail="Tap upgrades survive resets." />
 			<ClickerList items={DRAGON_CLICKERS} />

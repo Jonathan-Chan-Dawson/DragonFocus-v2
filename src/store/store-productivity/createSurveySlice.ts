@@ -2,7 +2,7 @@ import { FUN_FACTS } from '@/data/productivity-data/funFact';
 import { isFuryPaused, isHardMode } from '@/data/calculations/formula-resources';
 import { GOAL_SUGGESTIONS, type GoalSuggestion } from '@/data/productivity-data/goalSuggestion';
 import { QUOTES } from '@/data/productivity-data/quotes';
-import type { GoalType } from '@/types/goals.types';
+import type { GoalArchetype, GoalType } from '@/types/goals.types';
 import { useProductionStore } from '../store-production/_useProductionStore';
 import { useWorldStore } from '../store-world/_useWorldStore';
 import { useStatsStore } from '../useStatsStore';
@@ -42,7 +42,22 @@ export interface SurveyRewardSummary {
 	furyReduction: string;
 }
 
+/** Unsaved responses are separate from Journal entries and expire at local midnight. */
+export interface RitualDraft {
+	mood: string;
+	reflection: string;
+	priority?: string;
+	newTask: string;
+	prioritizeNewTask: boolean;
+	pillar?: GoalArchetype;
+	completed: string[];
+	undoIds: string[];
+	goalsAdded: number;
+	carry?: string;
+}
+
 export interface SurveySession {
+	suggestedGoalId?: string;
 	id: string;
 	date: string;
 	dateBasis?: 'local';
@@ -51,6 +66,8 @@ export interface SurveySession {
 }
 
 export interface SurveyStoreState {
+	drafts: Partial<Record<SurveyKind, RitualDraft>>;
+	saveDraft: (sessionId: string, kind: SurveyKind, draft?: RitualDraft) => void;
 	checkInCompleted: boolean;
 	checkOutCompleted: boolean;
 	checkOutAvailable: boolean;
@@ -84,13 +101,14 @@ const checkedOutOn = (state: SurveyStoreState, date: string) => {
 	return state.checkOutCompleted || (latest?.checkOut && sessionDay(latest) === date);
 };
 
-const initialState = (date = localDay(new Date())) => ({
+const initialState = (date = localDay(new Date()), suggestedGoalId?: string) => ({
+	drafts: {},
 	checkInCompleted: false,
 	checkOutCompleted: false,
 	checkOutAvailable: false,
 	checkInStreak: 0,
 	checkOutStreak: 0,
-	activeSession: newSession(date),
+	activeSession: { ...newSession(date), suggestedGoalId },
 	archived: [] as SurveySession[],
 });
 
@@ -100,6 +118,11 @@ export const createSurveySlice: ProductivitySlice<'surveys'> = (set, get) => {
 	return {
 		surveys: {
 			...initialState(),
+			saveDraft: (sessionId, kind, draft) => {
+				const state = getSlice();
+				if (state.activeSession.id !== sessionId || state.checkOutCompleted || (!draft && !state.drafts[kind])) return;
+				setSlice({ drafts: { ...state.drafts, [kind]: draft } });
+			},
 			completeCheckIn: response => {
 				const now = new Date();
 				getSlice().resetDaily(now);
@@ -127,6 +150,7 @@ export const createSurveySlice: ProductivitySlice<'surveys'> = (set, get) => {
 					completedAt,
 				};
 				setSlice(state => ({
+					drafts: { ...state.drafts, 'check-in': undefined },
 					checkInCompleted: true,
 					checkOutCompleted: false,
 					checkOutAvailable: true,
@@ -149,9 +173,10 @@ export const createSurveySlice: ProductivitySlice<'surveys'> = (set, get) => {
 				setSlice(state => {
 					const completedSession: SurveySession = {
 						...state.activeSession,
-						checkOut: { mood, goalsAdded: 0, goalsHarvested: response?.goalsHarvested ?? state.activeSession.checkOut?.goalsHarvested ?? 0, reflection: response?.reflection, rewards: response?.rewards, completedAt },
+						checkOut: { mood, priorityGoalId: response?.priorityGoalId, goalsAdded: 0, goalsHarvested: response?.goalsHarvested ?? state.activeSession.checkOut?.goalsHarvested ?? 0, reflection: response?.reflection, rewards: response?.rewards, completedAt },
 					};
 					return {
+						drafts: {},
 						checkOutCompleted: true,
 						checkOutAvailable: false,
 						checkOutStreak: checkedOutOn(state, state.activeSession.date) ? state.checkOutStreak : state.checkOutStreak + 1,
@@ -173,7 +198,7 @@ export const createSurveySlice: ProductivitySlice<'surveys'> = (set, get) => {
 				}
 				const yesterday = localDay(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1));
 				setSlice({
-					...initialState(today),
+					...initialState(today, date === yesterday ? session.checkOut?.priorityGoalId : undefined),
 					checkInStreak: date === yesterday && state.checkInCompleted ? state.checkInStreak : 0,
 					checkOutStreak: date === yesterday && checkedOutOn(state, date) ? state.checkOutStreak : 0,
 					archived: state.checkInCompleted && !state.checkOutCompleted ? [session, ...state.archived] : state.archived,

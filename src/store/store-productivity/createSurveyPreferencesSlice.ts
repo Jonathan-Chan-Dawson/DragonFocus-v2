@@ -18,6 +18,7 @@ export const DEFAULT_ADVICE_CATEGORIES = ['focus', 'habits', 'growth', 'rest'] a
 
 export interface SurveyPreferencesStoreState {
 	layout: SurveyLayout;
+	startSimple: () => void;
 	setLayout: (layout: SurveyLayout) => void;
 	guidedByDefault: boolean;
 	setGuidedByDefault: (value: boolean) => void;
@@ -94,6 +95,10 @@ export const createSurveyPreferencesSlice: ProductivitySlice<'surveyPreferences'
 	return {
 		surveyPreferences: {
 			...initialState(),
+			startSimple: () => setSlice({
+				layout: 'scroll',
+				questionOrder: ['review-goals', 'create-task', 'create-habit', 'mood', 'journal', 'advice'],
+			}),
 			setLayout: layout => setSlice({ layout }),
 			setGuidedByDefault: guidedByDefault => setSlice({ guidedByDefault }),
 			setQuestionEnabled: (question, enabled) => setSlice(state => ({ enabledQuestions: { ...state.enabledQuestions, [question]: enabled } })),

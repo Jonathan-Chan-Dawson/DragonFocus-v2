@@ -13,7 +13,7 @@ export const TUTORIAL_CHAPTERS: readonly Chapter[] = [
 	{
 		id: 'start', icon: 'sun', label: 'First steps', title: 'Your first 50 Energy',
 		steps: [
-			['Pick one task', 'Choose a priority at check-in beneath Earth or go straight to Focus. Switch to a one-page survey in Settings → Surveys.'],
+			['Pick one task', 'Start a timer with or without a task. Or meet your dragon and tap the egg for Energy.'],
 			['Focus for five minutes', 'Start a timer and save your time. Each full minute earns 10 Energy until you reach 50.'],
 			['Build a Solar Panel', 'Open Lair → Production → Producers. Spend 10 Energy on a panel. Focus again and watch its Energy per second rise.'],
 		],
@@ -22,8 +22,8 @@ export const TUTORIAL_CHAPTERS: readonly Chapter[] = [
 	{
 		id: 'surveys', icon: 'check', label: 'Daily surveys', title: 'Bookend your day',
 		steps: [
-			['Check in', 'On Earth, choose a feeling and one priority. A check-in streak strengthens your Solar Panels.'],
-			['Check out', 'Review the day and save a note. A check-out streak powers Lunar Panels. Find past entries in Archives → Journal.'],
+			['Check in', 'Choose a task and start focus right from check-in. Your streak strengthens Solar Panels. Close a draft to resume it before midnight.'],
+			['Check out', 'Carry an unfinished task into tomorrow without moving its due date. Your streak powers Lunar Panels. Notes live in Archives → Journal.'],
 			['Make it shorter', 'In Settings → Daily surveys, turn off prompts or move them with the arrows. Choose Guided steps or One page.'],
 		],
 		detail: ['Can I add a feeling?', 'In Settings → Mood palette, name a feeling, pick its icon and add it. Pin up to five to the first row. Tap a selected mood again to clear it.'],

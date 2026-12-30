@@ -1,12 +1,20 @@
 # First visit and daily rituals
 
-Proposal only. The current app still requires check-in by default. This proposal keeps existing players’ settings, saves and commitments.
+## Implemented on dev
+
+- New Easy saves can meet Ember or start a 5, 15 or 25 minute focus session. Naming and adding a task are optional. Existing preferences and stricter commitments stay in place.
+- The Nexus shows Energy above the dragon and the Command Center shows Population above Earth. Taps share one rolling gain per target. During a burst the readout updates every 100 ms and pulses are at least 300 ms apart. The readout fades after 1.1 seconds of inactivity.
+- New Easy saves open a single-page survey with priorities first. Both survey layouts keep unfinished answers on this device until the local day changes. Only submission applies the survey. Separate tasks created in the full goal editor are saved immediately.
+- A morning priority can start a timer directly. The evening review can suggest an unfinished task for the next local day. It keeps the same task ID and due date. Checking out closes both drafts.
+- The design notes below describe the original proposal. Reminder dismissal, additional analytics and comparative user studies remain future work. The existing post-checkout cycle and rename rules are unchanged.
+
+## Original proposal
 
 ## Decision
 
 Let a new player enter the Nexus immediately. Offer a check-in once they have something worth saving. A player who explicitly chooses a daily commitment should still get the gate they requested.
 
-The [Command Center plan](https://docs.google.com/document/d/1fdTfDVOjQgUfM08HXTKSUiq9lqLq-mj4BUywXPil7Lo/edit?tab=t.1yezdzgkdsa2) calls both surveys optional. The [Settings plan](https://docs.google.com/document/d/1fdTfDVOjQgUfM08HXTKSUiq9lqLq-mj4BUywXPil7Lo/edit?tab=t.2yvlgyb59397) defaults the Hatchery gate on and requires both rituals for Hard and Hard+. The current Lair route applies the default gate to the entire Lair. In a fresh browser the invitation to explore led to a locked page and a naming prompt. Remove that contradiction for new Easy saves. Keep the explicit Hard, Hard+ and Lock-In rules.
+The [Command Center plan](https://docs.google.com/document/d/1fdTfDVOjQgUfM08HXTKSUiq9lqLq-mj4BUywXPil7Lo/edit?tab=t.1yezdzgkdsa2) calls both surveys optional. The [Settings plan](https://docs.google.com/document/d/1fdTfDVOjQgUfM08HXTKSUiq9lqLq-mj4BUywXPil7Lo/edit?tab=t.2yvlgyb59397) defaults the Hatchery gate on and requires both rituals for Hard and Hard+. The previous Lair route applied the default gate to the entire Lair. In a fresh browser the invitation to explore led to a locked page and a naming prompt. Remove that contradiction for new Easy saves. Keep the explicit Hard, Hard+ and Lock-In rules.
 
 ## Pass A · The first useful minute
 

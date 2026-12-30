@@ -58,6 +58,7 @@ interface SurveyDraft {
 	goalsAdded?: number;
 	completedIds?: string[];
 	undoIds?: string[];
+	carry?: string;
 }
 
 // Check the entire draft before committing the priority, completions or undos.
@@ -90,6 +91,9 @@ export function submitSurvey(draft: SurveyDraft): string | undefined {
 		if (!goal || !canUndoCompletion(goal, goals.scheduledHabits)) return 'A completion has changed. Please review your goals.';
 	}
 	const ids = [...new Set(draft.completedIds)];
+	const carry = draft.carry && !ids.includes(draft.carry)
+		? goals.incompleteTasks.find(task => task.id === draft.carry)?.id : undefined;
+	if (draft.carry && !carry) return 'That task changed. Choose another task for tomorrow.';
 	for (const id of ids) {
 		const goal = active.find(item => item.id === id);
 		if (!goal) return 'Your goals changed. Please review your selection.';
@@ -103,7 +107,7 @@ export function submitSurvey(draft: SurveyDraft): string | undefined {
 		if (!goals.completeGoal(id, now)) return useProductivityStore.getState().goals.lastWarning || 'Review your goals and try again.';
 	}
 	const rewards = collectRewards();
-	if (!surveys.completeCheckOut({ ...answers, goalsHarvested: rewards.length, rewards: rewardTotal(rewards) }, !required)) {
+	if (!surveys.completeCheckOut({ ...answers, priorityGoalId: carry, goalsHarvested: rewards.length, rewards: rewardTotal(rewards) }, !required)) {
 		return 'Please reopen check-out.';
 	}
 }

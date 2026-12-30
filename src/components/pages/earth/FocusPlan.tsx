@@ -39,7 +39,7 @@ export function useFocusPlan(initialPillar?: GoalArchetype) {
 	const pins = useProductivityStore(state => state.pomodoro.pinnedGoalIds);
 	const recent = useProductivityStore(state => state.pomodoro.focusHistory[0]);
 	const saved = useProductivityStore(state => !initialPillar && state.pomodoro.lastSessionReward);
-	const priorityId = useProductivityStore(state => state.surveys.activeSession.checkIn?.priorityGoalId);
+	const priorityId = useProductivityStore(state => state.surveys.activeSession.checkIn ? state.surveys.activeSession.checkIn.priorityGoalId : state.surveys.activeSession.suggestedGoalId);
 	const [selection, setSelection] = useState<{ id?: string; priorityId?: string }>({});
 	const choice = selection.priorityId === priorityId ? selection.id : undefined;
 	const [title, setTitle] = useState('');

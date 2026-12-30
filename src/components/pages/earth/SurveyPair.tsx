@@ -13,7 +13,7 @@ import { StyleSheet, Text, View } from 'react-native';
 const { colors, radius, space } = dragonTheme;
 
 export function SurveyPair({ review }: { review: () => void }) {
-	const { checkInCompleted, checkOutCompleted, checkOutAvailable } = useProductivityStore(state => state.surveys);
+	const { drafts, checkInCompleted, checkOutCompleted, checkOutAvailable } = useProductivityStore(state => state.surveys);
 	const hard = useWorldStore(state => isHardMode(state.optionsStore.gameMode));
 	const required = useAppStore(state => state.requireDailyCheckIn) || hard;
 	const locked = !checkOutCompleted && required && (!checkInCompleted || !checkOutAvailable);
@@ -24,8 +24,8 @@ export function SurveyPair({ review }: { review: () => void }) {
 			const morning = index === 0;
 			const done = morning ? checkInCompleted : checkOutCompleted;
 			const blocked = !morning && locked;
-			const status = blocked ? 'Check in first' : checkOutCompleted ? (done ? 'Saved · Review' : 'Skipped · Review')
-				: done ? 'Saved · Edit' : morning ? 'Plan your day' : 'Reflect on today';
+			const status = !blocked && drafts[morning ? 'check-in' : 'check-out'] ? 'Resume draft' : blocked ? 'Check in first' : checkOutCompleted ? (done ? 'Saved · Review' : 'Skipped · Review')
+				: done ? 'Saved · Edit' : morning ? 'Pick a priority' : 'Review your day';
 			const color = done ? colors.green : blocked ? colors.muted : morning ? colors.gold : '#D7BAFF';
 			return <CuePressable key={label} accessibilityRole="button" disabled={blocked}
 				accessibilityState={{ disabled: blocked }} accessibilityLabel={label + ', ' + status}
