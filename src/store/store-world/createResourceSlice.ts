@@ -1,3 +1,4 @@
+import { dragonStageForEnergy } from '@/data/world-data/dragon-growth';
 /** Spendable-resource compatibility export for the world store folder. */
 import { WORLD_CONSTANTS } from '@/constants/world.constants';
 import { RESOURCE_IDS, type PersistedResourceAmounts, type ResourceAmounts, type ResourceId, type SpendableResourceId } from '@/types/resources.types';
@@ -69,7 +70,7 @@ export const createResourceSlice: WorldSlice<'resourceStore'> = (set, get) => {
 					const nextDragon = resource === 'fury' ? { ...state.dragon, fury: nextResources.fury } : state.dragon;
 					return {
 						resources: nextResources,
-						dragon: nextDragon,
+						dragon: resource === 'energy' ? { ...nextDragon, stage: dragonStageForEnergy(state.totalAllTime.energy.plus(gain), nextDragon.stage) } : nextDragon,
 						totalThisArmageddon: { ...state.totalThisArmageddon, [resource]: state.totalThisArmageddon[resource].plus(gain) },
 						totalThisTranscension: { ...state.totalThisTranscension, [resource]: state.totalThisTranscension[resource].plus(gain) },
 						totalAllTime: { ...state.totalAllTime, [resource]: state.totalAllTime[resource].plus(gain) },
@@ -101,7 +102,7 @@ export const createResourceSlice: WorldSlice<'resourceStore'> = (set, get) => {
 						totalThisTranscension,
 						totalAllTime,
 						generatedThisTranscension,
-						dragon: amounts.fury === undefined ? state.dragon : { ...state.dragon, fury: resources.fury },
+						dragon: amounts.energy === undefined && amounts.fury === undefined ? state.dragon : { ...state.dragon, fury: resources.fury, stage: dragonStageForEnergy(totalAllTime.energy, state.dragon.stage) },
 					};
 				});
 			},
@@ -194,6 +195,6 @@ export const hydrateResourceState = (persisted: unknown, current: ResourceStoreS
 		totalAllTime,
 		generatedThisTranscension: hydrateAmounts(migrateMicroQuarks(stored?.generatedThisTranscension), current.generatedThisTranscension),
 		populationDead: deserializeDecimal(stored?.populationDead, current.populationDead),
-		dragon: stored?.dragon ? { ...current.dragon, ...stored.dragon, fury: deserializeDecimal(stored.dragon.fury, current.dragon.fury), furyThreshold: deserializeDecimal(stored.dragon.furyThreshold, current.dragon.furyThreshold), maxFury: deserializeDecimal(stored.dragon.maxFury, current.dragon.maxFury) } : current.dragon,
+		dragon: stored?.dragon ? { ...current.dragon, ...stored.dragon, stage: dragonStageForEnergy(totalAllTime.energy, stored.dragon.stage), fury: deserializeDecimal(stored.dragon.fury, current.dragon.fury), furyThreshold: deserializeDecimal(stored.dragon.furyThreshold, current.dragon.furyThreshold), maxFury: deserializeDecimal(stored.dragon.maxFury, current.dragon.maxFury) } : { ...current.dragon, stage: dragonStageForEnergy(totalAllTime.energy, current.dragon.stage) },
 	};
 };

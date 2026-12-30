@@ -1,3 +1,4 @@
+import { canNameDragon } from '@/data/world-data/dragon-growth';
 import { WORLD_CONSTANTS } from '@/constants/world.constants';
 import { earthClickPopulationGain } from '@/data/calculations/formula-game';
 import { canPayToCalm } from '@/data/calculations/formula-resources';
@@ -43,6 +44,9 @@ export interface DragonClickReward {
 	fury: string;
 	quote?: string;
 }
+
+export const tapFury = (level: number, mode: keyof typeof WORLD_CONSTANTS.gameModes.furyMultiplier) =>
+	decimal(Math.max(0.01, 0.1 - level * 0.01)).times(WORLD_CONSTANTS.gameModes.furyMultiplier[mode]);
 
 const initialState = () => ({
 	dragonSpawned: false,
@@ -97,7 +101,7 @@ export const createDragonSlice: WorldSlice<'dragonStore'> = (set, get) => {
 	dismissNexusIntro: () => setSlice(state => ({ nexusIntroStep: Math.min(3, state.nexusIntroStep + 1) })),
 	renameDragon: name => {
 		const trimmed = name.trim();
-		if (!trimmed || trimmed.length > 32 || getRoot().resourceStore.dragon.ageDays < 365) return false;
+		if (!trimmed || trimmed.length > 32 || !canNameDragon(getRoot().resourceStore.dragon.stage)) return false;
 		getRoot().resourceStore.setDragon({ name: trimmed });
 		return true;
 	},
@@ -138,7 +142,7 @@ export const createDragonSlice: WorldSlice<'dragonStore'> = (set, get) => {
 		const levels = useProductionStore.getState().levels;
 		if (!getSlice().dragonSpawned || !resources.dragon.isAlive) return undefined;
 		const base = decimal(1 + (levels['bigger-clicks'] ?? 0)).times(decimal(2).pow(levels['double-clicks'] ?? 0));
-		const fury = decimal(Math.max(0.01, 0.1 - (levels['less-angry-clicks'] ?? 0) * 0.01)).times(WORLD_CONSTANTS.gameModes.furyMultiplier[mode]);
+		const fury = tapFury(levels['less-angry-clicks'] ?? 0, mode);
 		resources.addResources({ energy: base, fury });
 		const bonusTicks = 0.2 * (levels['true-dragon-clicks'] ?? 0);
 		const charge = useProductionSpecialStore.getState().crimsonHeart.charge;

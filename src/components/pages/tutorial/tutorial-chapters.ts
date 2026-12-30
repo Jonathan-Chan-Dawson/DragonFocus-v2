@@ -13,11 +13,11 @@ export const TUTORIAL_CHAPTERS: readonly Chapter[] = [
 	{
 		id: 'start', icon: 'sun', label: 'First steps', title: 'Your first 50 Energy',
 		steps: [
-			['Pick one task', 'Start a timer with or without a task. Or meet your dragon and tap the egg for Energy.'],
+			['Enter the Lair', 'Tap the egg for Energy. You can also start a timer from Earth.'],
 			['Focus for five minutes', 'Start a timer and save your time. Each full minute earns 10 Energy until you reach 50.'],
 			['Build a Solar Panel', 'Open Lair → Production → Producers. Spend 10 Energy on a panel. Focus again and watch its Energy per second rise.'],
 		],
-		detail: ['When does my dragon hatch?', 'The egg hatches after 25 minutes of active play. You can already tap the egg in the Nexus for Energy.'],
+		detail: ['When does my dragon hatch?', 'At 50 lifetime Energy. Spending Energy never reverses growth. Reach Great Wyrm at Milestone 35 to name your dragon in the Nexus.'],
 	},
 	{
 		id: 'surveys', icon: 'check', label: 'Daily surveys', title: 'Bookend your day',

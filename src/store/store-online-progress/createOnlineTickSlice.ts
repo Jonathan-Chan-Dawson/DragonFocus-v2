@@ -16,7 +16,7 @@ import { useWorldStore } from '../store-world/_useWorldStore';
 import { triggerDragonDeath } from '../store-world/createDragonSlice';
 import { useStatsStore } from '../useStatsStore';
 import { activeStreakCount, onlineLog10, pomodoroMultiplier } from './online-progress.formulas';
-import { dragonStageForAge, furyBandFor } from './createPopulationOnlineSlice';
+import { furyBandFor } from './createPopulationOnlineSlice';
 import { simulation } from '../persistence';
 import { type OnlineProgressSlice } from './online-progress.types';
 
@@ -270,7 +270,7 @@ export const createOnlineTickSlice: OnlineProgressSlice<'tickWorld' | 'giveOffli
 		const ageMultiplier = production.isEffectActive('fates-timer') || monuments.isMonumentActive('chronos') ? 2 : 1;
 		const ageDays = previousAge + (seconds * ageMultiplier * pomodoroMultiplier(production.levels, activity, 'age-boost').toNumber()) / WORLD_CONSTANTS.secondsPerDay;
 		const dragonDead = furyBand === 'supernova' || useWorldStore.getState().resourceStore.resources.population.lte(0);
-		resources.setDragon({ ageDays, stage: dragonStageForAge(ageDays), fury: nextFury, furyThreshold, maxFury });
+		resources.setDragon({ ageDays, fury: nextFury, furyThreshold, maxFury });
 		if (dragonDead) triggerDragonDeath(useWorldStore.getState(), furyBand === 'supernova' ? 'fury' : 'population');
 		productivity.pomodoro.tick(seconds);
 

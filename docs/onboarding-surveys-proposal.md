@@ -2,7 +2,7 @@
 
 ## Implemented on dev
 
-- New Easy saves can meet Ember or start a 5, 15 or 25 minute focus session. Naming and adding a task are optional. Existing preferences and stricter commitments stay in place.
+- Enter Lair leads straight to the egg. Hatch at 50 lifetime Energy and name the dragon at Great Wyrm (Milestone 35). Existing preferences and stricter commitments stay in place.
 - The Nexus shows Energy above the dragon and the Command Center shows Population above Earth. Taps share one rolling gain per target. During a burst the readout updates every 100 ms and pulses are at least 300 ms apart. The readout fades after 1.1 seconds of inactivity.
 - New Easy saves open a single-page survey with priorities first. Both survey layouts keep unfinished answers on this device until the local day changes. Only submission applies the survey. Separate tasks created in the full goal editor are saved immediately.
 - A morning priority can start a timer directly. The evening review can suggest an unfinished task for the next local day. It keeps the same task ID and due date. Checking out closes both drafts.

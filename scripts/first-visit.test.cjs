@@ -15,9 +15,9 @@ beforeEach(() => {
 	for (const store of [useAppStore, ...Object.values(stores)]) store.setState(store.getInitialState(), true);
 });
 
-test('an Easy player reaches Ember directly without a false check-in or changing returning preferences', () => {
-	assert.ok(beginJourney(' '));
-	assert.equal(world().resourceStore.dragon.name, 'Ember');
+test('an Easy player reaches the egg directly without a false check-in or changing returning preferences', () => {
+	assert.ok(beginJourney());
+	assert.equal(world().resourceStore.dragon.name, 'Unnamed Dragon');
 	assert.ok(world().dragonStore.dragonSpawned);
 	assert.equal(useAppStore.getState().requireDailyCheckIn, false);
 	assert.equal(data().surveyPreferences.layout, 'scroll');
@@ -27,15 +27,15 @@ test('an Easy player reaches Ember directly without a false check-in or changing
 	assert.equal(world().dragonStore.clickDragon().energy, '1');
 	useAppStore.getState().setRequireDailyCheckIn(true);
 	data().surveyPreferences.setLayout('guided');
-	assert.equal(beginJourney('Replacement'), false);
+	assert.equal(beginJourney(), false);
 	assert.equal(useAppStore.getState().requireDailyCheckIn, true);
 	assert.equal(data().surveyPreferences.layout, 'guided');
-	assert.equal(world().resourceStore.dragon.name, 'Ember');
+	assert.equal(world().resourceStore.dragon.name, 'Unnamed Dragon');
 });
 
-test('named first dragon, immediate timer, and a standalone checkout', () => {
-	beginJourney('  Cinder  ');
-	assert.equal(world().resourceStore.dragon.name, 'Cinder');
+test('unnamed first dragon, immediate timer, and a standalone checkout', () => {
+	beginJourney();
+	assert.equal(world().resourceStore.dragon.name, 'Unnamed Dragon');
 	assert.ok(data().pomodoro.startCountdown(5, 'pomodoro'));
 	stores.online.getState().tickWorld(300);
 	stores.online.getState().tickWorld(1);
@@ -50,7 +50,7 @@ test('named first dragon, immediate timer, and a standalone checkout', () => {
 
 test('resuming a draft never grants rewards or creates a duplicate task, and midnight expires it', t => {
 	t.mock.timers.enable({ apis: ['Date'], now: new Date(2026, 4, 14, 23, 59) });
-	beginJourney('Ember');
+	beginJourney();
 	surveys().resetDaily();
 	const id = surveys().activeSession.id;
 	surveys().saveDraft(id, 'check-in', { newTask: 'Review notes', reflection: 'Section 1' });
@@ -75,7 +75,7 @@ test('resuming a draft never grants rewards or creates a duplicate task, and mid
 
 test('checkout offers one existing task tomorrow only, without changing the deadline or creating a goal', t => {
 	t.mock.timers.enable({ apis: ['Date'], now: new Date(2026, 2, 12, 21) });
-	beginJourney('Ember');
+	beginJourney();
 	surveys().resetDaily();
 	const goal = data().goals.addGoal({ type: 'task', title: 'Outline', difficulty: 'easy' });
 	assert.match(submit('check-out', { carry: goal.id, completedIds: [goal.id] }), /changed/);
@@ -94,7 +94,7 @@ test('checkout offers one existing task tomorrow only, without changing the dead
 
 test('1,000 taps in a simulated second keep all Energy, limit updates and stop after inactivity', t => {
 	t.mock.timers.enable({ apis: ['Date','setTimeout'], now: 100 });
-	beginJourney('Ember');
+	beginJourney();
 	let updates = 0, pulses = 0, latest;
 	const burst = createTapBurst(value => { updates++; latest = value; }, () => pulses++);
 	for (let i = 0; i < 1000; i++) {
@@ -119,7 +119,7 @@ test('1,000 taps in a simulated second keep all Energy, limit updates and stop a
 
 test('rapid Earth taps show one combined gain matching the real population change', t => {
 	t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: 500 });
-	beginJourney('Ember');
+	beginJourney();
 	const before = world().resourceStore.resources.population;
 	let latest, updates = 0;
 	const burst = createTapBurst(value => { latest = value; updates++; }, () => {});
@@ -129,4 +129,32 @@ test('rapid Earth taps show one combined gain matching the real population chang
 	assert.ok(latest.gain.gt(0));
 	assert.ok(latest.gain.eq(world().resourceStore.resources.population.minus(before)));
 	burst.dispose();
+});
+
+test('stage changes immediately on earnings, survives spending and unlocks naming at Great Wyrm', () => {
+	const { growthStages } = require('@/data/world-data/dragon-growth');
+	beginJourney();
+	const { setDragon, addResource, spendResource, addResources } = world().resourceStore;
+	setDragon({ ageDays: 800 });
+	stores.online.getState().tickWorld(1);
+	assert.equal(world().resourceStore.dragon.stage, 'egg');
+	assert.equal(world().dragonStore.renameDragon('Cinder'), false);
+	addResource('energy', 49);
+	world().dragonStore.clickDragon();
+	assert.equal(world().resourceStore.dragon.stage, 'hatchling');
+	spendResource('energy', 50);
+	assert.equal(world().resourceStore.dragon.stage, 'hatchling');
+	setDragon({ ageDays: 0 });
+	addResources({ energy: growthStages.find(item => item.id === 'great-wyrm').energy });
+	assert.equal(world().dragonStore.renameDragon('Cinder'), true);
+	assert.equal(world().resourceStore.dragon.name, 'Cinder');
+});
+
+test('loading a legacy dragon keeps earned forms and names while advancing high Energy saves', () => {
+	const { merge } = stores.world.persist.getOptions();
+	const current = stores.world.getInitialState();
+	const restore = (stage, energy) => merge({ resourceStore: { dragon: { stage, name: 'Nova' }, totalAllTime: { energy } } }, current).resourceStore.dragon;
+	assert.equal(restore('great-wyrm', '5').stage, 'great-wyrm');
+	assert.equal(restore('great-wyrm', '5').name, 'Nova');
+	assert.equal(restore('egg', '1e444').stage, 'absolute-chaos-overlord');
 });

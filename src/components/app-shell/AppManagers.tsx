@@ -11,7 +11,7 @@ import type { SpecialRewardNotification } from '@/store/store-productivity/creat
 import { useSegments } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useEffect, useState, useSyncExternalStore } from 'react';
-import { AppState, Modal, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { AppState, Modal, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { formatDecimal, setDefaultDecimalFormat } from '@/utils/decimal';
 import { declassifiedLogs } from '@/data/world-data/government-logs';
 import { ReportText } from '@/components/pages/archives/ReportText';
@@ -116,7 +116,6 @@ export function AppManagers() {
 	const lockedIn = useWorldStore(state => state.optionsStore.gameMode === 'lock-in');
 	const specialReward = useProductivityStore(state => state.goals.specialRewardNotifications[0]);
 	const harvestReward = useProductivityStore(state => state.goals.harvestRewardNotifications[0]);
-	const [companionName, setCompanionName] = useState('');
 	const [buriedDeathKey, setBuriedDeathKey] = useState<string>();
 	useEffect(() => {
 		if (!unlockStoresHydrated || !hasEntered || noticesInitialized) return;
@@ -148,7 +147,7 @@ export function AppManagers() {
 	const lifecycleCopy = lifecyclePhase === 'spawn' ? {
 		eyebrow: 'RIVERSIDE  /  NIGHT WATCH',
 		title: 'A spark in the shell',
-		body: 'The shell is warm. Give your dragon a name, or keep Ember. It hatches after 25 minutes of active play.',
+		body: 'Tap the egg or focus to hatch it at 50 lifetime Energy.',
 		button: 'Begin together',
 	} : lifecyclePhase === 'bury' && dragon ? {
 		eyebrow: 'DRAGON FALLEN',
@@ -164,7 +163,7 @@ export function AppManagers() {
 	const handleLifecycleAction = () => {
 		if (lifecyclePhase === 'spawn') {
 			useAppStore.getState().dismissGovernmentLog('nexus-directive');
-			useWorldStore.getState().dragonStore.spawnDragon(companionName.trim() || 'Ember');
+			useWorldStore.getState().dragonStore.spawnDragon();
 		}
 		else if (lifecyclePhase === 'bury') setBuriedDeathKey(deathKey);
 		else if (lifecyclePhase === 'respawn') useWorldStore.getState().dragonStore.reviveDragon();
@@ -179,7 +178,6 @@ export function AppManagers() {
 						<Text style={managerStyles.eyebrow}>{lifecycleCopy?.eyebrow}</Text>
 						<Text style={managerStyles.title}>{lifecycleCopy?.title}</Text>
 						<Text style={managerStyles.body}>{lifecycleCopy?.body}</Text>
-						{lifecyclePhase === "spawn" && <TextInput accessibilityLabel="Dragon name" maxLength={32} autoCapitalize="words" value={companionName} onChangeText={setCompanionName} returnKeyType="done" placeholder="Ember" placeholderTextColor={dragonTheme.colors.muted} style={managerStyles.name} />}
 						<CuePressable cue={lifecyclePhase === 'bury' ? 'tap' : false} accessibilityRole="button" style={managerStyles.button} onPress={handleLifecycleAction}>
 							<Text style={managerStyles.buttonText}>{lifecycleCopy?.button}</Text>
 						</CuePressable>

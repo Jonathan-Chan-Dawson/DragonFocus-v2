@@ -228,19 +228,18 @@ test('a short interrupted focus interval does not flash a ritual warning', () =>
 	assert.equal(timer().dailyFocusedSeconds, 11);
 });
 
-test('all twelve growth stages have artwork and the first hatch takes 25 active minutes', () => {
-	const { WORLD_CONSTANTS } = require('@/constants/world.constants');
+test('all twelve growth stages have artwork and growth follows lifetime Energy', () => {
 	const { dragonArt } = require('@/constants/dragon-art');
-	const { dragonStageForAge } = require('@/store/store-online-progress/createPopulationOnlineSlice');
+	const { dragonStageForEnergy, growthStages } = require('@/data/world-data/dragon-growth');
 	const windows = new Set();
-	for (const stage of WORLD_CONSTANTS.dragonStages) {
-		assert.equal(dragonStageForAge(stage.minimumAgeDays), stage.id);
+	for (const stage of growthStages) {
+		assert.equal(dragonStageForEnergy(stage.energy), stage.id);
 		assert.ok(dragonArt[stage.id]);
 		windows.add(JSON.stringify(dragonArt[stage.id]));
 	}
 	assert.equal(windows.size, 12);
-	assert.equal(dragonStageForAge(24 / 1440), 'egg');
-	assert.equal(dragonStageForAge(25 / 1440), 'hatchling');
+	assert.equal(dragonStageForEnergy(49), 'egg');
+	assert.equal(dragonStageForEnergy(50), 'hatchling');
 });
 
 test('focus grants opening Energy only once and only for saved full minutes', () => {

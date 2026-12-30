@@ -4,7 +4,6 @@ import { WORLD_CONSTANTS } from '@/constants/world.constants';
 import { appFonts, dragonTheme } from '@/constants/dragon-theme';
 import { useDevelopmentStore } from '@/store/store-development/_useDevelopmentStore';
 import { useOfflineProgressStore } from '@/store/store-offline-progress/_useOfflineProgressStore';
-import { dragonStageForAge } from '@/store/store-online-progress/createPopulationOnlineSlice';
 import { useOnlineProgressStore } from '@/store/store-online-progress/_useOnlineProgressStore';
 import { usePremiumStore } from '@/store/store-premium/_usePremiumStore';
 import { useWorldStore } from '@/store/store-world/_useWorldStore';
@@ -14,7 +13,7 @@ import { StyleSheet, Text, TextInput, View } from 'react-native';
 import { useShallow } from 'zustand/react/shallow';
 
 const { colors, radius, space } = dragonTheme;
-const MAX_DRAGON_AGE_DAYS = WORLD_CONSTANTS.dragonStages.at(-1)?.minimumAgeDays ?? 730;
+const MAX_DRAGON_AGE_DAYS = 730;
 
 const CHEAT_VALUES = [
 	['energy', 'Energy'],
@@ -100,7 +99,7 @@ function EnabledCheats() {
 
 		if (valueId === 'dragonAge') {
 			const ageDays = Math.max(0, Math.min(MAX_DRAGON_AGE_DAYS, dragon.ageDays + amount.toNumber()));
-			setDragon({ ageDays, stage: dragonStageForAge(ageDays) });
+			setDragon({ ageDays });
 			recordDragonAge(ageDays);
 			setNotice(`Dragon Age is now ${ageDays.toLocaleString()} days.`);
 			return;

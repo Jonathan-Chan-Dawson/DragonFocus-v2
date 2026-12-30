@@ -16,7 +16,7 @@ const discoveries: Record<number, string> = {
 };
 
 export function MilestonePreview({ next, energy }: { next?: MilestoneDefinition; energy: Decimal }) {
-	if (!next) return <Text style={styles.title}>All milestones reached · {formatDecimal(energy)} lifetime Energy</Text>;
+	if (!next) return null;
 	const file = GOVERNMENT_LOGS.find(log => log.milestone === next.id);
 	return <View style={styles.preview}>
 		<View style={styles.row}>
