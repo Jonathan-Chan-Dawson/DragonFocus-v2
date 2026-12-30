@@ -33,7 +33,7 @@ export function Upgrades({ tab }: { tab: UpgradeTab }) {
 			{tab === 'boosts' && <Text style={uiStyles.muted}>Choose boosts in Focus on Earth. Dual and Trio activate automatically.</Text>}
 			{tab === 'amplifier' && <DarkEnergyBalance detail="Collect rewards from completed goals on Earth." />}
 			{tab === 'producer1' && <DarkEnergyBalance detail="Type I strengthens output and durability. After Armageddon, reactivate paid core levels with Energy alone." />}
-			{tab === 'producer2' && <DarkEnergyBalance detail="Type II improves the bonus each building gets from your activity or resources." />}
+			{tab === 'producer2' && <DarkEnergyBalance detail="Every 10 levels doubles the stat bonus. For the Fuser, it doubles output. Metamorphosis bonuses stay separate." />}
 			<ItemList items={items} />
 		</>
 	);
@@ -61,6 +61,7 @@ function Evolution() {
 					<Card key={producer.id} accent={progress.metamorphosed ? 'gold' : undefined}>
 						<SectionTitle action={<ItemIcon id={producer.id} />} title={getProducerDisplayName(producer, progress)} detail={`${progress.quantumGrowths} Quantum Growths · ${progress.evolutions} Evolutions`} />
 						<Text style={uiStyles.muted}>{progress.metamorphosed ? 'Active' : 'After metamorphosis'} · {morph.specialEffect}</Text>
+						{!progress.metamorphosed && <Text style={uiStyles.muted}>Permanent damage immunity. All evolutions improve from ×5 to ×25.</Text>}
 						{[
 							{ label: 'Quantum Growth', factor: producer.quantumGrowth.productionMultiplier, cost: growthCost,
 								lock: !effects['signal-chaos'] && 'Requires Signal Chaos', buy: () => producerStore.grow(producer.id) },

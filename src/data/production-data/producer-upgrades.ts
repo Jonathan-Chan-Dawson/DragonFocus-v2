@@ -75,7 +75,7 @@ const specialUpgrade = (producerId: string, producerName: string, info: UpgradeI
 	name: info.specialName,
 	kind: 'producer-upgrade',
 	description: producerId === 'void-cortex' ? 'Void Cortex gains another ×1 of its peak-to-current Energy bonus.'
-		: producerId === 'deity-powered-fuser' ? 'The Fuser doubles again for each summoned Olympian or Titan.'
+		: producerId === 'deity-powered-fuser' ? 'Each level doubles Fuser output per distinct Pantheon member. Each level costs 20% more than the last.'
 		: `${producerName} gains +${specialEffectPerLevel} Energy per ${bonusUnits[producerId]} every 100 ticks.`,
 	costs: [{ resource: 'darkEnergy', base: specialCosts[info.tier], growthFactor: 1.2 }],
 	unlocks: [{ metric: 'milestone', amount: 2 }, requirementFor(producerId, info.tier, 100)],

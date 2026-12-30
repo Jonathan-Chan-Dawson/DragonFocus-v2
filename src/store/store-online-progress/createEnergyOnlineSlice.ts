@@ -1,3 +1,4 @@
+import { metamorphosisFactor, producerBase, producerPatrons } from '@/data/calculations/producer-bonuses';
 import { WORLD_CONSTANTS } from '@/constants/world.constants';
 import { calculateMilestoneGrowth } from '@/data/calculations/formula-production';
 import { AMPLIFIERS, PRODUCERS } from '@/data/production-data';
@@ -73,69 +74,41 @@ const producerStatistic = (producerId: string, levels: Record<string, number>, c
 	}
 };
 
-const metamorphosisSpecialMultiplier = (producerId: string, statistic: ReturnType<typeof decimal>) => {
-	switch (producerId) {
-		case 'solar-panel':
-		case 'lunar-panel':
-			return decimal(1).plus(statistic.div(100));
-		case 'wind-turbine':
-			return decimal(1).plus(statistic.pow(2).div(100));
-		case 'crimson-thermal-plant':
-			return decimal(1).plus(statistic.times(0.5));
-		case 'hydro-dam':
-			return decimal(1).plus(statistic.times(0.1));
-		case 'bio-reactor':
-			return decimal(1).plus(statistic.div(100));
-		case 'energy-donation-center':
-			return decimal(1).plus(statistic.div(10));
-		case 'dark-nuclear-power-plant':
-			return decimal(1).plus(statistic.times(0.00002));
-		case 'lightning-rod':
-			return decimal(1).plus(statistic);
-		case 'time-machine':
-			return decimal(1).plus(statistic.times(0.004));
-		case 'plasma-accelerator':
-			return decimal(1).plus(statistic.times(0.0001));
-		case 'void-cortex':
-		case 'deity-powered-fuser':
-			return statistic;
-		default:
-			return decimal(1);
-	}
-};
-
-type Contributions = Record<string, { amount: Decimal; percent: number }>;
+type Contributions = Record<string, { amount: Decimal; percent: number; globalBonus?: Decimal }>;
 
 // Live ticks only need the totals. Collect details on demand for the shop.
 const producerEnergy = (seconds: number, heartMultiplier: number, activity: AppActivity, details?: Contributions) => {
 	const production = useProductionStore.getState();
 	const stats = useStatsStore.getState();
-	return PRODUCERS.reduce((total, producer) => {
+	let global = decimal(1);
+	const subtotal = PRODUCERS.reduce((total, producer) => {
 		const owned = production.levels[producer.id] ?? 0;
 		if (!owned) return total;
 		const progress = production.producerStore.progress[producer.id] ?? { durability: producer.baseDurability * 100, quantumGrowths: 0, evolutions: 0, metamorphosed: false };
 		const statistic = producerStatistic(producer.id, production.levels, stats.totalGoalsCompleted, stats.pomodoroSeconds);
 		const coreUpgradeLevel = production.levels[`${producer.id}-core-upgrade`] ?? 0;
 		const specialUpgradeLevel = production.levels[`${producer.id}-special-upgrade`] ?? 0;
-		const specialStrength = (producer.statisticMultiplier ?? 0) + producer.upgrades.specialEffectPerLevel * specialUpgradeLevel;
-		const baseProduction = decimal(producer.baseProduction);
-		const base =
-			producer.id === 'void-cortex' ? baseProduction.times(statistic).times(specialStrength)
-			: producer.id === 'deity-powered-fuser' ? baseProduction.times(statistic.pow(specialStrength))
-			: baseProduction.plus(statistic.times(specialStrength));
-		const amount = base
+		const patron = producerPatrons[producer.id];
+		const globalBonus = progress.metamorphosed ? metamorphosisFactor(producer, statistic, owned) : undefined;
+		if (globalBonus) global = global.times(globalBonus);
+		const amount = producerBase(producer, statistic, specialUpgradeLevel)
+			.times(patron && production.levels[patron] > 0 ? 2 : 1)
 			.times(owned)
 			.times(calculateMilestoneGrowth(owned, quantityBonuses.producer))
 			.times(decimal(producer.upgrades.productionMultiplier).pow(coreUpgradeLevel))
 			.times(decimal(producer.quantumGrowth.productionMultiplier).pow(progress.quantumGrowths))
 			.times(decimal(progress.metamorphosed ? producer.evolution.metamorphosedProductionMultiplier : producer.evolution.productionMultiplier).pow(progress.evolutions))
-			.times(progress.metamorphosed ? decimal(producer.metamorphosis.productionMultiplier).times(metamorphosisSpecialMultiplier(producer.id, statistic)) : 1)
+			.times(progress.metamorphosed ? producer.metamorphosis.productionMultiplier : 1)
 			.times(seconds / producer.tickInterval)
 			.times(heartMultiplier)
 			.times(producer.id === 'wind-turbine' && activity === 'pomodoro' ? 2 : 1);
-		if (details) details[producer.id] = { amount, percent: 0 };
+		if (details) details[producer.id] = { amount, percent: 0, globalBonus };
 		return total.plus(amount);
 	}, decimal(0));
+	if (details) {
+		for (const entry of Object.values(details)) entry.amount = entry.amount.times(global);
+	}
+	return subtotal.times(global);
 };
 
 const amplification = (details?: Contributions) => {

@@ -25,7 +25,7 @@ registerHooks({
 	load(url, context, next) {
 		if (url === 'mock:audio') return { shortCircuit: true, format: 'commonjs', source: 'module.exports = {};' };
 		if (url.startsWith('mock:@/assets/audio/')) return { shortCircuit: true, format: 'commonjs', source: 'module.exports = ' + JSON.stringify(url) };
-		if (url === 'mock:storage') return { shortCircuit: true, format: 'commonjs', source: 'module.exports = { getItem: () => null, setItem() {}, removeItem() {}, multiRemove() {} };' };
+		if (url === 'mock:storage') return { shortCircuit: true, format: 'commonjs', source: 'module.exports = { getItem: () => null, setItem() {}, multiSet(entries) { for (const row of entries) this.setItem(...row); }, removeItem() {}, multiRemove() {} };' };
 		if (!url.endsWith('.ts')) return next(url, context);
 		const source = ts.transpileModule(fs.readFileSync(fileURLToPath(url), 'utf8'), {
 			compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS, esModuleInterop: true },

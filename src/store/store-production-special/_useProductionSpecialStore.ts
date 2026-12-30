@@ -1,6 +1,6 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { saveStorage } from '@/store/persistence';
 import { create, type StateCreator } from 'zustand';
-import { createJSONStorage, persist } from 'zustand/middleware';
+import { persist } from 'zustand/middleware';
 import { mergePersistedNestedState } from '../nested-slice';
 import { createConvertorSlice, type ConvertorStoreState } from './createConvertorSlice';
 import { createBlackMarketSlice, type BlackMarketStoreState } from './createBlackMarketSlice';
@@ -38,7 +38,7 @@ export const useProductionSpecialStore = create<ProductionSpecialStoreState>()(
 		}),
 		{
 			name: 'dragonfocus:production-special',
-			storage: createJSONStorage(() => AsyncStorage),
+			storage: saveStorage(),
 			partialize: state => {
 				const { armageddonMonuments: _armageddon, transcensionMonuments: _transcension, ...monuments } = state.monuments;
 				return { ...state, monuments };

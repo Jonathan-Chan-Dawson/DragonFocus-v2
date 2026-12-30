@@ -17,7 +17,9 @@ function useDaylight() {
 	const [hour, setHour] = useState(() => new Date().getHours());
 	useEffect(() => {
 		if (!follow) return;
-		const id = setInterval(() => setHour(new Date().getHours()), 60_000);
+		const refresh = () => setHour(new Date().getHours());
+		refresh();
+		const id = setInterval(refresh, 60_000);
 		return () => clearInterval(id);
 	}, [follow]);
 	if (!follow) return;

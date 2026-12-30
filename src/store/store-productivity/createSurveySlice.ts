@@ -133,7 +133,7 @@ export const createSurveySlice: ProductivitySlice<'surveys'> = (set, get) => {
 					checkInStreak: state.checkInCompleted ? state.checkInStreak : state.checkInStreak + 1,
 					activeSession: { ...(startsNewCycle ? newSession(state.activeSession.date) : state.activeSession), checkIn },
 				}));
-				getRoot().goals.completeSpecialHabit('survey-check-in');
+				getRoot().goals.completeSpecialHabit('survey-check-in', now);
 			},
 			completeCheckOut: (response, allowWithoutCheckIn = false) => {
 				const now = new Date();
@@ -159,7 +159,7 @@ export const createSurveySlice: ProductivitySlice<'surveys'> = (set, get) => {
 						archived: [completedSession, ...state.archived],
 					};
 				});
-				getRoot().goals.completeSpecialHabit('survey-check-out');
+				getRoot().goals.completeSpecialHabit('survey-check-out', now);
 				return true;
 			},
 			resetDaily: (now = new Date()) => {

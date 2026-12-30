@@ -48,15 +48,15 @@ test('milestones gate modes and a timer cannot unlock Normal early', () => {
 	assert.ok(options().setGameMode('invincible'));
 	assert.equal(options().setGameMode('hard'), false);
 	assert.equal(options().setGameMode('lock-in'), false);
-	wallet().addResource('energy', 9000);
+	wallet().addResource('energy', 8999);
 	assert.equal(options().setGameMode('hard'), false);
-	wallet().setDragon({ ageDays: 25 / 1440 });
+	wallet().addResource('energy', 1);
 	assert.ok(options().setGameMode('hard'));
 	assert.ok(options().setGameMode('lock-in'));
 	assert.equal(options().setGameMode('hard-plus'), false);
-	wallet().addResource('energy', 90_000);
+	wallet().addResource('energy', 89_999);
 	assert.equal(options().setGameMode('hard-plus'), false);
-	wallet().setDragon({ ageDays: 50 / 1440 });
+	wallet().addResource('energy', 1);
 	assert.ok(options().setGameMode('hard-plus'));
 });
 

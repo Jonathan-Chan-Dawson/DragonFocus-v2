@@ -39,7 +39,7 @@ export default function TutorialRoute() {
 				<Text style={styles.link}>{contents ? 'Resume' : 'Topics'}</Text>
 			</CuePressable>
 		</View>
-		<ScrollView key={contents ? 'topics' : current.id} contentContainerStyle={styles.content}>
+		<ScrollView key={contents ? 'topics' : current.id} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
 			{contents ? <ChapterIndex active={index} select={select} /> : <>
 				<View style={styles.hero}>
 					<Scenery dim />

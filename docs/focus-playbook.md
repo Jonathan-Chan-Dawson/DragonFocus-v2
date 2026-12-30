@@ -57,7 +57,7 @@ Run `node scripts/simulate-discovery.cjs` to compare shopping during a single 25
 | --- | ---: | ---: |
 | Only at the end | 5,630 | 1 |
 | Every five minutes | 83,900 | 2 |
-| Every minute | About 65 million | 2 |
-| Every ten seconds | About 1.2 quadrillion | 2 |
+| Every minute | About 65 million | 4 |
+| Every ten seconds | About 1.2 quadrillion | 8 |
 
-This simulation isolates how much earlier purchases compound. It does not measure how often people really shop. The age requirement slows discovery but still leaves a large incentive to interrupt work. A future experiment could let players choose purchases to queue during focus using the same prices and multipliers. Compare uninterrupted focus time and progress against manual shopping before changing the economy.
+This simulation isolates how much earlier purchases compound. It does not measure how often people really shop. The gap gives players a strong reason to interrupt work. A future experiment could let players choose purchases to queue during focus using the same prices and multipliers. Compare uninterrupted focus time and progress against manual shopping before changing the economy.

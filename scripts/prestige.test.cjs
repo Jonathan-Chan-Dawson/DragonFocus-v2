@@ -14,7 +14,6 @@ const transcension = () => transcensionGate(wallet(), prestige());
 
 beforeEach(() => {
 	for (const store of Object.values(stores)) store.setState(store.getInitialState(), true);
-	wallet().setDragon({ ageDays: 200 / 1440 });
 });
 
 function blocked(action) {
@@ -150,4 +149,32 @@ test('an older save with prior Transcensions keeps discovery but must still earn
 	assert.ok(wallet().totalAllTime.energy.lt(1e15));
 	assert.equal(prestige().commitTranscension(), true);
 	assert.equal(prestige().transcensionCount, 2);
+});
+
+test('an unselected Apocalypse boosts Plasma and keeps its goal pair but loses paid levels on Transcension', () => {
+	run('1e15', 12500);
+	run('1e8', 12500);
+	wallet().addResources({ energy: '1e12', darkPlasma: 25 });
+	shop().updateUnlockState({ milestone: 8 });
+	const goals = () => shop().goalMultiplierStore;
+	for (const path of ['personal', 'scholar']) {
+		for (let i = 0; i < 5; i++) goals().recordXp(path, 100);
+	}
+	assert.ok(goals().purchaseUpgrade('personal'));
+	const base = previewArmageddon(prestige()).actual;
+	assert.ok(prestige().unlockApocalypse('freeze'));
+	const paired = previewArmageddon(prestige()).actual;
+	assert.ok(paired.gt(base));
+	prestige().setSelectedApocalypse('sacrifice');
+	assert.ok(previewArmageddon(prestige()).actual.eq(paired));
+	assert.ok(prestige().upgradeApocalypse('freeze'));
+	assert.ok(previewArmageddon(prestige()).actual.eq(paired.times(2)));
+	assert.ok(prestige().commitTranscension());
+	assert.ok(prestige().completedApocalypses.includes('freeze'));
+	assert.equal(prestige().apocalypseLevels.freeze, 0);
+	assert.equal(goals().xp.personal, 500);
+	assert.equal(goals().upgradeLevels.personal, 0);
+	assert.ok(wallet().resources.darkEnergy.eq(0));
+	assert.ok(wallet().resources.plasma.eq(0));
+	assert.ok(wallet().resources.darkPlasma.eq(25000));
 });

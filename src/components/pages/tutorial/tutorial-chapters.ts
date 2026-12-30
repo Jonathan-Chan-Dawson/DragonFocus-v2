@@ -15,9 +15,18 @@ export const TUTORIAL_CHAPTERS: readonly Chapter[] = [
 		steps: [
 			['Pick one task', 'Choose a priority at check-in beneath Earth or go straight to Focus. Switch to a one-page survey in Settings → Surveys.'],
 			['Focus for five minutes', 'Start a timer and save your time. Each full minute earns 10 Energy until you reach 50.'],
-			['Build a Solar Panel', 'Check in, then open Production in the Lair. Spend 10 Energy on a panel and focus again to power it.'],
+			['Build a Solar Panel', 'Open Lair → Production → Producers. Spend 10 Energy on a panel. Focus again and watch its Energy per second rise.'],
 		],
 		detail: ['When does my dragon hatch?', 'The egg hatches after 25 minutes of active play. You can already tap the egg in the Nexus for Energy.'],
+	},
+	{
+		id: 'surveys', icon: 'check', label: 'Daily surveys', title: 'Bookend your day',
+		steps: [
+			['Check in', 'On Earth, choose a feeling and one priority. A check-in streak strengthens your Solar Panels.'],
+			['Check out', 'Review the day and save a note. A check-out streak powers Lunar Panels. Find past entries in Archives → Journal.'],
+			['Make it shorter', 'In Settings → Daily surveys, turn off prompts or move them with the arrows. Choose Guided steps or One page.'],
+		],
+		detail: ['Can I add a feeling?', 'In Settings → Mood palette, name a feeling, pick its icon and add it. Pin up to five to the first row. Tap a selected mood again to clear it.'],
 	},
 	{
 		id: 'goals', icon: 'tasks', label: 'Tasks & habits', title: 'Plan a small win',
@@ -36,6 +45,14 @@ export const TUTORIAL_CHAPTERS: readonly Chapter[] = [
 			['Step away', 'Hide keeps time running. Pause stops it. Save before leaving, and add a note to remind yourself where to resume a task.'],
 		],
 		detail: ['When do boosts start?', 'Buy boosts in the Lair under Upgrades. Select them before starting. They kick in at 30 seconds, Dual at 15 minutes with two selected and Trio at 30 minutes with three.'],
+	},
+	{
+		id: 'offline', icon: 'moon', label: 'Offline hoard', title: 'Plan time away',
+		steps: [
+			['Find your hoard', 'At 500 lifetime Energy, open Earth → Focus → Offline hoard. Check the stored time and weekly spell progress.'],
+			['Choose offline boosts', 'Look for an open slot before selecting a boost. Your offline choices are separate from the boosts you start with a timer.'],
+			['Compare your return', 'Note your Energy before you leave. When you return, check your Heart upgrades if offline production seems low.'],
+		],
 	},
 	{
 		id: 'pillars', icon: 'book', label: 'Pillars', title: 'Where did your week go?',
@@ -73,13 +90,30 @@ export const TUTORIAL_CHAPTERS: readonly Chapter[] = [
 		detail: ['How do Amplifiers stack?', 'Your multiplier starts at ×1. Ten basic Amplifiers add 1 for a total of ×2. Each kind triples its contribution at level 100 and every 25 levels after that. At level 500 the bonus is ×150.'],
 	},
 	{
+		id: 'upgrades', icon: 'growth', label: 'Type I & II', title: 'Pick the next upgrade',
+		steps: [
+			['Type I · core', 'At M2 open Lair → Upgrades. Each core level gives ×1.25 production and ×1.1 durability. Paid levels need only Energy after Armageddon.'],
+			['Type II · special', 'This improves one statistic. Every tenth level doubles its bonus. With a 30-day streak, one Solar Panel goes from 301 to 661 at level 10.'],
+			['Check the requirement', 'Own one Panel or Turbine to start. Later buildings need 25 owned for Type I and 100 for Type II. Type II lasts until Transcension.'],
+		],
+		detail: ['Which one first?', 'Check the producer’s share. A core upgrade on a building supplying 80% of output adds about 20% to the fleet if everything else stays fixed.'],
+	},
+	{
+		id: 'links', icon: 'tasks', label: 'Goal multipliers', title: 'Connect work to Energy',
+		steps: [
+			['Choose a pillar', 'Complete goals in a category you care about. Collect the rewards so the XP counts.'],
+			['Open Production → Goals', 'At M3, check each category’s requirements. Link a multiplier with Dark Energy to improve production.'],
+			['See the difference', 'Open Production details. Compare Linked goals with Amplifiers to see how the two factors work together.'],
+		],
+	},
+	{
 		id: 'milestones', icon: 'growth', label: 'Milestones', title: 'Follow the gold bar',
 		steps: [
 			['Spend freely', 'Milestones count every Energy you earn. Buying a building never moves the bar backward.'],
 			['Find the next unlock', 'The Nexus shows your next reward. Reach 50 for Production, 200 for Dark Energy and 500 for the offline hoard in Focus.'],
 			['Keep the Shards', 'Energy keeps growing while your dragon matures. M2 opens at hatching. Check the next age and Energy targets in the Nexus.'],
 		],
-		detail: ['Why does the bar move unevenly?', 'The bar tracks both lifetime Energy and dragon age. Your dragon keeps growing while you focus. Every milestone pays Shards once.'],
+		detail: ['Why does the bar move unevenly?', 'The first bar counts Energy directly. Later bars track how much your lifetime Energy has multiplied. Spending never sets you back. Each milestone pays Shards once.'],
 	},
 	{
 		id: 'fury', icon: 'shield', label: 'Fury & Population', title: 'Calm your dragon',
@@ -106,13 +140,29 @@ export const TUTORIAL_CHAPTERS: readonly Chapter[] = [
 		],
 	},
 	{
+		id: 'special', icon: 'energy', label: 'Special production', title: 'Follow the resource chain',
+		steps: [
+			['Start at M5', 'Open Lair → Production → Special. Generation lists machines that produce resources beyond Energy.'],
+			['Check the source', 'The Dark Generator uses Dark Energy earned this era outside generation. Its own rewards do not feed back into the calculation.'],
+			['Compare costs', 'Check the Incinerator for fuel and the Convertor for resource exchanges. Keep enough currency for your next upgrade.'],
+		],
+	},
+	{
 		id: 'prestige', icon: 'crown', label: 'Prestige', title: 'Before you reset',
 		steps: [
 			['Armageddon · Milestone 5', 'Earn 100M Energy and 1K Dark Energy in one run. With people still alive, end the run for Plasma.'],
-			['Transcension · Milestone 8', 'Earn 25K Dark Energy this era, finish two Armageddons and rebuild to 1T Energy.'],
-			['Check the preview', 'Transcension trades the era for Dark Plasma and Anomalies. Check what you keep before you confirm.'],
+			['Apocalypse types', 'All unlocked types boost Plasma together. Your selection changes population loss. Plasma cannot exceed your population.'],
+			['Transcension · Milestone 8', 'Earn 25K Dark Energy this era, finish two Armageddons and rebuild to 1T Energy. Reset for Dark Plasma and Anomalies.'],
 		],
-		detail: ['What does Transcension clear?', 'Temporary production, Armageddon progress, active spells, shrine fuel and Heart charge reset. Your lifetime milestones stay unlocked.'],
+		detail: ['What does Transcension clear?', 'Energy, Dark Energy, Plasma and purchased Apocalypse levels reset. Keep your unlocked types, goal XP and Dark Plasma. Buy the goal production upgrades again each era.'],
+	},
+	{
+		id: 'respec', icon: 'scales', label: 'Respec', title: 'Change one investment',
+		steps: [
+			['Pick a system', 'Open Lair → Prestige → Respec. Choose the part of your build you want to redo. Read the cost and refund before confirming.'],
+			['Check what goes away', 'An Amplifier respec removes the Amplifiers and their gilds. A shrine respec also empties its fuel.'],
+			['Reinvest', 'Compare production before and after rebuilding. Selling a single building instead returns half its purchase price.'],
+		],
 	},
 	{
 		id: 'pantheons', icon: 'temple', label: 'Olympians & Titans', title: 'Gather a Pantheon',
@@ -120,6 +170,39 @@ export const TUTORIAL_CHAPTERS: readonly Chapter[] = [
 			['Raise a monument', 'Build Gaia’s Olympian Pantheon to summon Olympians. The Titan Pantheon opens the way to Titans.'],
 			['Power the Fuser', 'Each different member you summon doubles the Fuser’s base output. Five members give ×32.'],
 			['Start Titanomachy', 'Awaken Chaos and keep Zeus and Kronos active together. Sending Kronos to Tartarus ends the battle.'],
+		],
+	},
+	{
+		id: 'resonance', icon: 'temple', label: 'Fuser & Resonance', title: 'Count distinct gods',
+		steps: [
+			['Build the Fuser', 'Unlock the Titan Pantheon. The Deity-Powered Fuser costs 50 Shards to unlock and starts at 10 quadrillion Energy.'],
+			['Summon someone new', 'Apollo doubles Solar output, Artemis doubles Lunar and Zeus doubles Lightning Rods. More levels do not repeat these specific bonuses.'],
+			['Buy Pantheon Resonance Field', 'With 100 Fusers, open Type II. Five distinct members give ×32 per upgrade. Prices begin at 50M Dark Energy and rise 20% per level.'],
+		],
+		detail: ['What happens at level 10?', 'The Fuser gains a separate ×2 to output. With five members, going from level 9 to 10 gives ×32 from Resonance and ×2 from the milestone, or ×64 together.'],
+	},
+	{
+		id: 'evolution', icon: 'growth', label: 'Quantum & Evolution', title: 'Grow a machine into a dragon',
+		steps: [
+			['Signal Chaos', 'In Upgrades → Evolution, spend Plasma and Quarks on Quantum Growth. The first growth forms an egg. Each growth doubles output.'],
+			['Awaken Chaos', 'Every five growths unlock another Evolution Serum. Spend Dark Plasma and Quarks for ×5 output per evolution.'],
+			['Unleash Chaos', 'After five evolutions you can transform this producer. Your first Metamorphosis costs 1,000 Anomalies. Each later one costs ten times as much.'],
+		],
+	},
+	{
+		id: 'metamorphosis', icon: 'crown', label: 'Metamorphosis', title: 'Power the whole fleet',
+		steps: [
+			['Choose carefully', 'The transformed family gets ×100 output, damage immunity and ×25 instead of ×5 for every evolution.'],
+			['Check the global bonus', 'With a 30-day streak, 10 transformed Solar Panels give all producers ×4. Different families multiply together. Type II stays separate.'],
+			['Rebuild after Transcension', 'The transformation stays. Buy buildings again to restore their global bonus. Growth and evolution levels reset.'],
+		],
+	},
+	{
+		id: 'tools', icon: 'settings', label: 'Settings & sound', title: 'Set up a quieter session',
+		steps: [
+			['Simplify the screen', 'Open Settings → Appearance to hide sprites, switch off scenery or change the resource panel layout.'],
+			['Check alerts', 'Use Sound & alerts for music and effects. Test a short timer on your device before relying on background alerts.'],
+			['Protect your data', 'Device & data changes the update rate without changing rewards. Reset everything permanently removes local data, including your goals.'],
 		],
 	},
 ];

@@ -45,8 +45,6 @@ type PurchaseButtonProps = {
 
 export function LairPurchaseButton({ label, itemName, compact = false, disabled = false, missing, costs, onPress }: PurchaseButtonProps) {
 	const [visible, setVisible] = useState(false);
-	const resources = useWorldStore(state => visible && costs ? state.resourceStore.resources : undefined);
-	const reason = resources && costs ? missingPurchaseCosts(costs, resources) : missing;
 	return (
 		<>
 			<ActionButton accessibilityLabel={itemName ? label + ', ' + itemName : label} cue="purchase" compact={compact} label={label} disabled={disabled} onDisabledPress={() => setVisible(true)} onPress={onPress} />
@@ -55,16 +53,23 @@ export function LairPurchaseButton({ label, itemName, compact = false, disabled 
 					<CuePressable cue={false} style={styles.dialog} onPress={event => event.stopPropagation()}>
 						<Text style={styles.title}>{disabled ? 'Cannot purchase yet' : 'Ready to purchase'}</Text>
 						<Text style={uiStyles.muted}>{itemName || 'Purchase requirements'}</Text>
-						<View style={styles.requirements}>
-							{reason?.length ? reason.map(requirement => <Text key={requirement} style={styles.requirement}>• {requirement}</Text>)
-								: disabled && <Text style={styles.requirement}>This purchase is not available right now.</Text>}
-						</View>
+						<Requirements costs={costs} missing={missing} disabled={disabled} />
 						<ActionButton compact label="Close" onPress={() => setVisible(false)} />
 					</CuePressable>
 				</CuePressable>
 			</Modal>}
 		</>
 	);
+}
+
+// Only an open purchase dialog needs to track live balances.
+function Requirements({ costs, missing, disabled }: Pick<PurchaseButtonProps, 'costs' | 'missing' | 'disabled'>) {
+	const resources = useWorldStore(state => costs ? state.resourceStore.resources : undefined);
+	const reason = resources && costs ? missingPurchaseCosts(costs, resources) : missing;
+	return <View style={styles.requirements}>
+		{reason?.length ? reason.map(requirement => <Text key={requirement} style={styles.requirement}>• {requirement}</Text>)
+			: disabled && <Text style={styles.requirement}>This purchase is not available right now.</Text>}
+	</View>;
 }
 
 const styles = StyleSheet.create({

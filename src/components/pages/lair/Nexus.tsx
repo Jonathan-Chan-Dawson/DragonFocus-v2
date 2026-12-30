@@ -45,18 +45,19 @@ function DragonStage({ focused, showFury }: { focused: number; showFury: boolean
 	const pulse = useSharedValue(1);
 	const pose = useAnimatedStyle(() => ({ transform: [{ scale: tap.get() }] }));
 	const ring = useAnimatedStyle(() => ({ opacity: 1 - pulse.get(), transform: [{ scale: 0.65 + pulse.get() * 0.65 }] }));
-	const [reward, setReward] = useState<ReturnType<typeof clickDragon>>();
+	const [readout, setReadout] = useState<{ reward: ReturnType<typeof clickDragon>; expires: number }>();
+	const reward = readout?.reward;
 	const line = useNexusLine(stageId, focused, !!reward);
 	useEffect(() => {
-		if (!reward) return;
-		const timer = setTimeout(() => setReward(undefined), 2000);
+		if (!readout) return;
+		const timer = setTimeout(() => setReadout(undefined), Math.max(0, readout.expires - Date.now()));
 		return () => clearTimeout(timer);
-	}, [reward]);
+	}, [readout]);
 
 	function gather() {
 		const result = clickDragon();
 		if (!result) return false;
-		setReward(result);
+		setReadout({ reward: result, expires: Date.now() + 2000 });
 		if (!reduced) {
 			tap.set(withSequence(withTiming(0.94, { duration: 70 }), withSpring(1, { damping: 10, stiffness: 260 })));
 			pulse.set(0);

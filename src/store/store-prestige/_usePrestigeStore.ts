@@ -1,6 +1,6 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { saveStorage } from '@/store/persistence';
 import { create } from 'zustand';
-import { createJSONStorage, persist } from 'zustand/middleware';
+import { persist } from 'zustand/middleware';
 import { createArmageddonSlice } from './createArmageddonSlice';
 import { createDeitySlice } from './createDeitySlice';
 import { createPrestigeCoreSlice } from './createPrestigeCoreSlice';
@@ -23,7 +23,7 @@ export const usePrestigeStore = create<PrestigeStoreState>()(
 		}),
 		{
 			name: 'dragonfocus:prestige',
-			storage: createJSONStorage(() => AsyncStorage),
+			storage: saveStorage(),
 			merge: (persisted, current) => {
 				if (persisted == null) return current;
 				const stored = persisted as Omit<Partial<PrestigeStoreState>, 'selectedApocalypse'> & { selectedApocalypse?: ApocalypseType | 'standard' };

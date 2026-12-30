@@ -1,8 +1,9 @@
+import { saveStorage } from '@/store/persistence';
 import { clampVolume, DEFAULT_AUDIO_PREFERENCES, type AudioPreferences } from '@/audio/preferences';
 import type { NumberFormatStyle } from '@/utils/number-abbreviation';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { clearAppStorage } from '@/services/storage';
 import { create, type StateCreator } from 'zustand';
-import { createJSONStorage, persist } from 'zustand/middleware';
+import { persist } from 'zustand/middleware';
 import { useProductionStore } from './store-production/_useProductionStore';
 import { useProductivityStore } from './store-productivity/_useProductivityStore';
 import { useWorldStore } from './store-world/_useWorldStore';
@@ -88,33 +89,6 @@ export interface AppStoreState extends AudioPreferences {
 	startGame: () => void;
 	resetEverything: () => Promise<void>;
 }
-
-const storageKeys = [
-	'dragonfocus:app',
-	'dragonfocus:resources',
-	'dragonfocus:production',
-	'dragonfocus:production-special',
-	'dragonfocus:productivity',
-	'dragonfocus:monuments',
-	'dragonfocus:goal-multipliers',
-	'dragonfocus:goals',
-	'dragonfocus:surveys',
-	'dragonfocus:pomodoro',
-	'dragonfocus:offline',
-	'dragonfocus:online-progress',
-	'dragonfocus:world',
-	'dragonfocus:world-options',
-	'dragonfocus:world-state',
-	'dragonfocus:dragon',
-	'dragonfocus:prestige',
-	'dragonfocus:crimson-heart',
-	'dragonfocus:convertor',
-	'dragonfocus:spells',
-	'dragonfocus:black-market',
-	'dragonfocus:population',
-	'dragonfocus:stats',
-	'dragonfocus:premium',
-];
 
 type AppSlice<Keys extends keyof AppStoreState> = StateCreator<AppStoreState, [], [], Pick<AppStoreState, Keys>>;
 
@@ -246,7 +220,7 @@ const createAppResetSlice: AppSlice<'resetEverything'> = set => ({
 		useStatsStore.getState().reset();
 		usePremiumStore.getState().reset();
 		useDevelopmentStore.getState().temporaryCheats.reset();
-		await AsyncStorage.multiRemove(storageKeys);
+		await clearAppStorage();
 		set({ version: 5, hasEntered: false, startedAt: undefined, theme: 'system', autoHarvest: false, ...DEFAULT_AUDIO_PREFERENCES, brightness: 1, progressUpdateFrequencyHz: DEFAULT_PROGRESS_UPDATE_FREQUENCY, requireDailyCheckIn: true, requireDailyCheckOut: false, reverseItemLayout: false, secondaryPanelLayout: 'horizontal', showNewsBar: true, showScenery: true, followDaylight: true, backgroundStyle: 'nexus', dragonCosmetic: 'classic', weatherEffects: { rain: false, tremors: false, brightness: false }, noSpritesMode: false, numberFormat: 'short', lastOpenedAt: new Date().toISOString(), seenGovernmentLogIds: [], pageUnlockNoticesInitialized: false, seenPageUnlockNoticeIds: [] });
 	},
 });
@@ -257,6 +231,6 @@ export const useAppStore = create<AppStoreState>()(
 			...createAppPreferencesSlice(...store),
 			...createAppResetSlice(...store),
 		}),
-		{ name: 'dragonfocus:app', storage: createJSONStorage(() => AsyncStorage) },
+		{ name: 'dragonfocus:app', storage: saveStorage() },
 	),
 );

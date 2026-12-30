@@ -38,10 +38,16 @@ export function createAlertQueue(driver: Driver) {
 		pending = pending.then(async () => {
 			if (id !== generation) return;
 			if (!alert) return driver.cancel();
-			const allowed = await driver.authorize(ask);
-			if (id !== generation) return;
-			if (!allowed || alert.at <= Date.now()) return driver.cancel();
-			await driver.schedule(alert);
+			try {
+				const allowed = await driver.authorize(ask);
+				if (id !== generation) return;
+				if (!allowed || alert.at <= Date.now()) return driver.cancel();
+				await driver.schedule(alert);
+			} catch (error) {
+				// A failed replacement must not leave the old deadline armed.
+				driver.failed(error);
+				if (id === generation) await driver.cancel();
+			}
 		}).catch(driver.failed);
 		return pending;
 	};

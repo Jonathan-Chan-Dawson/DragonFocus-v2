@@ -30,12 +30,13 @@ function GrowthButton({ size, minimal }: Pick<GlobeProps, 'size' | 'minimal'>) {
 	const grow = useWorldStore(state => state.dragonStore.clickWorld);
 	const reduced = useReducedMotion();
 	const pulse = useSharedValue(1);
-	const [gain, setGain] = useState<Decimal>();
+	const [readout, setReadout] = useState<{ gain: Decimal; expires: number }>();
+	const gain = readout?.gain;
 	useEffect(() => {
-		if (!gain) return;
-		const timeout = setTimeout(() => setGain(undefined), 950);
+		if (!readout) return;
+		const timeout = setTimeout(() => setReadout(undefined), Math.max(0, readout.expires - Date.now()));
 		return () => clearTimeout(timeout);
-	}, [gain]);
+	}, [readout]);
 
 	const bounce = useAnimatedStyle(() => ({
 		transform: [{ scale: interpolate(pulse.get(), [0, 0.065, 0.21, 0.35, 0.47, 1], [1, 0.945, 1.042, 0.995, 1, 1]) }],
@@ -53,7 +54,8 @@ function GrowthButton({ size, minimal }: Pick<GlobeProps, 'size' | 'minimal'>) {
 		const amount = grow();
 		if (amount === undefined) return false;
 		// Only the readout is grouped. Every tap still buys its own population tick.
-		setGain(previous => decimal(previous).plus(amount));
+		const now = Date.now();
+		setReadout(previous => ({ gain: decimal(previous && previous.expires > now ? previous.gain : 0).plus(amount), expires: now + 950 }));
 		if (!reduced) {
 			pulse.set(0);
 			pulse.set(withTiming(1, { duration: 880, easing: Easing.linear }));

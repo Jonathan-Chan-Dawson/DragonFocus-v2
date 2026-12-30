@@ -1,4 +1,5 @@
 import { WorldHistory } from '../earth/living/WorldHistory';
+import { moodIcon } from '@/constants/mood-icons';
 import { ShellIcon } from '@/components/app-shell/ShellIcon';
 import { CuePressable } from '@/components/ui/CuePressable';
 import { ActionButton, Card, EmptyState, TabStrip, uiStyles } from '@/components/ui/DragonUI';
@@ -6,7 +7,7 @@ import { dragonTheme } from '@/constants/dragon-theme';
 import { useProductivityStore } from '@/store/store-productivity/_useProductivityStore';
 import type { SurveySession } from '@/store/store-productivity/createSurveySlice';
 import { formatDecimal } from '@/utils/decimal';
-import { useState } from 'react';
+import { memo, useMemo, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { styles } from './archives.styles';
 import { journalEntries } from './journal-entries';
@@ -14,9 +15,11 @@ import { journalEntries } from './journal-entries';
 const { colors } = dragonTheme;
 const archiveMood = (mood?: string) => mood ? mood.replace(/\b\w/g, character => character.toUpperCase()) : '—';
 
-function Entry({ session }: { session: SurveySession }) {
+const Entry = memo(function Entry({ session }: { session: SurveySession }) {
 	const [expanded, setExpanded] = useState(false);
 	const { checkIn, checkOut } = session;
+	const icons = useProductivityStore(state => state.surveyPreferences.moodIcons);
+	const feeling = checkOut?.mood || checkIn?.mood;
 	const date = new Date(session.date + 'T12:00:00');
 	const day = Number.isNaN(date.getTime()) ? session.date : date.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
 	const moods = [checkIn?.mood, checkOut?.mood].filter(Boolean).map(archiveMood);
@@ -25,7 +28,7 @@ function Entry({ session }: { session: SurveySession }) {
 		<View style={styles.entry}>
 			<CuePressable accessibilityRole="button" accessibilityState={{ expanded }} cue={expanded ? 'tap' : 'select'}
 				style={({ pressed }) => [styles.entryHeader, (pressed || expanded) && styles.entryActive]} onPress={() => setExpanded(!expanded)}>
-				<ShellIcon name={checkIn?.reflection || checkOut?.reflection ? 'book' : 'sun'} color={colors.gold} size={20} />
+				<ShellIcon name={feeling ? moodIcon(feeling, icons) : checkIn?.reflection || checkOut?.reflection ? 'book' : 'sun'} color={colors.gold} size={20} />
 				<View style={styles.entryCaption}>
 					<Text style={styles.entryDay}>{day}</Text>
 					<Text style={uiStyles.muted}>{summary}</Text>
@@ -44,11 +47,11 @@ function Entry({ session }: { session: SurveySession }) {
 			</View>}
 		</View>
 	);
-}
+});
 
 export function Journal() {
 	const surveys = useProductivityStore(state => state.surveys);
-	const sessions = journalEntries(surveys);
+	const sessions = useMemo(() => journalEntries(surveys), [surveys]);
 	const [view, setView] = useState<'journal' | 'table'>('journal');
 	const [limit, setLimit] = useState(7);
 	const visible = sessions.slice(0, limit);

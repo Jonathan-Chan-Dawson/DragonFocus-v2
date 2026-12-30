@@ -101,7 +101,7 @@ function FleetBreakdown({ energyPerTick, boost, charge }: { energyPerTick: Decim
 	return <>
 		<View style={styles.breakdown}>
 			{[
-				['Base Energy per tick', formatDecimal(raw, 4)],
+				['Producer Energy per tick', formatDecimal(raw, 4)],
 				['Amplifiers', '×' + formatDecimal(boost, 3)],
 				['Linked goals', '×' + formatDecimal(goals, 3)],
 				['Session boosts', '×' + formatDecimal(sessionBoost, 3)],

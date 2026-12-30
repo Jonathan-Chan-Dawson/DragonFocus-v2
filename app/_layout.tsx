@@ -9,7 +9,7 @@ import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
-const stores = [useAppStore, ...Object.values(appStoreSlices)];
+const stores = [useAppStore, ...Object.values(appStoreSlices)].filter(store => 'persist' in store);
 const restored = () => stores.every(store => store.persist.hasHydrated());
 function subscribe(listener: () => void) {
 	const stops = stores.map(store => store.persist.onFinishHydration(listener));

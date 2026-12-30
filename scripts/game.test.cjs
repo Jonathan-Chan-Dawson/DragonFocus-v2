@@ -8,7 +8,7 @@ const state = appStoreSlices.productivity.getState;
 const timer = () => state().pomodoro;
 
 test('every store finishes loading on first launch', () => {
-	const failed = Object.entries({ ...appStoreSlices, app: useAppStore }).filter(([, store]) => !store.persist.hasHydrated());
+	const failed = Object.entries({ ...appStoreSlices, app: useAppStore }).filter(([, store]) => 'persist' in store && !store.persist.hasHydrated());
 	assert.deepEqual(failed.map(([name]) => name), []);
 });
 

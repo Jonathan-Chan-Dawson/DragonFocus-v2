@@ -2,7 +2,7 @@ import type { GoalArchetype } from '@/types/goals.types';
 import type { GoalStoreState } from './createGoalSlice';
 import type { FocusSessionMode } from './createPomodoroSlice';
 
-// The productivity store is serialized on every tick. Lifetime totals live in useStatsStore.
+// History stays in the full productivity snapshot. Lifetime totals live in useStatsStore.
 export const FOCUS_HISTORY_LIMIT = 1024;
 
 export interface FocusRecord {

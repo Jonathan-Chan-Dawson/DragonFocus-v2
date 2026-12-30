@@ -2,17 +2,16 @@ import { ShellIcon } from './ShellIcon';
 import type { GoalReward } from '@/types/goals.types';
 import { CuePressable } from '@/components/ui/CuePressable';
 import { DragonSprite } from '@/components/ui/Scenery';
-import { useOfflineProgressStore } from '@/store/store-offline-progress/_useOfflineProgressStore';
-import { useOnlineProgressStore } from '@/store/store-online-progress/_useOnlineProgressStore';
+import { createProgressClock } from '@/store/progress-clock';
+import { flushSaves, takeTimerSavedAt } from '@/store/persistence';
 import { useWorldStore } from '@/store/store-world/_useWorldStore';
 import { appStoreSlices, useAppStore } from '@/store/useAppStore';
 import { useProductivityStore } from '@/store/store-productivity/_useProductivityStore';
 import type { SpecialRewardNotification } from '@/store/store-productivity/createGoalSlice';
 import { useSegments } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { AppState, type AppStateStatus } from 'react-native';
-import { Modal, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useEffect, useState, useSyncExternalStore } from 'react';
+import { AppState, Modal, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { formatDecimal, setDefaultDecimalFormat } from '@/utils/decimal';
 import { declassifiedLogs } from '@/data/world-data/government-logs';
 import { ReportText } from '@/components/pages/archives/ReportText';
@@ -21,69 +20,84 @@ import { appFonts, dragonTheme } from '@/constants/dragon-theme';
 import { unlockedPageNoticeIds } from '@/data/world-data/page-unlocks';
 
 // A foreground tick must never overwrite a partially restored timer or world.
-const stores = [useAppStore, ...Object.values(appStoreSlices)];
+const stores = [useAppStore, ...Object.values(appStoreSlices)].filter(store => 'persist' in store);
 const hydrated = () => stores.every(store => store.persist.hasHydrated());
 const subscribeHydration = (notify: () => void) => {
 	const unsubscribe = stores.flatMap(store => [store.persist.onHydrate(notify), store.persist.onFinishHydration(notify)]);
 	return () => unsubscribe.forEach(stop => stop());
 };
 
-/** One global clock owns online progress. Screens never create competing intervals. */
+/** One clock owns both sides of the foreground/background boundary. */
 function NewGameManager() {
 	const hasEntered = useAppStore(state => state.hasEntered);
-	const updateFrequencyHz = useAppStore(state => state.progressUpdateFrequencyHz);
 	useEffect(() => {
 		if (!hasEntered) return;
-		const requestedIntervalMs = 1_000 / updateFrequencyHz;
-		let previousCommit = Date.now();
-		let nextCommit = previousCommit + requestedIntervalMs;
-		let active = AppState.currentState === 'active';
-		let frame: number;
-		const runFrame = () => {
+		const clock = createProgressClock(appStoreSlices, takeTimerSavedAt());
+		let active: boolean | undefined;
+		let frame: number | undefined;
+		let timeout: ReturnType<typeof setTimeout> | undefined;
+		let interval = 1000 / useAppStore.getState().progressUpdateFrequencyHz;
+		let next = 0;
+		function cancel() {
+			if (frame !== undefined) cancelAnimationFrame(frame);
+			clearTimeout(timeout);
+			frame = timeout = undefined;
+		}
+		function schedule() {
+			if (!active) return;
+			if (interval <= 20) frame = requestAnimationFrame(run);
+			else timeout = setTimeout(run, Math.max(1, next - Date.now()));
+		}
+		function run() {
+			if (!active) return;
 			const now = Date.now();
-			if (active && now >= nextCommit) {
-				const seconds = Math.max(0, (now - previousCommit) / 1_000);
-				previousCommit = now;
-				const intervalsElapsed = Math.max(1, Math.floor((now - nextCommit) / requestedIntervalMs) + 1);
-				nextCommit += intervalsElapsed * requestedIntervalMs;
-				useOnlineProgressStore.getState().tickWorld(seconds);
+			if (now >= next || next - now > interval) {
+				next = now < next ? now + interval : next + (Math.floor((now - next) / interval) + 1) * interval;
+				clock.advance(now);
 			}
-			frame = requestAnimationFrame(runFrame);
-		};
-		frame = requestAnimationFrame(runFrame);
-		const subscription = AppState.addEventListener('change', state => {
-			active = state === 'active';
-			previousCommit = Date.now();
-			nextCommit = previousCommit + requestedIntervalMs;
+			schedule();
+		}
+		function change(visible: boolean) {
+			if (active === visible) return;
+			const opening = active === false && visible;
+			active = visible;
+			if (visible) {
+				next = Date.now() + interval;
+				clock.resume();
+				if (opening) useAppStore.getState().markOpened();
+				schedule();
+			} else {
+				cancel();
+				clock.suspend();
+				void flushSaves();
+			}
+		}
+		change(AppState.currentState === 'active');
+		const subscription = AppState.addEventListener('change', state => change(state === 'active'));
+		const preferences = useAppStore.subscribe((state, prev) => {
+			if (state.progressUpdateFrequencyHz === prev.progressUpdateFrequencyHz) return;
+			cancel();
+			interval = 1000 / state.progressUpdateFrequencyHz;
+			next = Date.now() + interval;
+			schedule();
 		});
+		const hide = () => change(false);
+		const show = () => change(AppState.currentState === 'active');
+		if (Platform.OS === 'web') {
+			window.addEventListener('pagehide', hide);
+			window.addEventListener('pageshow', show);
+		}
 		return () => {
-			cancelAnimationFrame(frame);
+			active = false;
+			cancel();
+			clock.stop();
 			subscription.remove();
-		};
-	}, [hasEntered, updateFrequencyHz]);
-	return null;
-}
-
-/** AppState transitions delimit one O(1) offline progression calculation. */
-function NewOfflineManager() {
-	const hasEntered = useAppStore(state => state.hasEntered);
-	const stateRef = useRef<AppStateStatus>(AppState.currentState);
-	useEffect(() => {
-		if (!hasEntered) return;
-		useOnlineProgressStore.getState().giveOfflineProgress();
-		const subscription = AppState.addEventListener('change', nextState => {
-			const previous = stateRef.current;
-			stateRef.current = nextState;
-			if (previous === 'active' && (nextState === 'background' || nextState === 'inactive')) {
-				useOfflineProgressStore.getState().markBackgrounded();
-				useWorldStore.getState().optionsStore.setActivity('off-app');
-			} else if (nextState === 'active' && previous !== 'active') {
-				useOnlineProgressStore.getState().giveOfflineProgress();
-				useWorldStore.getState().optionsStore.setActivity('idle');
-				useAppStore.getState().markOpened();
+			preferences();
+			if (Platform.OS === 'web') {
+				window.removeEventListener('pagehide', hide);
+				window.removeEventListener('pageshow', show);
 			}
-		});
-		return () => subscription.remove();
+		};
 	}, [hasEntered]);
 	return null;
 }
@@ -110,8 +124,11 @@ export function AppManagers() {
 	}, [dragonSpawned, hasEntered, milestone, noticesInitialized, unlockStoresHydrated]);
 	useEffect(() => {
 		if (!unlockStoresHydrated || !hasEntered) return;
-		for (const reached of MILESTONES) {
-			if (reached.id > 0 && reached.id <= milestone) useWorldStore.getState().claimMilestone(reached.id);
+		const { claimedMilestones, claimMilestone } = useWorldStore.getState();
+		const claimed = new Set(claimedMilestones);
+		for (const { id } of MILESTONES) {
+			if (id > milestone) break;
+			if (id > 0 && !claimed.has(id)) claimMilestone(id);
 		}
 	}, [hasEntered, milestone, unlockStoresHydrated]);
 	const focusing = useProductivityStore(state => state.pomodoro.status !== "idle");
@@ -154,7 +171,7 @@ export function AppManagers() {
 	};
 	return (
 		<>
-			{unlockStoresHydrated && <><NewGameManager /><NewOfflineManager /></>}
+			{unlockStoresHydrated && <NewGameManager />}
 			<Modal visible={Boolean(lifecycleCopy)} transparent animationType="fade" onRequestClose={() => undefined}>
 				<ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[managerStyles.scrim, { flex: undefined, flexGrow: 1 }]}>
 					<View style={[managerStyles.card, lifecyclePhase !== 'spawn' && managerStyles.deathCard]}>

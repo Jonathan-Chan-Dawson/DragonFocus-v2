@@ -6,6 +6,7 @@ import type { ProductionSpecialSlice, ProductionSpecialStoreState } from './_use
 import { useWorldStore } from '../store-world/_useWorldStore';
 import { getDeityLevels, useProductionStore } from '../store-production/_useProductionStore';
 import { useProductivityStore } from '../store-productivity/_useProductivityStore';
+import { activeHabitStreakTotal } from '../store-productivity/habit-schedule';
 
 const snackboxSpellTypes = ['energy', 'dark-energy', 'calm', 'armageddon', 'mega'] as const;
 
@@ -25,7 +26,7 @@ const initialState = () => ({ spellInventory: [] as Spell[], activeSpells: [] as
 
 export const effectiveHecateLevel = () => {
 	const levels = useProductionStore.getState().levels;
-	const streakActive = useProductivityStore.getState().goals.incompleteHabits.some(habit => habit.streakState === 'active' && habit.streak > 0);
+	const streakActive = activeHabitStreakTotal(useProductivityStore.getState().goals) > 0;
 	return getDeityLevels(levels, streakActive).hecate ?? 0;
 };
 

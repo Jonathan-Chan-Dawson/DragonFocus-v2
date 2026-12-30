@@ -12,7 +12,7 @@ import { useProductivityStore } from '@/store/store-productivity/_useProductivit
 import { useAppStore } from '@/store/useAppStore';
 import { DragonSprite, Scenery, useMinimalArtwork } from '@/components/ui/Scenery';
 import { router } from 'expo-router';
-import { memo, useEffect, useState } from 'react';
+import { memo, useEffect, useMemo, useState } from 'react';
 import { ScrollView, Text, View, useWindowDimensions } from 'react-native';
 import Animated, { FadeIn, useReducedMotion } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -40,9 +40,31 @@ export default function FocusSessionRoute() {
 	const diameter = Math.max(190, Math.min(326, width - 56, height * 0.39));
 	const audioMuted = useAppStore(state => state.audioMuted);
 	const setAudioMuted = useAppStore(state => state.setAudioMuted);
-	const pomodoro = useProductivityStore(state => state.pomodoro);
+	// Subscribe to the displayed digits and filled marks. The timer keeps
+	// full precision for expiry, early saves and the first enabled action.
+	const pomodoro = useProductivityStore(useShallow(({ pomodoro: timer }) => ({
+		status: timer.status,
+		sessionMode: timer.sessionMode,
+		isPaused: timer.isPaused,
+		timerHidden: timer.timerHidden,
+		controlsHidden: timer.controlsHidden,
+		elapsedSeconds: Math.floor(timer.elapsedSeconds),
+		secondsRemaining: Math.ceil(timer.secondsRemaining),
+		canSave: timer.elapsedSeconds > 0,
+		filled: timer.status === 'count-up' ? Math.floor(timer.elapsedSeconds % 60)
+			: Math.floor(timer.elapsedSeconds / Math.max(1, timer.activeDurationSeconds) * 60),
+		shortBreakSeconds: timer.shortBreakSeconds,
+		longBreakSeconds: timer.longBreakSeconds,
+		startBreak: timer.startBreak,
+		endSession: timer.endSession,
+		adjustTime: timer.adjustTime,
+		setControlsHidden: timer.setControlsHidden,
+	})));
 	const mode: FocusMode = pomodoro.sessionMode === 'break' ? 'pomodoro' : pomodoro.sessionMode;
-	const pinnedGoals = useProductivityStore(useShallow(state => (state.pomodoro.activeFocus?.goalIds ?? state.pomodoro.pinnedGoalIds).map(id => state.goals.incompleteHabits.find(goal => goal.id === id) ?? state.goals.incompleteTasks.find(goal => goal.id === id)).filter(goal => !!goal)));
+	const goalIds = useProductivityStore(state => state.pomodoro.activeFocus?.goalIds ?? state.pomodoro.pinnedGoalIds);
+	const habits = useProductivityStore(state => state.goals.incompleteHabits);
+	const tasks = useProductivityStore(state => state.goals.incompleteTasks);
+	const pinnedGoals = useMemo(() => goalIds.map(id => habits.find(goal => goal.id === id) ?? tasks.find(goal => goal.id === id)).filter(goal => !!goal), [goalIds, habits, tasks]);
 	const completeGoal = useProductivityStore(state => state.goals.completeGoal);
 	useEffect(() => {
 		if (pomodoro.status === 'idle') router.replace('/(_tabs)/earth?tab=focus');
@@ -50,7 +72,6 @@ export default function FocusSessionRoute() {
 	const seconds = pomodoro.status === 'count-up' ? pomodoro.elapsedSeconds : pomodoro.secondsRemaining;
 	const resting = pomodoro.status === 'countdown-break';
 	const countUp = pomodoro.status === "count-up";
-	const progress = countUp ? (seconds % 60) / 60 : pomodoro.elapsedSeconds / Math.max(1, pomodoro.activeDurationSeconds);
 	const copy = resting ? { eyebrow: 'BREAK', title: 'Time to rest', detail: 'Stretch your shoulders or look into the distance.' } : modeCopy[mode];
 	const current = resting || mode === 'wall' ? undefined : pinnedGoals[0];
 	const step = current?.subgoals.find(item => !item.completedAt);
@@ -89,18 +110,18 @@ export default function FocusSessionRoute() {
 					<Text style={styles.title}>{resting ? 'End this break?' : 'Finish focusing?'}</Text>
 					{!pomodoro.timerHidden && <Text style={styles.detail}>{formatClock(pomodoro.elapsedSeconds)} elapsed</Text>}
 					{resting ? <ActionButton cue={false} label="End break" onPress={() => pomodoro.endSession(false)} />
-					: <ActionButton cue={false} label="Save session" disabled={pomodoro.elapsedSeconds <= 0} onPress={() => pomodoro.endSession(true)} />}
+					: <ActionButton cue={false} label="Save session" disabled={!pomodoro.canSave} onPress={() => pomodoro.endSession(true)} />}
 					<ActionButton tone="quiet" label="Keep going" onPress={() => setConfirm(false)} />
 					{!resting && <ActionButton cue={false} tone="danger" label="Discard session" onPress={() => pomodoro.endSession(false)} />}
 				</Card> : <>
 				<Animated.View key={pomodoro.status} entering={reduced ? undefined : FadeIn.duration(320)} style={[styles.dial, resting && styles.restDial, mode === 'wall' && styles.quiet, { width: diameter, height: diameter }]}>
 					{mode !== 'wall' && <>
-						{!pomodoro.timerHidden && <DialMarks resting={resting} filled={Math.floor(progress * 60)} />}
+						{!pomodoro.timerHidden && <DialMarks resting={resting} filled={pomodoro.filled} />}
 						<DragonSprite stage={resting ? 'sun' : 'heart-of-chaos'} size={diameter * 0.28} />
 					</>}
 					{pomodoro.timerHidden ?
 						<Text style={styles.hiddenMessage}>{mode === 'wall' ? 'You can look away.' : 'Timer hidden'}</Text>
-					: <Text accessibilityRole="timer" numberOfLines={1} adjustsFontSizeToFit style={[styles.timer, { fontSize: diameter * 0.182 }]}>{formatClock(countUp ? seconds : Math.ceil(seconds))}</Text>}
+					: <Text accessibilityRole="timer" numberOfLines={1} adjustsFontSizeToFit style={[styles.timer, { fontSize: diameter * 0.182 }]}>{formatClock(seconds)}</Text>}
 					<Text accessibilityLiveRegion="polite" style={[styles.eyebrow, resting && styles.rest]}>{pomodoro.isPaused ? 'PAUSED' : pomodoro.timerHidden ? resting ? 'RESTING' : 'FOCUSING' : countUp ? 'ELAPSED' : 'REMAINING'}</Text>
 				</Animated.View>
 				{!!detail && !pomodoro.controlsHidden && <Text style={styles.detail}>{detail}</Text>}
@@ -117,7 +138,7 @@ export default function FocusSessionRoute() {
 						{mode === 'pomodoro' && !resting && <>
 							<Text style={styles.detail}>Save this session and take a break</Text>
 							<View style={styles.actions}>
-								{(['short', 'long'] as const).map(kind => <ActionButton key={kind} cue={false} tone="secondary" disabled={pomodoro.elapsedSeconds <= 0}
+								{(['short', 'long'] as const).map(kind => <ActionButton key={kind} cue={false} tone="secondary" disabled={!pomodoro.canSave}
 									label={'Break · ' + (kind === 'short' ? pomodoro.shortBreakSeconds : pomodoro.longBreakSeconds) / 60 + ' min'} onPress={() => takeBreak(kind)} />)}
 							</View>
 						</>}

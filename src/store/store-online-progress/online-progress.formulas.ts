@@ -2,16 +2,12 @@ import type { AppActivity } from '@/types/world.types';
 import { decimal } from '@/utils/decimal';
 import { useOfflineProgressStore } from '../store-offline-progress/_useOfflineProgressStore';
 import { useProductivityStore } from '../store-productivity/_useProductivityStore';
+import { activeHabitStreakTotal } from '../store-productivity/habit-schedule';
 import { getDeityLevels } from '../store-production/_useProductionStore';
 
 export const onlineLog10 = (value: ReturnType<typeof decimal>) => (value.lte(0) ? 0 : Math.max(0, value.log10()));
 
-export const activeStreakCount = () =>
-	useProductivityStore
-		.getState()
-		.goals
-		.incompleteHabits.filter(goal => goal.streakState === 'active')
-		.reduce((total, goal) => total + goal.streak, 0);
+export const activeStreakCount = () => activeHabitStreakTotal(useProductivityStore.getState().goals);
 
 export const pomodoroMultiplier = (levels: Record<string, number>, activity: AppActivity, ...ids: string[]) => {
 	const offline = activity === 'off-app' || activity === 'allowed-app';

@@ -76,7 +76,6 @@ export function SurveySettings() {
 				onAdd={preferences.addGoalCategory}
 				onRemove={preferences.removeGoalCategory}
 			/>
-			<EditableOptions title="Survey emotions" detail="These choices appear in mood questions." items={preferences.emotions} placeholder="New emotion" onAdd={preferences.addEmotion} onRemove={preferences.removeEmotion} />
 			<EditableOptions title="Advice & quote categories" detail="Choose the themes available to check-in and check-out advice." items={preferences.adviceCategories} placeholder="New advice category" onAdd={preferences.addAdviceCategory} onRemove={preferences.removeAdviceCategory} />
 			<Card>
 				<SectionTitle centered title="Quotes" detail="Choose where quotes appear when extra questions are open." />

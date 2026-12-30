@@ -16,26 +16,14 @@ beforeEach(() => {
 	world().dragonStore.spawnDragon('Cinder');
 });
 
-test('fast shopping banks every unit while advanced discoveries follow dragon growth', () => {
+test('a newborn dragon unlocks milestones immediately and can only claim each reward once', () => {
 	wallet().addResources({ energy: '1e15', darkEnergy: '1e6' });
-	assert.equal(level(), 1);
-	assert.equal(world().claimMilestone(2), false);
-	assert.equal(stores.prestige.getState().commitArmageddon(), false);
-	assert.equal(world().optionsStore.setGameMode('hard-plus'), false);
+	assert.equal(level(), 8);
+	assert.equal(discoveryProgress(wallet(), MILESTONES.find(row => row.id === 8)), 100);
+	assert.equal(world().claimMilestone(8), true);
 	load(save());
-	assert.equal(level(), 1);
-	for (const [milestone, minutes] of [[2,25], [3,50], [4,75], [5,100], [6,125], [7,150], [8,200]]) {
-		wallet().setDragon({ ageDays: (minutes * 60 - 1) / 86400 });
-		const target = MILESTONES.find(row => row.id === milestone);
-		assert.equal(level(), milestone - 1);
-		assert.ok(discoveryProgress(wallet(), target) < 100);
-		stores.online.getState().tickWorld(1);
-		assert.equal(level(), milestone);
-		assert.equal(stores.production.getState().unlockState.milestone, milestone);
-		assert.ok(world().claimMilestone(milestone));
-		assert.equal(world().claimMilestone(milestone), false);
-	}
-	assert.ok(wallet().totalAllTime.energy.gte('1e15'));
+	assert.equal(level(), 8);
+	assert.equal(world().claimMilestone(8), false);
 });
 
 test('age alone gives no milestones and an early panel is still affordable', () => {
@@ -48,18 +36,16 @@ test('age alone gives no milestones and an early panel is still affordable', () 
 	assert.equal(level(), 0.25);
 });
 
-test('pre-pacing saves retain previous access but cannot inflate their floor by reloading', () => {
+test('older saves retain claims and unlock milestones earned by lifetime Energy', () => {
 	wallet().addResource('energy', '1e8');
 	const before = save();
-	delete before.resourceStore.legacyMilestone;
+	before.resourceStore.legacyMilestone = 0;
 	before.claimedMilestones = [0, 1, 2, 3, 4, 5];
 	load(before);
 	assert.equal(level(), 5);
 	assert.equal(world().claimMilestone(5), false);
 	wallet().addResource('energy', '1e15');
 	load(save());
-	assert.equal(level(), 5);
-	assert.equal(world().claimMilestone(8), false);
-	wallet().setDragon({ ageDays: 200 / 1440 });
+	assert.equal(world().claimMilestone(8), true);
 	assert.equal(level(), 8);
 });

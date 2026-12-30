@@ -165,7 +165,7 @@ function Armageddon() {
 				])} />
 			</Card>
 			<Card>
-				<SectionTitle title="Apocalypse types" detail="A special Apocalypse remains classified until both of its required archetypes reach Goal Level 1." />
+				<SectionTitle title="Apocalypse types" detail="Reach Goal Level 1 in both paths to reveal a type. All unlocked bonuses stack. Select a type to preview population loss." />
 				{apocalypseTypes.map(type => {
 					const unlocked = prestige.completedApocalypses.includes(type);
 					const requirements = APOCALYPSE_GOAL_REQUIREMENTS[type] ?? [];

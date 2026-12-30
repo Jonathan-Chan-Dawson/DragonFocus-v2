@@ -1,40 +1,21 @@
 import { Scenery, DragonSprite } from '@/components/ui/Scenery';
 import { CuePressable } from '@/components/ui/CuePressable';
-import { localTestingEnabled } from '@/store/store-development/local-testing';
-import { TemporaryCheats } from '@/components/features/development/TemporaryCheats';
 import { SettingSlider, ToggleRow } from '@/components/pages/options/SettingsControls';
 import { ActionButton, Card, Chip, SectionTitle, uiStyles } from '@/components/ui/DragonUI';
 import { useWorldStore } from '@/store/store-world/_useWorldStore';
 import { useAppStore } from '@/store/useAppStore';
 import { confirmAction } from '@/components/ui/confirmAction';
-import { useState } from 'react';
+
 import { Text, View } from 'react-native';
 import { styles } from './options.styles';
 import { AudioSettings } from './AudioSettings';
 import { PROGRESS_UPDATE_FREQUENCIES } from '@/constants/update-frequency.constants';
 
-const GROUPS = [
-	{ id: 'appearance', label: 'Appearance' },
-	{ id: 'audio', label: 'Audio' },
-	{ id: 'device', label: 'Device' },
-	{ id: 'cheats', label: 'Cheats' },
-] as const;
-
-export function GeneralSettings() {
+export function GeneralSettings({ group }: { group: 'appearance' | 'audio' | 'device' }) {
 	const app = useAppStore();
 	const stage = useWorldStore(state => state.resourceStore.dragon.stage);
-	const [group, setGroup] = useState<(typeof GROUPS)[number]['id']>('appearance');
 	return (
 		<>
-			<View style={styles.groups} accessibilityRole="tablist">
-				{GROUPS.filter(item => item.id !== 'cheats' || localTestingEnabled()).map(({ id, label }) => (
-					<CuePressable key={id} cue="select" accessibilityRole="tab" accessibilityState={{ selected: group === id }}
-						onPress={() => setGroup(id)}
-						style={[styles.group, group === id && styles.activeGroup]}>
-						<Text style={[styles.groupLabel, group === id && styles.activeLabel]}>{label}</Text>
-					</CuePressable>
-				))}
-			</View>
 			{group === 'audio' && <AudioSettings />}
 			{group === "appearance" && <>
 			<Card>
@@ -82,7 +63,6 @@ export function GeneralSettings() {
 					<Chip label="Columns" selected={app.secondaryPanelLayout === 'vertical'} onPress={() => app.setSecondaryPanelLayout('vertical')} />
 				</View>
 			</Card>}
-			{localTestingEnabled() && group === 'cheats' && <TemporaryCheats />}
 			{group === "device" && <Card accent="crimson">
 				<SectionTitle centered title="Reset all data" detail="Permanently erase your goals, game progress, records, saved account details and settings on this device." />
 				<ActionButton tone="danger" label="Reset everything" onPress={() => confirmFullReset(app.resetEverything)} />

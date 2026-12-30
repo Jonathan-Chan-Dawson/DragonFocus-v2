@@ -5,6 +5,7 @@ import { useProductionStore } from '../store-production/_useProductionStore';
 import { useWorldStore } from '../store-world/_useWorldStore';
 import { useStatsStore } from '../useStatsStore';
 import { scopeNestedSlice } from '../nested-slice';
+import { settleProgress } from '../progress-clock';
 import type { ProductivitySlice } from './_useProductivityStore';
 import type { AppActivity } from '@/types/world.types';
 import type { GoalArchetype } from '@/types/goals.types';
@@ -132,6 +133,13 @@ const applySessionReward = (session: CompletedPomodoroSession) => {
 
 const selectableBoostIds = new Set(POMODORO_BOOST_UPGRADES.filter(boost => boost.id !== 'dual-boost' && boost.id !== 'trio-boost').map(boost => boost.id));
 
+// Wall-clock deltas are integral milliseconds. Strip floating-point noise
+// without truncating shorter intervals from a split world tick.
+function cleanSeconds(value: number) {
+	const rounded = Math.round(value * 1000) / 1000;
+	return Math.abs(value - rounded) < 1e-9 ? rounded : value;
+}
+
 /** Resolves anti-cheat and focused-mode Heart behavior for the current interval. */
 export const pomodoroActivity = (state: Pick<PomodoroStoreState, 'status' | 'sessionMode' | 'isPaused' | 'elapsedSeconds'>, fallback: AppActivity): AppActivity => {
 	if (state.status === 'idle' || state.isPaused || state.elapsedSeconds < 5) return fallback;
@@ -150,35 +158,47 @@ export const createPomodoroSlice: ProductivitySlice<'pomodoro'> = (set, get) => 
 				if (!Number.isFinite(minutes) || minutes <= 0 || getSlice().status !== 'idle') return false;
 				const seconds = Math.round(minutes * 60);
 				if (!Number.isSafeInteger(seconds) || seconds < 1) return false;
+				settleProgress();
 				const activeFocus = startFocus(goalIds, getRoot().goals, seconds, pillar);
 				setSlice({ activeFocus, lastSessionReward: undefined, status: 'countdown-active', sessionMode: mode, isPaused: false, timerHidden: mode === 'wall', controlsHidden: false, secondsRemaining: seconds, elapsedSeconds: 0, activeDurationSeconds: seconds, sessionStartResources: resourceSnapshot() });
 				return true;
 			},
 			startCountUp: (mode = 'stopwatch', goalIds = getSlice().pinnedGoalIds, pillar) => {
 				if (getSlice().status !== 'idle') return false;
+				settleProgress();
 				const activeFocus = startFocus(goalIds, getRoot().goals, undefined, pillar);
 				setSlice({ activeFocus, lastSessionReward: undefined, status: 'count-up', sessionMode: mode, isPaused: false, timerHidden: mode === 'wall', controlsHidden: false, secondsRemaining: 0, elapsedSeconds: 0, sessionStartResources: resourceSnapshot() });
 				return true;
 			},
-			pause: () => setSlice(state => (state.status === 'idle' ? state : { isPaused: true })),
-			resume: () => setSlice(state => {
-				if (!state.isPaused || state.status === 'idle') return state;
-				if (state.status !== 'countdown-active' || !state.activeFocus) return { isPaused: false };
-				return { isPaused: false, activeFocus: { ...state.activeFocus, deadlineMs: Date.now() + state.secondsRemaining * 1000 } };
-			}),
+			pause: () => {
+				if (getSlice().status === 'idle' || getSlice().isPaused) return;
+				settleProgress();
+				if (getSlice().status !== 'idle') setSlice({ isPaused: true });
+			},
+			resume: () => {
+				if (!getSlice().isPaused || getSlice().status === 'idle') return;
+				settleProgress();
+				const state = getSlice();
+				const activeFocus = state.status === 'countdown-active' && state.activeFocus
+					? { ...state.activeFocus, deadlineMs: Date.now() + state.secondsRemaining * 1000 } : state.activeFocus;
+				setSlice({ isPaused: false, activeFocus });
+			},
 			tick: (seconds = 1) => {
 				const state = getSlice();
 				if (state.status === 'idle' || state.isPaused || !Number.isFinite(seconds) || seconds <= 0) return undefined;
 				if (state.status === 'countdown-active' || state.status === 'countdown-break') {
-					const remaining = Math.max(0, state.secondsRemaining - seconds);
-					setSlice({ secondsRemaining: remaining, elapsedSeconds: state.elapsedSeconds + Math.min(seconds, state.secondsRemaining) });
+					const remaining = cleanSeconds(Math.max(0, state.secondsRemaining - seconds));
+					setSlice({ secondsRemaining: remaining, elapsedSeconds: cleanSeconds(state.elapsedSeconds + Math.min(seconds, state.secondsRemaining)) });
 					if (remaining > 0) return undefined;
 					return getSlice().endSession(state.status === 'countdown-active');
 				}
-				setSlice({ elapsedSeconds: state.elapsedSeconds + seconds });
+				setSlice({ elapsedSeconds: cleanSeconds(state.elapsedSeconds + seconds) });
 				return undefined;
 			},
 			endSession: (completed = false) => {
+				// Automatic expiry is already inside the world tick.
+				const before = getSlice();
+				if (before.secondsRemaining > 0 || before.status === 'count-up' || before.status === 'crimson-heart') settleProgress();
 				const state = getSlice();
 				if (state.status === 'idle') return undefined;
 				const isFocusSession = state.status === 'countdown-active' || state.status === 'count-up' || state.status === 'crimson-heart';
@@ -201,7 +221,8 @@ export const createPomodoroSlice: ProductivitySlice<'pomodoro'> = (set, get) => 
 				}
 				const session: CompletedPomodoroSession = { seconds: state.elapsedSeconds, completed: !!record, mode: state.sessionMode, gains: resourceGainsSince(state.sessionStartResources), bonusGoals: [] };
 				applySessionReward(session);
-				useWorldStore.getState().optionsStore.setActivity('idle');
+				// The enclosing offline segment still owns the activity after expiry.
+				if (world.optionsStore.activity === 'pomodoro' || world.optionsStore.activity === 'pomodoro-break') world.optionsStore.setActivity('idle');
 				const focusDate = localDay(new Date(now));
 				const previousSeconds = state.dailyFocusDate === focusDate ? state.dailyFocusedSeconds
 					: state.focusHistory.reduce((total, item) => item.date === focusDate ? total + item.seconds : total, state.priorFocus?.date === focusDate ? state.priorFocus.seconds : 0);
@@ -234,21 +255,23 @@ export const createPomodoroSlice: ProductivitySlice<'pomodoro'> = (set, get) => 
 				return session;
 			},
 			startBreak: kind => {
+				if (getSlice().status !== 'idle') return false;
+				settleProgress();
 				const state = getSlice();
-				if (state.status !== 'idle') return false;
 				const seconds = kind === 'short' ? state.shortBreakSeconds : state.longBreakSeconds;
 				const lastSessionReward = state.lastSessionReward && { ...state.lastSessionReward, breakTaken: true };
 				setSlice({ status: 'countdown-break', sessionMode: 'break', lastSessionReward, isPaused: false, timerHidden: false, controlsHidden: false, secondsRemaining: seconds, elapsedSeconds: 0, activeDurationSeconds: seconds, sessionStartResources: resourceSnapshot() });
 				return true;
 			},
-			adjustTime: seconds =>
-				setSlice(state => {
-					if (state.status === 'idle' || !Number.isFinite(seconds)) return state;
-					if (state.status === 'count-up') return state;
-					const secondsRemaining = Math.max(1, state.secondsRemaining + Math.round(seconds));
-					const activeFocus = state.activeFocus && { ...state.activeFocus, deadlineMs: Date.now() + secondsRemaining * 1000 };
-					return { secondsRemaining, activeDurationSeconds: state.elapsedSeconds + secondsRemaining, activeFocus };
-				}),
+			adjustTime: seconds => {
+				if (!Number.isFinite(seconds) || !Math.round(seconds)) return;
+				settleProgress();
+				const state = getSlice();
+				if (state.status !== 'countdown-active' && state.status !== 'countdown-break') return;
+				const secondsRemaining = cleanSeconds(Math.max(1, state.secondsRemaining + Math.round(seconds)));
+				const activeFocus = state.activeFocus && { ...state.activeFocus, deadlineMs: Date.now() + secondsRemaining * 1000 };
+				setSlice({ secondsRemaining, activeDurationSeconds: cleanSeconds(state.elapsedSeconds + secondsRemaining), activeFocus });
+			},
 			setPreferredMinutes: minutes => {
 				if (Number.isFinite(minutes)) setSlice({ preferredMinutes: Math.max(1, Math.round(minutes)) });
 			},

@@ -18,7 +18,7 @@ import { useAppStore } from '@/store/useAppStore';
 import { useWorldStore } from '@/store/store-world/_useWorldStore';
 import type { AppActivity } from '@/types/world.types';
 import { formatDecimal } from '@/utils/decimal';
-import { useState } from 'react';
+import { memo, useCallback, useMemo, useState } from 'react';
 import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useShallow } from 'zustand/react/shallow';
 
@@ -66,8 +66,7 @@ function ResourcePanel() {
 	const charge = useProductionSpecialStore(state => state.crimsonHeart.charge);
 	const progression = calculateProgressionPreview(charge);
 	const entries = RESOURCE_TILES.filter(tile => tile.id === 'energy' || totalAllTime[tile.id as ResourcePanelId].gt(0)).map(tile => {
-			const amount = formatDecimal(resources[tile.id as ResourcePanelId]);
-			if (tile.id !== 'energy') return { ...tile, value: amount };
+			if (tile.id !== 'energy') return { ...tile, value: formatDecimal(resources[tile.id as ResourcePanelId]) };
 			const rate = formatDecimal(progression.energyPerTick.times(progression.heartTicksPerSecond));
 			return { ...tile, label: 'Production', value: `${rate}/s`, description: `You’re gaining ${rate} Energy per second. ${tile.description}` };
 		});
@@ -122,7 +121,6 @@ function WorldPanel() {
 	})));
 	const goals = useProductivityStore(state => state.goals);
 	const surveys = useProductivityStore(state => state.surveys);
-	const pomodoro = useProductivityStore(state => state.pomodoro);
 	const heart = useProductionSpecialStore(useShallow(state => ({ charge: state.crimsonHeart.charge, getTargetCharge: state.crimsonHeart.getTargetCharge, getChargeRate: state.crimsonHeart.getChargeRate, getDischargeRate: state.crimsonHeart.getDischargeRate })));
 	const offline = useOfflineProgressStore(useShallow(state => ({ offAppSeconds: state.offAppSeconds, allowedAppSeconds: state.allowedAppSeconds, blockedAppSeconds: state.blockedAppSeconds })));
 	const gameMode = useWorldStore(state => state.optionsStore.gameMode);
@@ -130,13 +128,17 @@ function WorldPanel() {
 	const furyBand = getFuryBand();
 	const furyStage = displayFuryStage(furyBand, angerShields);
 	const milestone = useWorldStore(worldMilestone);
-	const activity: AppActivity = pomodoroActivity(pomodoro, configuredActivity);
+	const activity = useProductivityStore(state => pomodoroActivity(state.pomodoro, configuredActivity));
 	const activeGoalPressure = Math.max(0, goals.incompleteHabits.length - 20) + Math.max(0, goals.incompleteTasks.length - 20);
 	const heartTarget = heart.getTargetCharge(activity);
 	const heartRate = heartTarget < heart.charge ? heart.getDischargeRate(activity) : heart.getChargeRate();
 	const averageHeart = calculateAverageCrimsonHeartCharge(heart.charge, heartTarget, 3_600, heartRate);
 	const estimatedFuryPerHour = gameMode !== 'invincible' ? calculateFuryChange(FURY_RATES[activity], WORLD_CONSTANTS.gameModes.furyMultiplier[gameMode], 3_600, activeGoalPressure, 1).times(Math.max(1, averageHeart)) : undefined;
-	const pendingGoals = [...goals.completed, ...goals.specialHabits.filter(goal => goal.status === 'completed')].filter(goal => goals.pendingHarvestIds.includes(goal.id));
+	const pendingGoals = useMemo(() => {
+		const pending = new Set(goals.pendingHarvestIds);
+		return goals.completed.filter(goal => pending.has(goal.id)).length +
+			goals.specialHabits.filter(goal => goal.status === 'completed' && pending.has(goal.id)).length;
+	}, [goals.completed, goals.pendingHarvestIds, goals.specialHabits]);
 	const offlineSeconds = offline.offAppSeconds + offline.allowedAppSeconds + offline.blockedAppSeconds;
 	return <Panel entries={[
 		...(milestone >= 0.25 ? [
@@ -146,7 +148,7 @@ function WorldPanel() {
 		...(milestone >= 0.5 ? [
 			{ id: 'streak', label: 'Streak', value: `${surveys.checkInStreak} · ${surveys.checkOutStreak}`, icon: 'loop', color: colors.gold, description: `Survey streaks: ${surveys.checkInStreak} check-in and ${surveys.checkOutStreak} check-out. Complete the daily survey cycle to keep both streaks moving.` },
 		] as const : []),
-		{ id: 'important', label: 'Age', value: `${ageDays}d`, icon: 'info', color: colors.violet, description: `Current activity: ${activityLabel(activity)}. Stored offline time: ${durationLabel(offlineSeconds)}. ${pendingGoals.length} completed goal${pendingGoals.length === 1 ? '' : 's'} waiting to be harvested.` },
+		{ id: 'important', label: 'Age', value: `${ageDays}d`, icon: 'info', color: colors.violet, description: `Current activity: ${activityLabel(activity)}. Stored offline time: ${durationLabel(offlineSeconds)}. ${pendingGoals} completed goal${pendingGoals === 1 ? '' : 's'} waiting to be harvested.` },
 	]} />;
 }
 
@@ -158,20 +160,23 @@ function Panel({ entries }: { entries: PanelEntry[] }) {
 	const compact = entries.length === 3 || (entries.length === 4 && entries.every(item => item.label.length <= 8));
 	const vertical = panelLayout === 'vertical' || (compact && narrow);
 	const selectedEntry = entries.find(entry => entry.id === selectedId);
+	const toggle = useCallback((id: string) => setSelectedId(current => current === id ? undefined : id), []);
 
 	return (
 		<View style={styles.panel}>
 			<View style={styles.entryContent}>
-				{entries.map(entry => <PanelItem key={entry.id} entry={entry} selected={selectedId === entry.id} vertical={vertical} compact={compact} onPress={() => setSelectedId(current => current === entry.id ? undefined : entry.id)} />)}
+				{entries.map(entry => <PanelItem key={entry.id} {...entry} selected={selectedId === entry.id} vertical={vertical} compact={compact} toggle={toggle} />)}
 			</View>
 			{selectedEntry ? <PanelDescription entry={selectedEntry} /> : null}
 		</View>
 	);
 }
 
-function PanelItem({ entry, selected, vertical = false, compact = false, onPress }: { entry: PanelEntry; selected: boolean; vertical?: boolean; compact?: boolean; onPress: () => void }) {
+const PanelItem = memo(function PanelItem({ selected, vertical, compact, toggle, ...entry }: PanelEntry & {
+	selected: boolean; vertical: boolean; compact: boolean; toggle: (id: string) => void;
+}) {
 	return (
-		<CuePressable accessibilityRole="button" accessibilityLabel={`${entry.label}, ${entry.value ?? ''}`} accessibilityState={{ expanded: selected }} onPress={onPress} style={({ pressed }) => [styles.panelItem, compact && styles.compact, vertical && styles.panelItemColumn, compact && vertical && styles.compactColumn, selected && { borderColor: entry.color }, (pressed || selected) && styles.pressed]}>
+		<CuePressable accessibilityRole="button" accessibilityLabel={`${entry.label}, ${entry.value ?? ''}`} accessibilityState={{ expanded: selected }} onPress={() => toggle(entry.id)} style={({ pressed }) => [styles.panelItem, compact && styles.compact, vertical && styles.panelItemColumn, compact && vertical && styles.compactColumn, selected && { borderColor: entry.color }, (pressed || selected) && styles.pressed]}>
 			<ShellIcon name={entry.icon} color={entry.color} size={compact ? 14 : 16} />
 			<View style={[styles.panelCopy, vertical && styles.panelCopyColumn]}>
 			<Text numberOfLines={2} adjustsFontSizeToFit style={[styles.panelLabel, vertical && styles.centered]}>{entry.label}</Text>
@@ -179,7 +184,7 @@ function PanelItem({ entry, selected, vertical = false, compact = false, onPress
 			</View>
 		</CuePressable>
 	);
-}
+});
 
 function PanelDescription({ entry }: { entry: PanelEntry }) {
 	return (

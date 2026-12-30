@@ -1,7 +1,7 @@
+import { saveStorage } from '@/store/persistence';
 import { MILESTONES, worldMilestone } from '@/data/world-data/milestones';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create, type StateCreator } from 'zustand';
-import { createJSONStorage, persist } from 'zustand/middleware';
+import { persist } from 'zustand/middleware';
 import { createDestructionSlice, type DestructionStoreState } from './createDestructionSlice';
 import { createDragonSlice, type DragonStoreState } from './createDragonSlice';
 import { createPopulationSlice, hydratePopulationState, serializePopulationState, type PopulationStoreState } from './createPopulationSlice';
@@ -61,11 +61,12 @@ export const useWorldStore = create<WorldStoreState>()(
 		}),
 		{
 			name: 'dragonfocus:world',
-			storage: createJSONStorage(() => AsyncStorage),
+			storage: saveStorage(),
 			partialize: state => ({
 				claimedMilestones: state.claimedMilestones,
-				resourceStore: serializeResourceState(state.resourceStore),
-				populationStore: serializePopulationState(state.populationStore),
+				// Defer Decimal conversion until the winning checkpoint is encoded.
+				get resourceStore() { return serializeResourceState(state.resourceStore); },
+				get populationStore() { return serializePopulationState(state.populationStore); },
 				destructionStore: state.destructionStore,
 				dragonStore: state.dragonStore,
 				optionsStore: state.optionsStore,

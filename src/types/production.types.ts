@@ -136,6 +136,7 @@ export interface EvolutionSpec {
 }
 
 export interface MetamorphosisSpec {
+	globalPercent: number;
 	name: string;
 	cost: ResourceGrowth;
 	productionMultiplier: number;

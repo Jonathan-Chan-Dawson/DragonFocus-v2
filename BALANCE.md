@@ -72,7 +72,27 @@ To reproduce the basic comparison, spawn a dragon and spend 100 minutes in count
 
 Each level of Pantheon Resonance Field multiplies the Deity-Powered Fuser's output by 2 raised to the number of distinct summoned Olympians and Titans. In a test with 100 Fusers, one upgrade multiplied their output by 32 with five members, 1,024 with ten and 134,217,728 with all 27. A full Pantheon can therefore jump more than one late milestone if the Fuser supplies most of the Energy. These are isolated production tests. Time to reach a full Pantheon and M100 still needs playtesting.
 
-Run `node --test scripts/milestones.test.cjs scripts/contributions.test.cjs scripts/tick-rewards.test.cjs` for threshold, upgrade, purchase and timer checks.
+Run `node --test scripts/milestones.test.cjs scripts/contributions.test.cjs scripts/tick-rewards.test.cjs scripts/producer-bonuses.test.cjs` for threshold, upgrade, purchase and timer checks.
+
+### Producer bonuses and long-term stress test
+
+Apollo, Artemis and Zeus double their linked Solar Panels, Lunar Panels and Lightning Rods respectively, once per patron. Every ten Type II levels double the entire statistic coefficient. For Resonance, the Fuser instead receives a separate ×2 to output so the milestone never doubles the exponent. Resonance starts at 50M Dark Energy and rises 20% per level like other Type II upgrades. Existing levels are retained.
+
+Each transformed family contributes one multiplier equal to 1 + owned × raw statistic × its percentage / 100. Different families multiply together across all producers. Type II, patron and quantity bonuses stay outside this calculation. For example, 1,000 transformed Solar Panels at a 30-day check-in streak give every producer ×301. Selling the last panel removes the contribution until another is bought. The Void uses the same bounded square root of peak divided by current Energy as its base output.
+
+Run `node scripts/simulate-producers.cjs` to compare 1,825 simulated days in isolated late-game stores. The reference scenario starts with 27 members, 100 each of Solar Panels, Time Machines and Fusers, all three transformed, and 1e25 lifetime Energy. Each day adds 100 focus minutes at 100 Heart ticks/s and a fixed 100M Dark Energy budget for Resonance. Every week the player splits Energy evenly across equipment slots, buying whole levels at catalogue prices. The model uses the live producer and amplifier formulas. It omits other global effects, resets, unlock time, damage and offline income.
+
+| Next Resonance price | First day reaching M100 |
+| --- | ---: |
+| ×1.2 | 36 |
+| ×2 | 79 |
+| ×3 | 183 |
+| ×5 | 444 |
+| ×6 | 823 |
+| ×7 | 1,439 |
+| ×10 | Beyond five years |
+
+With the current ×1.2 price growth, daily shopping reaches M100 on day 12 and shopping every 30 days reaches it on day 91. Adding the other producers, transforming Lunar Panels and Hydro Dams, checking out daily and completing five goals per day reaches it on day 36 with weekly shopping. With no transformations the reference fleet reaches M100 on day 43. Treat these as sensitivity checks. Actual time from a new save depends on how players earn currencies, unlock the Pantheon and choose their transformations.
 
 ## Refunds and saves
 
@@ -88,25 +108,19 @@ Transcension appears at Milestone 8 (1 quadrillion lifetime Energy). Players who
 
 The UI and store share the gates in [progression.ts](src/store/store-prestige/progression.ts). The preview uses the live payout calculation. Population and earnings can change while the confirmation is open. Run `node --test scripts/prestige.test.cjs` to check the boundaries.
 
-## Balance 2 · first discoveries
+## First discoveries
 
-The first five minutes can still buy four Solar Panels. Keep every Energy threshold, price, multiplier and the five-point-per-second idle Heart drain. Give the hatchling time to grow before the next cluster of features arrives.
+Lifetime Energy unlocks milestones immediately. Spending and resets do not reduce it. Older saves retain claimed rewards. Armageddon and Transcension still require their run and era goals.
 
-| Discovery | Lifetime Energy | Minimum dragon age |
-| --- | ---: | ---: |
-| Heart and production | 50 | None |
-| M1 · Amplifiers, Normal and Invincible | 1K | None |
-| M2 · Producer upgrades, Hard and Lock-In | 10K | 25 minutes |
-| M3 · Goal multipliers and Hard+ | 100K | 50 minutes |
-| M4 | 1M | 75 minutes |
-| M5 · Armageddon | 100M | 100 minutes |
-| M6 / M7 | 10B / 1T | 125 / 150 minutes |
-| M8 · Transcension | 1e15 | 200 minutes |
+| Discovery | Lifetime Energy |
+| --- | ---: |
+| Heart and production | 50 |
+| M1 · Amplifiers, Normal and Invincible | 1K |
+| M2 · Producer upgrades, Hard and Lock-In | 10K |
+| M3 · Goal multipliers and Hard+ | 100K |
+| M4 | 1M |
+| M5 · Armageddon | 100M |
+| M6 / M7 | 10B / 1T |
+| M8 · Transcension | 1e15 |
 
-Dragon age follows the simulation, including credited offline time and existing age boosts. Saved focus minutes have no separate quota. Energy above the next target still compounds. The Nexus shows both requirements. Saves from before this experiment keep the milestones their lifetime total already earned. The original run and era requirements for prestige still apply.
-
-Run `node scripts/simulate-discovery.cjs` to compare the Energy-only milestone with the discovery reached in the same run.
-
-A fresh-save simulation started with 50 dragon taps and bought up to ten affordable Solar Panels, Wind Turbines or early Amplifiers every ten seconds during a Pomodoro. At ten minutes both builds earned 3.06B Energy. The original opened M5 and the experiment opened M1. With shopping between five-minute sessions, both earned 211.4M Energy and reached M5 at 100 minutes. Four 25-minute sessions with purchases between sessions reached M3 in both builds. These are controlled examples, not estimates for every player.
-
-Watch for an excessive wait after the Energy goal is met. If players have no meaningful next action, shorten the age intervals before changing producer economics.
+Run `node scripts/simulate-discovery.cjs` to compare shopping and focus patterns on isolated saves.

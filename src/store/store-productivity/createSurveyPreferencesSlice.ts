@@ -1,3 +1,4 @@
+import { moodIcons, type MoodIcon } from '@/constants/mood-icons';
 import { scopeNestedSlice } from '../nested-slice';
 import type { ProductivitySlice, ProductivityStoreState } from './_useProductivityStore';
 
@@ -31,7 +32,11 @@ export interface SurveyPreferencesStoreState {
 	moveQuestion: (question: SurveyQuestionId, delta: -1 | 1) => void;
 	addGoalCategory: (category: string) => boolean;
 	removeGoalCategory: (category: string) => void;
-	addEmotion: (emotion: string) => boolean;
+	moodIcons: Record<string, MoodIcon>;
+	pinnedMoods: string[];
+	setMoodIcon: (emotion: string, icon: MoodIcon) => void;
+	togglePinnedMood: (emotion: string) => void;
+	addEmotion: (emotion: string, icon?: MoodIcon) => boolean;
 	removeEmotion: (emotion: string) => void;
 	addAdviceCategory: (category: string) => boolean;
 	removeAdviceCategory: (category: string) => void;
@@ -56,6 +61,8 @@ const initialState = () => ({
 	enabledQuestions: { mood: true, 'create-habit': false, 'create-task': true, 'review-goals': true, advice: true, journal: true } satisfies Record<SurveyQuestionId, boolean>,
 	questionOrder: ['advice', 'mood', 'create-habit', 'create-task', 'review-goals', 'journal'] as SurveyQuestionId[],
 	customGoalCategories: [] as string[],
+	moodIcons: {} as Record<string, MoodIcon>,
+	pinnedMoods: [] as string[],
 	emotions: [...DEFAULT_SURVEY_EMOTIONS] as string[],
 	adviceCategories: [...DEFAULT_ADVICE_CATEGORIES] as string[],
 	quoteCount: 1 as 1 | 2 | 3,
@@ -78,7 +85,7 @@ export const migrateSurveyPreferences = (preferences: SurveyPreferencesStoreStat
 	const questionOrder = [...new Set([...migratedOrder, ...defaults.questionOrder])];
 	const emotions = preferences.emotions.length === LEGACY_SURVEY_EMOTIONS.length && preferences.emotions.every((emotion, index) => emotion === LEGACY_SURVEY_EMOTIONS[index]) ? [...DEFAULT_SURVEY_EMOTIONS] : preferences.emotions;
 	const layout = preferences.layout === 'scroll' ? 'scroll' : defaults.layout;
-	return { ...preferences, layout, enabledQuestions, questionOrder, emotions };
+	return { ...preferences, layout, enabledQuestions, questionOrder, emotions, moodIcons: preferences.moodIcons ?? {}, pinnedMoods: (preferences.pinnedMoods ?? []).filter(name => emotions.includes(name)).slice(0, 5) };
 };
 
 /** Persisted customization for check-in/check-out content and goal taxonomy. */
@@ -105,13 +112,22 @@ export const createSurveyPreferencesSlice: ProductivitySlice<'surveyPreferences'
 				return true;
 			},
 			removeGoalCategory: category => setSlice(state => ({ customGoalCategories: state.customGoalCategories.filter(item => item !== category) })),
-			addEmotion: emotion => {
+			setMoodIcon: (name, icon) => {
+				if (getSlice().emotions.includes(name) && moodIcons.includes(icon)) setSlice(state => ({ moodIcons: { ...state.moodIcons, [name]: icon } }));
+			},
+			togglePinnedMood: name => {
+				const { emotions, pinnedMoods } = getSlice();
+				if (!emotions.includes(name)) return;
+				setSlice({ pinnedMoods: pinnedMoods.includes(name) ? pinnedMoods.filter(item => item !== name) : [...pinnedMoods, name].slice(0, 5) });
+			},
+			addEmotion: (emotion, icon) => {
 				const next = addUnique(getSlice().emotions, emotion);
 				if (!next) return false;
 				setSlice({ emotions: next });
+				if (icon) getSlice().setMoodIcon(next[next.length - 1], icon);
 				return true;
 			},
-			removeEmotion: emotion => setSlice(state => ({ emotions: state.emotions.filter(item => item !== emotion) })),
+			removeEmotion: emotion => setSlice(state => ({ pinnedMoods: state.pinnedMoods.filter(item => item !== emotion), emotions: state.emotions.filter(item => item !== emotion) })),
 			addAdviceCategory: category => {
 				const next = addUnique(getSlice().adviceCategories, category);
 				if (!next) return false;

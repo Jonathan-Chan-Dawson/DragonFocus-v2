@@ -1,4 +1,5 @@
 import { producerActivity } from './producer-activity';
+import { producerPatrons, specialInterval } from '@/data/calculations/producer-bonuses';
 import { producerDiscovery } from './producer-discovery';
 import { ShellIcon } from '@/components/app-shell/ShellIcon';
 import { ItemIcon } from './icons/ItemIcon';
@@ -85,6 +86,7 @@ export const ItemList = memo(function ItemList({ items, quantity = 1, revealSequ
 				const activity = item.kind === 'producer' && 'baseProduction' in item ? producerActivity(item, store.levels[item.id + '-special-upgrade'] ?? 0) : undefined;
 				return <ItemRow key={item.id} item={item} quantity={quantity} store={store} reverseItemLayout={reverseItemLayout}
 					activity={activity} amount={contribution && formatDecimal(contribution.amount, producers ? 4 : 2)}
+					globalBonus={contribution?.globalBonus && formatDecimal(contribution.globalBonus, 4)}
 					share={contribution && formatShare(contribution.percent)} purchaseItem={purchaseItem} />;
 			})}
 			{discovery?.next && blueprint(discovery.next, true)}
@@ -108,12 +110,14 @@ type ItemRowProps = Pick<ItemListProps, 'purchaseItem'> & {
 	quantity: number;
 	reverseItemLayout: boolean;
 	activity?: string;
+	globalBonus?: string;
 	amount?: string;
 	share?: string;
 };
 
-const ItemRow = memo(function ItemRow({ item, store, quantity, reverseItemLayout, activity, amount, share, purchaseItem }: ItemRowProps) {
+const ItemRow = memo(function ItemRow({ item, store, quantity, reverseItemLayout, activity, amount, share, globalBonus, purchaseItem }: ItemRowProps) {
 	const level = store.levels[item.id] ?? 0;
+	const patron = producerPatrons[item.id];
 	const selectCount = useMemo(() => {
 		if (quantity !== 999) return () => quantity;
 		// A balance tick rarely changes MAX. Only repeat the search outside the current price range.
@@ -156,6 +160,11 @@ const ItemRow = memo(function ItemRow({ item, store, quantity, reverseItemLayout
 					<Text style={uiStyles.muted}>
 						{activity ?? item.description}
 					</Text>
+					{patron && store.levels[patron] > 0 && <Text style={styles.metric}>×2 from {patron.charAt(0).toUpperCase() + patron.slice(1)}</Text>}
+					{globalBonus && <Text style={styles.metric}>Metamorphosis · ×{globalBonus} to all producers</Text>}
+					{item.id.endsWith('-special-upgrade') && <Text style={styles.metric}>
+						×2 {item.id === 'deity-powered-fuser-special-upgrade' ? 'Fuser output' : 'stat bonus'} at level {(Math.floor(level / specialInterval) + 1) * specialInterval}
+					</Text>}
 					{producer && level === 0 && <Text style={styles.metric}>Base · {formatDecimal(producer.baseProduction)} Energy every {producer.tickInterval} ticks</Text>}
 					{repairs > 0 && <Text style={styles.metric}>Restores {repairs} damaged {repairs === 1 ? 'level' : 'levels'}</Text>}
 					{(item.kind === 'energy-upgrade' || item.kind === 'producer-upgrade' || item.kind === 'pomodoro-boost') &&

@@ -3,7 +3,7 @@ import { ShellIcon } from '@/components/app-shell/ShellIcon';
 import { CuePressable } from '@/components/ui/CuePressable';
 import { appFonts, dragonTheme } from '@/constants/dragon-theme';
 import type { GovernmentLog } from '@/data/world-data/government-logs';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeIn, useReducedMotion } from 'react-native-reanimated';
 
@@ -16,21 +16,25 @@ export function ReportText({ file }: { file: GovernmentLog }) {
 	const [label, text] = file.attachment;
 	const firstLight = file.id === 'world-signal';
 	// The egg answers the reader's first tap with two more knocks.
+	const knocks = useRef<ReturnType<typeof setTimeout>[]>([]);
 	useEffect(() => {
-		if (!expanded || !firstLight) return;
-		const second = setTimeout(() => playCue('tap'), 180);
-		const third = setTimeout(() => playCue('tap'), 410);
-		return () => {
-			clearTimeout(second);
-			clearTimeout(third);
-		};
-	}, [expanded, firstLight]);
+		const timers = knocks.current;
+		return () => timers.forEach(timer => clearTimeout(timer));
+	}, []);
+	const toggle = () => {
+		// A restored tab must not replay the attachment's tap cues.
+		knocks.current.splice(0).forEach(timer => clearTimeout(timer));
+		if (!expanded && firstLight) {
+			for (const delay of [180, 410]) knocks.current.push(setTimeout(() => playCue('tap'), delay));
+		}
+		setExpanded(!expanded);
+	};
 	return (
 		<View style={styles.content}>
 			<Text style={styles.body}>{file.body}</Text>
 			<View style={styles.envelope}>
 				<CuePressable cue={expanded || firstLight ? 'tap' : 'gather'} accessibilityRole="button" accessibilityState={{ expanded }}
-					accessibilityLabel={`Attachment, ${label}`} onPress={() => setExpanded(!expanded)}
+					accessibilityLabel={`Attachment, ${label}`} onPress={toggle}
 					style={({ pressed }) => [styles.toggle, pressed && styles.pressed]}>
 					<ShellIcon name="scrolls" size={17} color={colors.gold} />
 					<Text style={styles.label}>{label}</Text>

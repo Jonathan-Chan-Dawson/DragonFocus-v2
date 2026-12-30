@@ -31,6 +31,8 @@ export const setDefaultDecimalFormat = (style: DecimalFormatStyle) => {
 const shortUnits = ['', 'K', 'M', 'B', 'T', 'Qa', 'Qi', 'Sx', 'Sp', 'Oc', 'No', 'Dc'];
 const longUnits = ['', 'Thousand', 'Million', 'Billion', 'Trillion', 'Quadrillion', 'Quintillion', 'Sextillion', 'Septillion', 'Octillion', 'Nonillion', 'Decillion'];
 
+// At most 21 precisions. Reuse the locale formatter across live labels and rows.
+const formatters: Intl.NumberFormat[] = [];
 export const formatDecimal = (value: DecimalSource, digits = 2, style: DecimalFormatStyle = defaultDecimalFormat, threshold = 1_000) => {
 	const amount = decimal(value);
 	if (amount.eq(0)) return '0';
@@ -45,7 +47,8 @@ export const formatDecimal = (value: DecimalSource, digits = 2, style: DecimalFo
 	const naturalIndex = Math.floor(absolute.exponent / 3);
 	let index = absolute.lt(threshold) ? 0 : style === 'expanded-short' ? Math.max(1, naturalIndex - 1) : naturalIndex;
 	if (index >= shortUnits.length) return scientific();
-	const render = (unit: number) => amount.div(decimal(10).pow(unit * 3)).toNumber().toLocaleString('en-US', { maximumFractionDigits: places });
+	const formatter = formatters[places] ??= new Intl.NumberFormat('en-US', { maximumFractionDigits: places });
+	const render = (unit: number) => formatter.format(amount.div(decimal(10).pow(unit * 3)).toNumber());
 	let label = render(index);
 	// Promote rounded boundaries (999.999K → 1M) using the same rounding as the label.
 	const boundary = style === 'expanded-short' && index > 0 ? '1,000,000' : '1,000';

@@ -6,19 +6,22 @@ const storage = require('@react-native-async-storage/async-storage');
 const { appStoreSlices: stores } = require('@/store/useAppStore');
 const tick = () => stores.online.getState().tickWorld(0.1);
 
-test('idle ticks skip inactive stores and persist up-to-date dragon stats', t => {
+test('idle ticks skip inactive stores and persist up-to-date dragon stats', async t => {
+	const { flushSaves } = require('@/store/persistence');
 	stores.world.getState().dragonStore.spawnDragon();
 	tick();
+	await flushSaves();
 	const writes = new Map();
 	t.mock.method(storage, 'setItem', (key, json) => {
 		if (!writes.has(key)) writes.set(key, []);
 		writes.get(key).push(JSON.parse(json).state);
 	});
 	for (let i = 0; i < 10; i++) tick();
+	await flushSaves();
 	assert.equal(writes.has('dragonfocus:production-special'), false);
 	assert.equal(writes.has('dragonfocus:prestige'), false);
 	const saves = writes.get('dragonfocus:world');
-	assert.ok(saves.length <= 20);
+	assert.ok(saves.length <= 2);
 	const last = saves.at(-1);
 	const live = stores.world.getState();
 	assert.equal(last.resourceStore.dragon.ageDays, live.resourceStore.dragon.ageDays);

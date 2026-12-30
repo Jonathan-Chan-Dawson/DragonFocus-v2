@@ -13,12 +13,14 @@ import { appFonts, dragonTheme } from '@/constants/dragon-theme';
 import { MILESTONES, milestoneLabel, worldMilestone, discoveryProgress } from '@/data/world-data/milestones';
 import { useWorldStore } from '@/store/store-world/_useWorldStore';
 import { useAppStore } from '@/store/useAppStore';
-import { router, useIsFocused, useLocalSearchParams, useScrollToTop } from 'expo-router';
+import { router, useIsFocused, useLocalSearchParams, useRoute, useScrollToTop } from 'expo-router';
 import type { PropsWithChildren } from 'react';
+import { setTestSpeed, useTestClock } from '@/store/store-development/test-clock';
+import { settleProgress } from '@/store/progress-clock';
 import { Modal, ScrollView, StyleSheet, Text, View, useWindowDimensions, type ScrollViewProps } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { FadeInDown, cancelAnimation, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
-import { useEffect, useRef, useState } from 'react';
+import { Activity, createContext, useContext, useEffect, useRef, useState } from 'react';
 
 const { colors, radius, space } = dragonTheme;
 const AnimatedSafeAreaView = Animated.createAnimatedComponent(SafeAreaView);
@@ -42,7 +44,22 @@ const panelChoices: { id: PanelMode; label: string; milestone: number }[] = [
 	{ id: 'spells', label: 'Spells', milestone: 3 },
 ];
 
-export function DragonAppScreen({ title, panel, children, scrollProps }: PropsWithChildren<{ title: string; panel: PanelMode; scrollProps?: ScrollViewProps }>) {
+// A modal can blur a tab while it remains visible underneath. Only suspend
+// subscriptions when another tab is selected, preserving drafts and scroll state.
+export const SelectedTab = createContext<string | undefined>(undefined);
+
+type ScreenProps = PropsWithChildren<{ title: string; panel: PanelMode; scrollProps?: ScrollViewProps }>;
+
+export function DragonAppScreen(props: ScreenProps) {
+	const selected = useContext(SelectedTab);
+	const route = useRoute();
+	return <Activity mode={selected && selected !== route.key ? 'hidden' : 'visible'}>
+		<Dashboard {...props} />
+	</Activity>;
+}
+
+function Dashboard({ title, panel, children, scrollProps }: ScreenProps) {
+	const speed = useTestClock(state => state.speed);
 	const milestone = useWorldStore(worldMilestone);
 	const backgroundStyle = useAppStore(state => state.backgroundStyle);
 	const brightness = useAppStore(state => state.brightness);
@@ -54,7 +71,12 @@ export function DragonAppScreen({ title, panel, children, scrollProps }: PropsWi
 	const { tab, pillar, view } = useLocalSearchParams<{ tab?: string; pillar?: string; view?: string }>();
 	const reduced = useReducedMotion();
 	const insets = useSafeAreaInsets();
-	useEffect(() => { scroll.current?.scrollTo({ y: 0, animated: false }); }, [tab, pillar, view]);
+	const destination = JSON.stringify([tab, pillar, view]);
+	const previous = useRef(destination);
+	useEffect(() => {
+		if (previous.current !== destination) scroll.current?.scrollTo({ y: 0, animated: false });
+		previous.current = destination;
+	}, [destination]);
 	const sessionActive = useProductivityStore(state => state.pomodoro.status !== 'idle');
 	const spellsUnlocked = milestone >= 3;
 	const tremor = useSharedValue(0);
@@ -105,6 +127,8 @@ export function DragonAppScreen({ title, panel, children, scrollProps }: PropsWi
 					{spellsUnlocked && <EffectsPanel />}
 				</Animated.View>}
 				<Animated.View entering={reduced ? undefined : FadeInDown.duration(260)} style={styles.content}>
+					{speed > 1 && <Text accessibilityRole="button" style={{ color: dragonTheme.colors.gold, padding: 12, textAlign: 'center' }}
+						onPress={() => { settleProgress(); setTestSpeed(1); }}>Test clock ×{speed} · Return to normal speed</Text>}
 					{children}
 					{focused && !lockedIn && showNewsBar && <NewsBar milestone={milestone} />}
 				</Animated.View>
@@ -160,7 +184,7 @@ function DashboardHeader({ title, milestone, onMenu, onConfigure }: {
 	const energy = useWorldStore(state => focused && !lockedIn ? formatDecimal(state.resourceStore.resources.energy, 2, 'short') : '');
 	const shards = useWorldStore(state => focused && !lockedIn ? formatDecimal(state.resourceStore.resources.shards, 2, 'short') : '');
 	const next = MILESTONES.find(item => item.id > milestone);
-	const percent = useWorldStore(state => focused && next ? discoveryProgress(state.resourceStore, next) : 100);
+	const percent = useWorldStore(state => focused && !lockedIn && next ? discoveryProgress(state.resourceStore, next) : 100);
 	return (
 		<View style={styles.header}>
 			<View style={styles.headerInner}>

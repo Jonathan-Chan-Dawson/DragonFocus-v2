@@ -13,7 +13,8 @@ type ProducerInput = {
 	shardCost?: string;
 	unlocks?: ProducerDefinition['unlocks'];
 	metamorphosisName: string;
-	metamorphosisEffect: string;
+	globalPercent: number;
+	globalUnit: string;
 };
 
 const productionHints: Record<ProducerStatistic, string> = {
@@ -32,7 +33,7 @@ const productionHints: Record<ProducerStatistic, string> = {
 	'pantheon-members': 'Each different Olympian or Titan doubles base output.',
 };
 
-const producer = ({ id, name, baseProduction, baseDurability, cost, costGrowth, statistic, statisticMultiplier, specialEffectPerLevel, shardCost, unlocks, metamorphosisName, metamorphosisEffect }: ProducerInput): ProducerDefinition => ({
+const producer = ({ id, name, baseProduction, baseDurability, cost, costGrowth, statistic, statisticMultiplier, specialEffectPerLevel, shardCost, unlocks, metamorphosisName, globalPercent, globalUnit }: ProducerInput): ProducerDefinition => ({
 	id,
 	name,
 	kind: 'producer',
@@ -60,7 +61,7 @@ const producer = ({ id, name, baseProduction, baseDurability, cost, costGrowth, 
 		darkPlasmaCost: { base: 5, growthFactor: 5 },
 		quarkCostPerEvolution: 50,
 	},
-	metamorphosis: { name: metamorphosisName, cost: { resource: 'anomaly', base: '1000', growthFactor: 10 }, productionMultiplier: 100, specialEffect: metamorphosisEffect },
+	metamorphosis: { name: metamorphosisName, cost: { resource: 'anomaly', base: '1000', growthFactor: 10 }, productionMultiplier: 100, globalPercent, specialEffect: `Each building adds +${globalPercent}% to all producers per ${globalUnit}.` },
 });
 
 export const PRODUCERS: ProducerDefinition[] = [
@@ -75,7 +76,8 @@ export const PRODUCERS: ProducerDefinition[] = [
 		statisticMultiplier: 1,
 		specialEffectPerLevel: 1,
 		metamorphosisName: 'Photonic Helio-Wyrm',
-		metamorphosisEffect: '+1% per day in your check-in streak.',
+		globalPercent: 1,
+		globalUnit: 'check-in day',
 	}),
 	producer({
 		id: 'lunar-panel',
@@ -89,7 +91,8 @@ export const PRODUCERS: ProducerDefinition[] = [
 		specialEffectPerLevel: 1,
 		unlocks: [{ metric: 'check-out' }],
 		metamorphosisName: 'Astral-Wyrm of the Eclipse',
-		metamorphosisEffect: '+1% per day in your check-out streak.',
+		globalPercent: 1,
+		globalUnit: 'check-out day',
 	}),
 	producer({
 		id: 'wind-turbine',
@@ -103,7 +106,8 @@ export const PRODUCERS: ProducerDefinition[] = [
 		specialEffectPerLevel: 1,
 		unlocks: [{ metric: 'pomodoro-sessions', amount: 1 }],
 		metamorphosisName: 'Kinetic Vortex Leviathan',
-		metamorphosisEffect: 'A 10-day focus streak doubles output. The bonus grows with the square of your streak.',
+		globalPercent: 0.2,
+		globalUnit: 'completed session in the Pomodoro streak',
 	}),
 	producer({
 		id: 'crimson-thermal-plant',
@@ -118,7 +122,8 @@ export const PRODUCERS: ProducerDefinition[] = [
 		shardCost: '5',
 		unlocks: [{ metric: 'completed-habits', amount: 5 }],
 		metamorphosisName: 'Crimson Thermal Hydra',
-		metamorphosisEffect: '+50% per day across active habit streaks.',
+		globalPercent: 0.5,
+		globalUnit: 'active habit streak day',
 	}),
 	producer({
 		id: 'hydro-dam',
@@ -133,7 +138,8 @@ export const PRODUCERS: ProducerDefinition[] = [
 		shardCost: '5',
 		unlocks: [{ metric: 'completed-tasks', amount: 5 }],
 		metamorphosisName: 'Abyssal Hydro-Serpent',
-		metamorphosisEffect: '+10% per collected goal.',
+		globalPercent: 0.1,
+		globalUnit: 'collected goal',
 	}),
 	producer({
 		id: 'bio-reactor',
@@ -148,7 +154,8 @@ export const PRODUCERS: ProducerDefinition[] = [
 		shardCost: '5',
 		unlocks: [{ metric: 'population', amount: 10_000_000_000 }],
 		metamorphosisName: 'Absolute Sovereign of Life',
-		metamorphosisEffect: '+1% for every tenfold rise in Population above 1B.',
+		globalPercent: 0.5,
+		globalUnit: 'tenfold Population increase above 1B',
 	}),
 	producer({
 		id: 'energy-donation-center',
@@ -163,7 +170,8 @@ export const PRODUCERS: ProducerDefinition[] = [
 		shardCost: '10',
 		unlocks: [{ metric: 'dragon-age', amount: 1 }],
 		metamorphosisName: 'Donation Astral Archon',
-		metamorphosisEffect: '+10% for each point of Fury below the threshold.',
+		globalPercent: 0.1,
+		globalUnit: 'point below the Fury threshold',
 	}),
 	producer({
 		id: 'dark-nuclear-power-plant',
@@ -178,7 +186,8 @@ export const PRODUCERS: ProducerDefinition[] = [
 		shardCost: '20',
 		unlocks: [{ metric: 'dark-energy-earned', amount: 100 }],
 		metamorphosisName: 'Singularity Void Behemoth',
-		metamorphosisEffect: '+0.002% per unspent Dark Energy.',
+		globalPercent: 0.002,
+		globalUnit: 'unspent Dark Energy',
 	}),
 	producer({
 		id: 'lightning-rod',
@@ -193,7 +202,8 @@ export const PRODUCERS: ProducerDefinition[] = [
 		shardCost: '20',
 		unlocks: [{ metric: 'armageddons', amount: 1 }],
 		metamorphosisName: 'Voltric Storm Titan',
-		metamorphosisEffect: '+100% per second of the current session.',
+		globalPercent: 0.01,
+		globalUnit: 'current focus second',
 	}),
 	producer({
 		id: 'time-machine',
@@ -208,7 +218,8 @@ export const PRODUCERS: ProducerDefinition[] = [
 		shardCost: '50',
 		unlocks: [{ metric: 'pomodoro-minutes', amount: 300 }],
 		metamorphosisName: 'Infinity Paradox Chrono-Wyrm',
-		metamorphosisEffect: '+0.4% per second of saved focus.',
+		globalPercent: 0.0004,
+		globalUnit: 'saved focus second',
 	}),
 	producer({
 		id: 'plasma-accelerator',
@@ -223,7 +234,8 @@ export const PRODUCERS: ProducerDefinition[] = [
 		shardCost: '50',
 		unlocks: [{ metric: 'plasma-earned', amount: 10_000 }],
 		metamorphosisName: 'Quantum Plasma Supernova',
-		metamorphosisEffect: '+0.01% per unspent Plasma.',
+		globalPercent: 0.0001,
+		globalUnit: 'unspent Plasma',
 	}),
 	producer({
 		id: 'void-cortex',
@@ -238,7 +250,8 @@ export const PRODUCERS: ProducerDefinition[] = [
 		shardCost: '50',
 		unlocks: [{ metric: 'dragon-age', amount: 25 }],
 		metamorphosisName: 'Overlord of the Void',
-		metamorphosisEffect: 'Applies the square root of peak Energy divided by current Energy again, up to ×1M.',
+		globalPercent: 1,
+		globalUnit: 'unit of the square root of peak/current Energy (up to 1M)',
 	}),
 	producer({
 		id: 'deity-powered-fuser',
@@ -253,7 +266,8 @@ export const PRODUCERS: ProducerDefinition[] = [
 		shardCost: '50',
 		unlocks: [{ metric: 'effect', effectId: 'titan-pantheon' }],
 		metamorphosisName: 'Omniversal Celestial Ouroboros',
-		metamorphosisEffect: 'Doubles output again for each different Olympian or Titan.',
+		globalPercent: 1,
+		globalUnit: 'unit of Pantheon power (starts at 1 and doubles per distinct member)',
 	}),
 ];
 

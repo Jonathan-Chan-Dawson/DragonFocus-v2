@@ -3,6 +3,7 @@ import { CuePressable } from '@/components/ui/CuePressable';
 import { appFonts, dragonTheme } from '@/constants/dragon-theme';
 import { useProductivityStore } from '@/store/store-productivity/_useProductivityStore';
 import { StyleSheet, Text, View } from 'react-native';
+import { useShallow } from 'zustand/react/shallow';
 
 const { colors, radius, space } = dragonTheme;
 
@@ -19,7 +20,14 @@ function Tool({ icon, label, onPress, expanded }: { icon: ShellIconName; label: 
 export type TimerPanel = 'capture' | 'options';
 
 export function TimerActions({ panel, onToggle }: { panel?: TimerPanel; onToggle: (panel: TimerPanel) => void }) {
-	const timer = useProductivityStore(state => state.pomodoro);
+	const timer = useProductivityStore(useShallow(({ pomodoro }) => ({
+		isPaused: pomodoro.isPaused,
+		sessionMode: pomodoro.sessionMode,
+		timerHidden: pomodoro.timerHidden,
+		pause: pomodoro.pause,
+		resume: pomodoro.resume,
+		setTimerHidden: pomodoro.setTimerHidden,
+	})));
 	const label = timer.isPaused ? 'Resume' : 'Pause';
 	return (
 		<>

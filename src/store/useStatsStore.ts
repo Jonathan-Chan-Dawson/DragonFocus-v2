@@ -1,12 +1,12 @@
+import { saveStorage } from '@/store/persistence';
 import { ACHIEVEMENTS, type AchievementMetric } from '@/data/statistics-data/achievements';
 import { unlockedAchievements } from '@/data/calculations/formula-stats';
 import type { Goal } from '@/types/goals.types';
 import { RESOURCE_IDS, type ResourceAmounts, type ResourceId } from '@/types/resources.types';
 import { decimal, deserializeDecimal, serializeDecimal } from '@/utils/decimal';
 import { useWorldStore } from './store-world/_useWorldStore';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
-import { createJSONStorage, persist } from 'zustand/middleware';
+import { persist } from 'zustand/middleware';
 
 type ResourceRecord = Record<ResourceId, ReturnType<typeof decimal>>;
 const emptyResources = (): ResourceRecord => Object.fromEntries(RESOURCE_IDS.map(id => [id, decimal(0)])) as ResourceRecord;
@@ -91,7 +91,11 @@ export const useStatsStore = create<StatsStoreState>()(
 	persist(
 		(set, get) => ({
 			...initialState(),
-			recordResources: resources => set(state => ({ bestResources: Object.fromEntries(RESOURCE_IDS.map(id => [id, state.bestResources[id].max(resources[id])])) as ResourceRecord })),
+			recordResources: resources => {
+				const best = get().bestResources;
+				if (!RESOURCE_IDS.some(id => resources[id].gt(best[id]))) return;
+				set({ bestResources: Object.fromEntries(RESOURCE_IDS.map(id => [id, best[id].max(resources[id])])) as ResourceRecord });
+			},
 			recordGoal: goal =>
 				set(state => ({
 					totalGoalsCompleted: state.totalGoalsCompleted + 1,
@@ -133,8 +137,8 @@ export const useStatsStore = create<StatsStoreState>()(
 		}),
 		{
 			name: 'dragonfocus:stats',
-			storage: createJSONStorage(() => AsyncStorage),
-			partialize: state => ({ ...state, bestResources: serializeResources(state.bestResources) }),
+			storage: saveStorage(),
+			partialize: state => ({ ...state, get bestResources() { return serializeResources(state.bestResources); } }),
 			merge: (persisted, current) => {
 				if (persisted == null) return current;
 				const stored = persisted as Partial<StatsStoreState> & { bestResources?: Partial<Record<ResourceId, string>> };

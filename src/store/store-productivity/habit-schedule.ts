@@ -2,6 +2,13 @@ import type { Goal, HabitGoal, Weekday } from '@/types/goals.types';
 
 export const WEEKDAYS: readonly Weekday[] = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
 
+// Each series has one live occurrence. Completion moves it to the schedule,
+// while the snapshots awaiting harvest or in the archive are only history.
+export function activeHabitStreakTotal(goals: { incompleteHabits: HabitGoal[]; scheduledHabits: HabitGoal[] }) {
+	const addActiveDays = (total: number, habit: HabitGoal) => habit.streakState === 'active' ? total + habit.streak : total;
+	return goals.incompleteHabits.reduce(addActiveDays, 0) + goals.scheduledHabits.reduce(addActiveDays, 0);
+}
+
 // A new cycle may already have its own check-ins. Undo must never clone it.
 export const canUndoCompletion = (goal: Goal, scheduled: HabitGoal[]) =>
 	goal.status === 'completed' && !(goal.type === 'special-habit' && goal.completedInLockIn) &&

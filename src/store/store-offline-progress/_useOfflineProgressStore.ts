@@ -1,6 +1,6 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { saveStorage } from '@/store/persistence';
 import { create } from 'zustand';
-import { createJSONStorage, persist } from 'zustand/middleware';
+import { persist } from 'zustand/middleware';
 import { createEnergyOfflineSlice } from './createEnergyOfflineSlice';
 import { createOfflineSessionSlice } from './createOfflineSessionSlice';
 import { createPopulationOfflineSlice } from './createPopulationOfflineSlice';
@@ -16,6 +16,6 @@ export const useOfflineProgressStore = create<OfflineProgressStoreState>()(
 			...createEnergyOfflineSlice(...store),
 			...createPopulationOfflineSlice(...store),
 		}),
-		{ name: 'dragonfocus:offline', storage: createJSONStorage(() => AsyncStorage) },
+		{ name: 'dragonfocus:offline', storage: saveStorage() },
 	),
 );

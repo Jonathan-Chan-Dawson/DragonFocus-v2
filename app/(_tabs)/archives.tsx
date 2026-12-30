@@ -20,7 +20,7 @@ import { useStatsStore } from '@/store/useStatsStore';
 import type { ResourceId } from '@/types/resources.types';
 import { formatDecimal } from '@/utils/decimal';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { memo, useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import { useShallow } from 'zustand/react/shallow';
 
@@ -247,25 +247,31 @@ function ResourceStat({ label, id }: { label: string; id: ResourceId }) {
 
 function Graveyard() {
 	const entries = useStatsStore(state => state.dragonGraveyard);
+	const [limit, setLimit] = useState(20);
 	if (!entries.length) return <EmptyState icon="skull" title="No names carved in stone" description="May the graveyard remain quiet." />;
-	return entries.map(entry => (
-		<Card key={`${entry.name}-${entry.diedAt}`} accent="crimson">
-			<SectionTitle title={entry.name} detail={`Age ${entry.ageDays.toFixed(1)} days${entry.stage ? ` · ${entry.stage.replaceAll('-', ' ')}` : ''}`} />
-			<Text style={uiStyles.muted}>
-				Died {new Date(entry.diedAt).toLocaleDateString()}{entry.cause ? ` · ${entry.cause}` : ''} · {entry.respawnAt}
-			</Text>
-		</Card>
-	));
+	return <>
+		{entries.slice(0, limit).map(entry => <Memorial key={`${entry.name}-${entry.diedAt}`} entry={entry} />)}
+		{entries.length > limit && <ActionButton label="Earlier memorials" tone="quiet" onPress={() => setLimit(count => count + 20)} />}
+	</>;
 }
 
-function RecordStat({ label, value }: { label: string; value: string }) {
+const Memorial = memo(function Memorial({ entry }: { entry: ReturnType<typeof useStatsStore.getState>['dragonGraveyard'][number] }) {
+	return <Card accent="crimson">
+		<SectionTitle title={entry.name} detail={`Age ${entry.ageDays.toFixed(1)} days${entry.stage ? ` · ${entry.stage.replaceAll('-', ' ')}` : ''}`} />
+		<Text style={uiStyles.muted}>
+			Died {new Date(entry.diedAt).toLocaleDateString()}{entry.cause ? ` · ${entry.cause}` : ''} · {entry.respawnAt}
+		</Text>
+	</Card>;
+});
+
+const RecordStat = memo(function RecordStat({ label, value }: { label: string; value: string }) {
 	return (
 		<Card style={styles.statCard}>
 			<Text style={styles.metricLabel}>{label}</Text>
 			<Text numberOfLines={1} adjustsFontSizeToFit style={styles.statLarge}>{value}</Text>
 		</Card>
 	);
-}
+});
 
 function DistributionCard({ title, values }: { title: string; values: Record<string, number> }) {
 	const entries = Object.entries(values).sort(([, left], [, right]) => right - left);

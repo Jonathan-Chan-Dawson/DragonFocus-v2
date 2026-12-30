@@ -1,26 +1,20 @@
-import { ShellIcon, type ShellIconName } from '@/components/app-shell/ShellIcon';
+import { ShellIcon } from '@/components/app-shell/ShellIcon';
 import { CuePressable } from '@/components/ui/CuePressable';
-import { Chip } from '@/components/ui/DragonUI';
+import { moodIcon, quickMoods } from '@/constants/mood-icons';
+import { useProductivityStore } from '@/store/store-productivity/_useProductivityStore';
 import { appFonts, dragonTheme } from '@/constants/dragon-theme';
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 const { colors, radius, space } = dragonTheme;
-const preferred = ['great', 'good', 'okay', 'tired', 'meh', 'down', 'sad'];
-const icons: Record<string, ShellIconName> = {
-	great: 'spark', good: 'sun', okay: 'leaf', tired: 'moon', down: 'cloud', sad: 'rain', meh: 'haze', angry: 'fire',
-	excited: 'spark', surprised: 'star', shocked: 'energy', enraged: 'fire', disgusted: 'wind',
-	fulfilled: 'heart', calm: 'waves', content: 'sun', uneasy: 'cloud', confused: 'wind', anxious: 'anomaly',
-	serene: 'leaf', sleepy: 'moon', bored: 'haze', drained: 'cloud', despair: 'rain',
-};
 const label = (value: string) => value.charAt(0).toUpperCase() + value.slice(1);
 
 export function QuickMood({ mood, onChange, emotions }: { mood: string; onChange: (value: string) => void; emotions: string[] }) {
 	const [expanded, setExpanded] = useState(false);
+	const { moodIcons, pinnedMoods } = useProductivityStore(state => state.surveyPreferences);
 	if (!emotions.length) return null;
 
-	const favorites = preferred.flatMap(name => emotions.filter(value => value.toLowerCase() === name));
-	const quick = [...new Set([...favorites, ...emotions])].slice(0, 5);
+	const quick = quickMoods(emotions, pinnedMoods);
 	const more = emotions.filter(value => !quick.includes(value));
 	const visible = expanded ? more : more.filter(value => value === mood);
 	const toggle = (value: string) => onChange(value === mood ? '' : value);
@@ -44,7 +38,7 @@ export function QuickMood({ mood, onChange, emotions }: { mood: string; onChange
 						<CuePressable key={value} cue="select" accessibilityRole="button" accessibilityLabel={label(value)}
 							accessibilityState={{ selected }} onPress={() => toggle(value)}
 							style={({ pressed }) => [styles.option, selected && styles.selected, pressed && styles.pressed]}>
-							<ShellIcon name={icons[value.toLowerCase()] ?? 'heart'} color={selected ? colors.gold : colors.muted} size={22} />
+							<ShellIcon name={moodIcon(value, moodIcons)} color={selected ? colors.gold : colors.muted} size={22} />
 							<Text style={[styles.label, selected && styles.active]} numberOfLines={1} adjustsFontSizeToFit>{label(value)}</Text>
 						</CuePressable>
 					);
@@ -52,7 +46,11 @@ export function QuickMood({ mood, onChange, emotions }: { mood: string; onChange
 			</View>
 			{visible.length > 0 && (
 				<View style={styles.extras}>
-					{visible.map(value => <Chip key={value} label={label(value)} selected={value === mood} onPress={() => toggle(value)} />)}
+					{visible.map(value => <CuePressable key={value} accessibilityRole="button" accessibilityState={{ selected: mood === value }} onPress={() => toggle(value)}
+						style={[styles.extra, value === mood && styles.selected]}>
+						<ShellIcon name={moodIcon(value, moodIcons)} color={value === mood ? colors.gold : colors.muted} size={18} />
+						<Text style={styles.label}>{label(value)}</Text>
+					</CuePressable>)}
 				</View>
 			)}
 		</View>
@@ -68,7 +66,8 @@ const styles = StyleSheet.create({
 	option: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: space.xs, paddingVertical: space.sm, borderRadius: radius.small, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line },
 	selected: { backgroundColor: colors.goldSoft, borderColor: colors.gold },
 	pressed: { opacity: 0.7 },
-	label: { maxWidth: '100%', fontFamily: appFonts.medium, color: colors.ink, fontSize: 12, textAlign: 'center' },
+	label: { flexShrink: 1, maxWidth: '100%', fontFamily: appFonts.medium, color: colors.ink, fontSize: 12, textAlign: 'center' },
 	active: { color: colors.gold },
+	extra: { flexDirection: 'row', gap: 7, minHeight: 44, alignItems: 'center', paddingHorizontal: 12, borderWidth: 1, borderColor: colors.line, borderRadius: 14, maxWidth: '100%' },
 	extras: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
 });

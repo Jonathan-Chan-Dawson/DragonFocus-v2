@@ -1,5 +1,4 @@
 /** Spendable-resource compatibility export for the world store folder. */
-import { milestoneForEnergy } from '@/data/world-data/milestones';
 import { WORLD_CONSTANTS } from '@/constants/world.constants';
 import { RESOURCE_IDS, type PersistedResourceAmounts, type ResourceAmounts, type ResourceId, type SpendableResourceId } from '@/types/resources.types';
 import type { DragonState } from '@/types/world.types';
@@ -17,7 +16,6 @@ const hydrateAmounts = (amounts: Partial<PersistedResourceAmounts> | undefined, 
 const migrateMicroQuarks = (amounts: (Partial<PersistedResourceAmounts> & { nanoQuarks?: string }) | undefined) => (amounts ? { ...amounts, microQuarks: amounts.microQuarks ?? amounts.nanoQuarks } : amounts);
 
 export interface ResourceStoreState {
-	legacyMilestone: number;
 	resources: ResourceAmounts;
 	totalThisArmageddon: ResourceAmounts;
 	totalThisTranscension: ResourceAmounts;
@@ -40,7 +38,6 @@ export interface ResourceStoreState {
 }
 
 const initialState = () => ({
-	legacyMilestone: 0,
 	resources: createResourceAmounts({ population: WORLD_CONSTANTS.initialPopulation, shards: 5 }),
 	totalThisArmageddon: createResourceAmounts({ population: WORLD_CONSTANTS.initialPopulation, shards: 5 }),
 	totalThisTranscension: createResourceAmounts({ population: WORLD_CONSTANTS.initialPopulation, shards: 5 }),
@@ -177,7 +174,6 @@ export const createResourceSlice: WorldSlice<'resourceStore'> = (set, get) => {
 };
 
 export const serializeResourceState = (state: ResourceStoreState) => ({
-	legacyMilestone: state.legacyMilestone,
 	resources: serializeAmounts(state.resources),
 	totalThisArmageddon: serializeAmounts(state.totalThisArmageddon),
 	totalThisTranscension: serializeAmounts(state.totalThisTranscension),
@@ -188,13 +184,10 @@ export const serializeResourceState = (state: ResourceStoreState) => ({
 });
 
 export const hydrateResourceState = (persisted: unknown, current: ResourceStoreState): ResourceStoreState => {
-	const stored = persisted as Partial<Record<'resources' | 'totalThisArmageddon' | 'totalThisTranscension' | 'totalAllTime' | 'generatedThisTranscension', PersistedResourceAmounts>> & { legacyMilestone?: number; dragon?: Partial<DragonState> & { fury?: string; furyThreshold?: string; maxFury?: string }; populationDead?: string };
+	const stored = persisted as Partial<Record<'resources' | 'totalThisArmageddon' | 'totalThisTranscension' | 'totalAllTime' | 'generatedThisTranscension', PersistedResourceAmounts>> & { dragon?: Partial<DragonState> & { fury?: string; furyThreshold?: string; maxFury?: string }; populationDead?: string };
 	const totalAllTime = hydrateAmounts(migrateMicroQuarks(stored?.totalAllTime), current.totalAllTime);
-	const earned = milestoneForEnergy(totalAllTime.energy);
-	const floor = stored?.legacyMilestone;
 	return {
 		...current,
-		legacyMilestone: typeof floor === 'number' && Number.isFinite(floor) ? Math.min(earned, Math.max(0, floor)) : earned,
 		resources: hydrateAmounts(migrateMicroQuarks(stored?.resources), current.resources),
 		totalThisArmageddon: hydrateAmounts(migrateMicroQuarks(stored?.totalThisArmageddon), current.totalThisArmageddon),
 		totalThisTranscension: hydrateAmounts(migrateMicroQuarks(stored?.totalThisTranscension), current.totalThisTranscension),

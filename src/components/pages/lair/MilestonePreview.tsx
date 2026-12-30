@@ -2,8 +2,7 @@ import { ShellIcon } from '@/components/app-shell/ShellIcon';
 import { ProgressBar } from '@/components/ui/DragonUI';
 import { appFonts, dragonTheme } from '@/constants/dragon-theme';
 import { GOVERNMENT_LOGS } from '@/data/world-data/government-logs';
-import { useWorldStore } from '@/store/store-world/_useWorldStore';
-import { ageForDiscovery, milestoneLabel, milestoneProgress, type MilestoneDefinition } from '@/data/world-data/milestones';
+import { milestoneLabel, milestoneProgress, type MilestoneDefinition } from '@/data/world-data/milestones';
 import { formatDecimal, type Decimal } from '@/utils/decimal';
 import { StyleSheet, Text, View } from 'react-native';
 
@@ -17,7 +16,6 @@ const discoveries: Record<number, string> = {
 };
 
 export function MilestonePreview({ next, energy }: { next?: MilestoneDefinition; energy: Decimal }) {
-	const age = useWorldStore(state => Math.floor(state.resourceStore.dragon.ageDays * 1440 + 1e-7));
 	if (!next) return <Text style={styles.title}>All milestones reached · {formatDecimal(energy)} lifetime Energy</Text>;
 	const file = GOVERNMENT_LOGS.find(log => log.milestone === next.id);
 	return <View style={styles.preview}>
@@ -31,8 +29,6 @@ export function MilestonePreview({ next, energy }: { next?: MilestoneDefinition;
 		<Text style={styles.title}>{discoveries[next.id] ?? file?.title ?? 'Crimson Shard cache'}</Text>
 		<ProgressBar value={milestoneProgress(energy, next)} color={colors.gold}
 			label={formatDecimal(energy) + ' / ' + formatDecimal(next.energy) + ' lifetime Energy'} />
-		{age < ageForDiscovery(next.id) && <ProgressBar value={age} max={ageForDiscovery(next.id)} color={colors.violet}
-			label={'Dragon age · ' + age + ' / ' + ageForDiscovery(next.id) + ' min'} />}
 	</View>;
 }
 

@@ -2,7 +2,7 @@
 require('./test-runtime.cjs');
 const assert = require('node:assert/strict');
 const { appStoreSlices: stores } = require('@/store/useAppStore');
-const { MILESTONES, milestoneForEnergy, worldMilestone } = require('@/data/world-data/milestones');
+const { MILESTONES, worldMilestone } = require('@/data/world-data/milestones');
 const { AMPLIFIERS } = require('@/data/production-data');
 const world = stores.world.getState;
 const shop = stores.production.getState;
@@ -36,7 +36,7 @@ function buyAffordable() {
 
 const results = [];
 function report(pattern, minutes) {
-	results.push({ pattern, minutes, energy: energy().toString(), energyOnly: milestoneForEnergy(energy()), discovery: worldMilestone(world()) });
+	results.push({ pattern, minutes, energy: energy().toString(), milestone: worldMilestone(world()) });
 }
 
 for (const duration of [1, 5, 25]) {

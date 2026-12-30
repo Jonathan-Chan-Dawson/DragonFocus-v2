@@ -1,6 +1,7 @@
 {
   "expo": {
     "name": "Dragon Focus",
+    "description": "Build a focus habit and grow your dragon world. Made by Organization J.",
     "slug": "DragonFocus",
     "version": "1.0.0",
     "orientation": "portrait",

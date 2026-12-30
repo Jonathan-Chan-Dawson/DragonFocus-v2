@@ -148,7 +148,7 @@ function EnabledCheats() {
 			<Card accent="crimson">
 				<SectionTitle title="Local test tools" detail="Dev Mode switches off on reload. Changes to your save will remain." />
 				<Chip label="Disable Dev Mode" selected onPress={() => cheats.setEnabled(false)} />
-				<Text style={uiStyles.muted}>Advance to Milestone 100 with lifetime Energy and dragon age. Story, survey, purchase and prestige requirements still apply.</Text>
+				<Text style={uiStyles.muted}>Advance to Milestone 100 with lifetime Energy. Story, survey, purchase and prestige requirements still apply.</Text>
 				{confirm && <Text style={styles.notice}>This permanently advances this save. Use a test save only.</Text>}
 				<ActionButton tone={confirm ? 'danger' : 'primary'} label={confirm ? 'Confirm permanent advance' : 'Unlock all milestone tabs'}
 					onPress={() => {

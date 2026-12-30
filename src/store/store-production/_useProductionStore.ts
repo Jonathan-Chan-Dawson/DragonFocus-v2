@@ -1,13 +1,14 @@
+import { saveStorage } from '@/store/persistence';
 import { calculateExponentialGrowth, calculateGeometricCost, equipmentCost, type DiscountBand } from '@/data/calculations/formula-production';
 import { DEITIES, PRODUCTION_BY_ID, TITANS } from '@/data/production-data';
 import type { ProductionEffectId, ProductionItem, ProductionUnlockState, PurchaseCost } from '@/types/production.types';
 import type { SpendableResourceId } from '@/types/resources.types';
 import { decimal } from '@/utils/decimal';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create, type StateCreator } from 'zustand';
-import { createJSONStorage, persist } from 'zustand/middleware';
+import { persist } from 'zustand/middleware';
 import { useWorldStore } from '../store-world/_useWorldStore';
 import { useProductivityStore } from '../store-productivity/_useProductivityStore';
+import { activeHabitStreakTotal } from '../store-productivity/habit-schedule';
 import { mergePersistedNestedState } from '../nested-slice';
 import { createAmplifierSlice, type AmplifierStoreState } from './createAmplifierSlice';
 import { createGoalMultiplierSlice, type GoalMultiplierStoreState } from './createGoalMultiplierSlice';
@@ -71,7 +72,7 @@ const priceBands = (item: ProductionItem, state: ProductionStoreState, owned: nu
 	const upgrades = levels[producer ? 'producer-discount-glitch' : 'amplifier-discount-glitch'] ?? 0;
 	let factor = 1;
 	if (upgrades > 0) {
-		const streak = useProductivityStore.getState().goals.incompleteHabits.some(habit => habit.streakState === 'active' && habit.streak > 0);
+		const streak = activeHabitStreakTotal(useProductivityStore.getState().goals) > 0;
 		const hermes = getDeityLevels(levels, streak).hermes ?? 0;
 		// A forged Hermes can exceed 90 effective levels. Keep a price on new equipment.
 		factor = Math.max(0.05, Math.pow(Math.max(0, 0.9 - hermes * 0.01), upgrades));
@@ -345,7 +346,7 @@ export const useProductionStore = create<ProductionStoreState>()(
 		}),
 		{
 			name: 'dragonfocus:production',
-			storage: createJSONStorage(() => AsyncStorage),
+			storage: saveStorage(),
 			// Catalogues ship with the app. Only the player's progress belongs in a save.
 			partialize: state => {
 				const { producers: _producers, ...producerStore } = state.producerStore;

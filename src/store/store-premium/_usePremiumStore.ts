@@ -1,6 +1,6 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { saveStorage } from '@/store/persistence';
 import { create } from 'zustand';
-import { createJSONStorage, persist } from 'zustand/middleware';
+import { persist } from 'zustand/middleware';
 import { createEntitlementSlice, createPremiumResetSlice } from './createEntitlementSlice';
 import { createAccountSlice } from './createAccountSlice';
 import { initialPremiumState, type PremiumStoreState } from './premium.types';
@@ -18,7 +18,7 @@ export const usePremiumStore = create<PremiumStoreState>()(
 		}),
 		{
 			name: 'dragonfocus:premium',
-			storage: createJSONStorage(() => AsyncStorage),
+			storage: saveStorage(),
 			partialize: state => ({ isPremium: state.isPremium, plan: state.plan, expiresAt: state.expiresAt, verifiedAt: state.verifiedAt, verificationSource: state.verificationSource, customerId: state.customerId, account: state.account, redeemedSignupGrantIds: state.redeemedSignupGrantIds }),
 		},
 	),

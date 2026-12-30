@@ -4,7 +4,6 @@ import type { decimal } from '@/utils/decimal';
 import type { StateCreator } from 'zustand';
 
 export interface OnlineProgressStoreState {
-	lastTickAt?: string;
 	getFuryBand: () => DragonFuryBand;
 	calculateProducerEnergy: (seconds: number, heartMultiplier: number, activity: AppActivity) => ReturnType<typeof decimal>;
 	calculateAmplification: () => ReturnType<typeof decimal>;
@@ -16,5 +15,3 @@ export interface OnlineProgressStoreState {
 }
 
 export type OnlineProgressSlice<Keys extends keyof OnlineProgressStoreState> = StateCreator<OnlineProgressStoreState, [], [], Pick<OnlineProgressStoreState, Keys>>;
-
-export const initialOnlineProgressState = () => ({ lastTickAt: undefined as string | undefined });

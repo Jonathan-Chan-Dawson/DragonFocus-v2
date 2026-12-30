@@ -17,7 +17,8 @@ import { triggerDragonDeath } from '../store-world/createDragonSlice';
 import { useStatsStore } from '../useStatsStore';
 import { activeStreakCount, onlineLog10, pomodoroMultiplier } from './online-progress.formulas';
 import { dragonStageForAge, furyBandFor } from './createPopulationOnlineSlice';
-import { initialOnlineProgressState, type OnlineProgressSlice } from './online-progress.types';
+import { simulation } from '../persistence';
+import { type OnlineProgressSlice } from './online-progress.types';
 
 const furyRates: Record<AppActivity, number> = {
 	pomodoro: -1 / 60,
@@ -87,7 +88,7 @@ const refreshUnlockState = () => {
 };
 
 /** Coordinates one closed-form online or offline progression interval. */
-export const createOnlineTickSlice: OnlineProgressSlice<'tickWorld' | 'giveOfflineProgress' | 'reset'> = (set, get) => {
+export const createOnlineTickSlice: OnlineProgressSlice<'tickWorld' | 'giveOfflineProgress' | 'reset'> = (_set, get) => {
 	const advance = (seconds: number, endMs: number) => {
 		const special = useProductionSpecialStore.getState();
 		special.blackMarket.refreshRewardedShardAdStacks();
@@ -138,7 +139,7 @@ export const createOnlineTickSlice: OnlineProgressSlice<'tickWorld' | 'giveOffli
 			monuments.tickMonuments(seconds);
 			productivity.pomodoro.tick(seconds);
 			refreshUnlockState();
-			set({ lastTickAt: new Date().toISOString() });
+
 			return;
 		}
 
@@ -278,7 +279,7 @@ export const createOnlineTickSlice: OnlineProgressSlice<'tickWorld' | 'giveOffli
 		if (!paused && nextShields !== dragon.angerShields) dragon.setAngerShields(nextShields);
 		if (prestige.titanomachyActive && (!titanomachy || dragonDead)) usePrestigeStore.getState().setTitanomachyActive(false);
 		refreshUnlockState();
-		set({ lastTickAt: new Date().toISOString() });
+
 	};
 
 	// Split at the absolute deadline before evaluating focus/fuel boundaries. A
@@ -317,5 +318,20 @@ export const createOnlineTickSlice: OnlineProgressSlice<'tickWorld' | 'giveOffli
 		options.setActivity(currentActivity);
 		return progress.totalSeconds;
 	};
-	return { tickWorld, giveOfflineProgress, reset: () => set(initialOnlineProgressState()) };
+	return {
+		tickWorld: (seconds = 1) => {
+			const before = useProductivityStore.getState();
+			const stats = useStatsStore.getState();
+			const mode = useWorldStore.getState().optionsStore.gameMode;
+			simulation(() => tickWorld(seconds), () => {
+				const after = useProductivityStore.getState();
+				const next = useStatsStore.getState();
+				return before.pomodoro.status !== after.pomodoro.status || before.goals !== after.goals ||
+					before.surveys !== after.surveys || stats.unlockedAchievementIds !== next.unlockedAchievementIds ||
+					stats.dragonGraveyard !== next.dragonGraveyard || mode !== useWorldStore.getState().optionsStore.gameMode;
+			});
+		},
+		giveOfflineProgress: () => simulation(giveOfflineProgress, () => true),
+		reset: () => undefined,
+	};
 };

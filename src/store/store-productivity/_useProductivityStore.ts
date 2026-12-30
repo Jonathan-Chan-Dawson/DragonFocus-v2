@@ -1,7 +1,7 @@
+import { productivityStorage } from '@/store/persistence';
 import { FOCUS_HISTORY_LIMIT } from './focus-history';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create, type StateCreator } from 'zustand';
-import { createJSONStorage, persist } from 'zustand/middleware';
+import { persist } from 'zustand/middleware';
 import { mergePersistedNestedState } from '../nested-slice';
 import { createGoalSlice, migrateGoalStore, type GoalStoreState } from './createGoalSlice';
 import { createPomodoroSlice, type PomodoroStoreState } from './createPomodoroSlice';
@@ -31,7 +31,7 @@ export const useProductivityStore = create<ProductivityStoreState>()(
 		}),
 		{
 			name: 'dragonfocus:productivity',
-			storage: createJSONStorage(() => AsyncStorage),
+			storage: productivityStorage(),
 			merge: (persisted, current) => {
 				const merged = mergePersistedNestedState(persisted, current, ['goals', 'pomodoro', 'surveys', 'surveyPreferences']);
 				// Older versions kept one daily total without individual session records.
