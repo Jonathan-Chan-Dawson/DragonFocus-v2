@@ -1,3 +1,4 @@
+import { apocalypseOutcome, possibleOutcomes } from './apocalypse';
 import { armageddonGate } from './progression';
 import { calculateGreatSacrificeMultiplier, calculateSpellMultiplier } from '@/data/calculations/formula-resources';
 import type { GoalMultiplierArchetype } from '@/types/goal-multiplier.types';
@@ -47,13 +48,10 @@ export function previewArmageddon(prestige: Pick<PrestigeStoreState, 'selectedAp
 	}, decimal(1));
 	const actual = decimalMin(populationAvailable, basePlasma.times(combinedMultiplier)).max(0);
 
-	const lossFraction =
-		apocalypse === 'shadow' || apocalypse === 'wrath' ? 1 - Math.pow(0.25, level)
-		: apocalypse === 'freeze' ? 1 - Math.pow(0.5, level * level)
-		: apocalypse === 'sacrifice' ? 1 - Math.pow(0.5, level)
-		: 1;
-	const casualties = decimalMin(populationAvailable, apocalypse === 'reincarnation' || apocalypse === 'invasion' ? actual : populationAvailable.times(lossFraction));
-	return { actual, casualties, level, apocalypse, enabled };
+	const outcomes = possibleOutcomes(apocalypse, enabled).map(type =>
+		apocalypseOutcome(type, apocalypse === 'roulette', level, populationAvailable, actual));
+	const casualties = outcomes.reduce((largest, entry) => decimalMax(largest, entry.casualties), decimal(0));
+	return { actual, casualties, level, apocalypse, enabled, outcomes };
 }
 
 export const createArmageddonSlice: PrestigeSlice<'setSelectedApocalypse' | 'unlockApocalypse' | 'upgradeApocalypse' | 'respecApocalypseUpgrades' | 'commitArmageddon' | 'recordArmageddon' | 'recordApocalypse'> = (set, get) => ({
@@ -111,15 +109,17 @@ export const createArmageddonSlice: PrestigeSlice<'setSelectedApocalypse' | 'unl
 		const world = useWorldStore.getState();
 		if (world.optionsStore.gameMode === 'lock-in') return false;
 		const resources = world.resourceStore;
-		const { actual, casualties, level, apocalypse, enabled } = previewArmageddon(get());
+		const { actual, outcomes, apocalypse, enabled } = previewArmageddon(get());
 		if (!armageddonGate(resources, actual).ready) return false;
 		const production = useProductionStore.getState();
+		const outcome = outcomes.length === 1 ? outcomes[0] : outcomes[Math.floor(Math.random() * outcomes.length)];
+		const { casualties, converted, type } = outcome;
 		resources.addResource('plasma', actual);
 		resources.addPopulation(casualties.neg(), casualties);
-		if (enabled.includes('reincarnation')) world.populationStore.addZombies(casualties);
-		if (enabled.includes('invasion')) world.populationStore.addCyborgs(casualties);
+		if (type === 'reincarnation') world.populationStore.addZombies(converted);
+		if (type === 'invasion') world.populationStore.addCyborgs(converted);
 
-		world.destructionStore.applyArmageddonDestruction(level);
+		world.destructionStore.applyArmageddonDestruction(outcome.damage);
 		resources.resetForArmageddon();
 		production.resetForArmageddon();
 		production.setEffect('freeze-apocalypse', enabled.includes('freeze'));
@@ -131,6 +131,7 @@ export const createArmageddonSlice: PrestigeSlice<'setSelectedApocalypse' | 'unl
 		useStatsStore.getState().recordPrestige('armageddon');
 		set(state => ({
 			armageddonCount: state.armageddonCount + 1,
+			lastApocalypse: { type, doubled: outcome.doubled, plasma: actual.toString(), lost: casualties.toString() },
 			armageddonStartedAt: new Date().toISOString(),
 			completedApocalypses: [...new Set([...state.completedApocalypses, apocalypse])],
 		}));

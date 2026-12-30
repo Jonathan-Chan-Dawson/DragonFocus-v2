@@ -1,3 +1,4 @@
+import { apocalypseNames } from '@/store/store-prestige/apocalypse';
 import { armageddonGate, transcensionGate } from '@/store/store-prestige/progression';
 import { ResetProgress } from './ResetProgress';
 import { ItemIcon } from './icons/ItemIcon';
@@ -117,6 +118,7 @@ export function Prestige({ tab }: { tab: PrestigeTab }) {
 }
 
 function Armageddon() {
+	const last = usePrestigeStore(state => state.lastApocalypse);
 	const prestige = usePrestigeStore(
 		useShallow(state => ({
 			armageddonCount: state.armageddonCount,
@@ -132,19 +134,12 @@ function Armageddon() {
 	const resources = useWorldStore(state => state.resourceStore);
 	const plasma = resources.resources.plasma;
 	const goalLevels = useProductionStore(state => state.goalMultiplierStore.levels);
-	const { actual, casualties } = previewArmageddon(prestige);
+	const { actual, casualties, outcomes } = previewArmageddon(prestige);
 	const { targets, ready: canCommit } = armageddonGate(resources, actual);
 	const survivors = resources.resources.population.minus(casualties).max(0);
-	const loss = 'About ' + formatDecimal(survivors) + ' people will remain. Buildings take damage. Energy, Fury, Amplifiers and Type I producer levels reset. You keep Dark Energy, Type II upgrades and focus history.';
-	const apocalypseNames: Record<keyof typeof prestige.apocalypseLevels, string> = {
-		sacrifice: 'Great Sacrifice',
-		shadow: 'Shadow Apocalypse',
-		freeze: 'Freeze Apocalypse',
-		wrath: 'Wrath Apocalypse',
-		reincarnation: 'Reincarnation Apocalypse',
-		invasion: 'Invasion Apocalypse',
-		roulette: 'Roulette Apocalypse',
-	};
+	const roulette = prestige.selectedApocalypse === 'roulette';
+	const draw = roulette ? 'Draw one at double strength on confirmation · ' + outcomes.map(entry => apocalypseNames[entry.type]).join(', ') + '. ' : '';
+	const loss = draw + (roulette ? 'At least ' : 'About ') + formatDecimal(survivors) + ' people will remain. Buildings take damage. Energy, Fury, Amplifiers and Type I producer levels reset. You keep Dark Energy, Type II upgrades and focus history.';
 	const apocalypseTypes = (['sacrifice', 'freeze', 'wrath', 'reincarnation', 'invasion', 'roulette'] as const).filter(type =>
 		prestige.completedApocalypses.includes(type) || type === 'sacrifice' || (APOCALYPSE_GOAL_REQUIREMENTS[type] ?? []).every(archetype => goalLevels[archetype] >= 1),
 	);
@@ -153,14 +148,15 @@ function Armageddon() {
 		<>
 			<Card accent="crimson">
 				<SectionTitle title={apocalypseNames[prestige.selectedApocalypse]} detail={'Run ' + (prestige.armageddonCount + 1) + ' · Collect goal rewards to earn Dark Energy.'} />
+				{last && <Text style={styles.metric}>Last run · {last.doubled ? 'Roulette → ' : ''}{apocalypseNames[last.type]} · +{formatDecimal(decimal(last.plasma))} Plasma · {formatDecimal(decimal(last.lost))} lost</Text>}
 				<ResetProgress targets={targets} />
 				<View style={styles.heartStatsRow}>
 					<Stat label="Plasma gained" value={'+' + formatDecimal(actual)} tone="gold" />
-					<Stat label="Population lost" value={formatDecimal(casualties)} tone="crimson" />
+					<Stat label={roulette ? 'Maximum loss' : 'Population lost'} value={formatDecimal(casualties)} tone="crimson" />
 				</View>
 				<Text style={uiStyles.muted}>{resources.resources.population.lte(0) ? 'Restore population to earn Plasma.' : loss}</Text>
 				{prestige.armageddonCount >= WORLD_CONSTANTS.transcensionArmageddons && <Text style={uiStyles.body}>Another Armageddon restarts the 1T Energy rebuild for Transcension.</Text>}
-				<ActionButton tone="danger" disabled={!canCommit} label={canCommit ? 'Review Armageddon' : 'Armageddon locked'} onPress={() => confirmAction('Commit Armageddon?', 'Gain about ' + formatDecimal(actual) + ' Plasma and lose about ' + formatDecimal(casualties) + ' people. ' + loss + ' This cannot be undone.', [
+				<ActionButton tone="danger" disabled={!canCommit} label={canCommit ? 'Review Armageddon' : 'Armageddon locked'} onPress={() => confirmAction('Commit Armageddon?', 'Gain about ' + formatDecimal(actual) + ' Plasma and lose ' + (roulette ? 'up to ' : 'about ') + formatDecimal(casualties) + ' people. ' + loss + ' This cannot be undone.', [
 					{ text: 'Cancel', style: 'cancel' }, { text: 'Commit', style: 'destructive', onPress: () => prestige.commitArmageddon() },
 				])} />
 			</Card>
@@ -237,8 +233,8 @@ function Transcension() {
 	const rewards = calculateTranscensionRewards(resourceState.totalAllTime.plasma, resourceState.totalAllTime.quarks, darkEnergyEarned, prestige.anomaliesFromPlasma);
 	const protectedPopulation = useProductionStore(state => state.effects['nyx-realm']);
 	const population = protectedPopulation ? 'Nyx preserves your population.' : 'Population returns to ' + formatDecimal(WORLD_CONSTANTS.initialPopulation) + '.';
-	const loss = 'Energy, Fury, Dark Energy, Plasma, buildings, goal multipliers, Apocalypse levels, spells, fuel and Heart charge reset. ' + population;
-	const keep = 'Focus history, tap upgrades and metamorphoses stay. Quantum Growth Quarks are refunded.';
+	const loss = 'Energy, Fury, Dark Energy, Plasma, buildings, active spells, fuel and Heart charge reset. ' + population;
+	const keep = 'Keep goal XP, Apocalypse unlocks, Dark Plasma, focus history, tap upgrades and transformations. Paid Apocalypse levels, goal upgrades and gilds reset. Quantum Growth Quarks are refunded.';
 	return (
 		<>
 			<Card accent="violet">

@@ -1,3 +1,4 @@
+import type { OutcomeType } from './apocalypse';
 import type { StateCreator } from 'zustand';
 
 export type ApocalypseType = 'sacrifice' | 'shadow' | 'freeze' | 'wrath' | 'reincarnation' | 'invasion' | 'roulette';
@@ -5,6 +6,7 @@ export type PantheonKind = 'deity' | 'titan';
 
 export interface PrestigeStoreState {
 	armageddonCount: number;
+	lastApocalypse: { type: OutcomeType; doubled: boolean; plasma: string; lost: string } | null;
 	transcensionCount: number;
 	titanomachyActive: boolean;
 	tartarusActive: boolean;
@@ -41,6 +43,7 @@ export interface PrestigeStoreState {
 
 export const initialPrestigeState = () => ({
 	armageddonCount: 0,
+	lastApocalypse: null,
 	transcensionCount: 0,
 	titanomachyActive: false,
 	tartarusActive: false,

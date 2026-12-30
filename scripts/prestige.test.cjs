@@ -178,3 +178,37 @@ test('an unselected Apocalypse boosts Plasma and keeps its goal pair but loses p
 	assert.ok(wallet().resources.plasma.eq(0));
 	assert.ok(wallet().resources.darkPlasma.eq(25000));
 });
+
+test('Roulette rolls only on confirmation and only the drawn type converts people', t => {
+	const random = t.mock.method(Math, 'random', () => 0.99);
+	for (const type of ['reincarnation', 'invasion', 'roulette']) prestige().recordApocalypse(type);
+	prestige().setSelectedApocalypse('roulette');
+	random.mock.resetCalls();
+	assert.equal(prestige().commitArmageddon(), false);
+	wallet().addResources({energy: '1e9', darkEnergy: 1000});
+	const preview = previewArmageddon(prestige());
+	assert.deepEqual(preview.outcomes.map(item => item.type), ['sacrifice', 'reincarnation', 'invasion']);
+	assert.ok(preview.casualties.lt(wallet().resources.population));
+	assert.equal(random.mock.callCount(), 0);
+	assert.ok(prestige().commitArmageddon());
+	assert.equal(prestige().lastApocalypse.type, 'invasion');
+	assert.ok(stores.world.getState().populationStore.zombies.eq(0));
+	assert.ok(stores.world.getState().populationStore.cyborgs.eq(preview.outcomes[2].converted));
+	assert.ok(preview.outcomes[2].converted.gt(0));
+	assert.ok(wallet().resources.plasma.eq(preview.actual));
+	assert.equal(prestige().commitArmageddon(), false);
+	assert.equal(prestige().armageddonCount, 1);
+});
+
+test('Roulette alone draws Sacrifice, never Shadow or itself, and conversions respect population', () => {
+	const { possibleOutcomes, apocalypseOutcome } = require('@/store/store-prestige/apocalypse');
+	const { decimal } = require('@/utils/decimal');
+	assert.deepEqual(possibleOutcomes('roulette', ['shadow','roulette']), ['sacrifice']);
+	for (const [type, count] of [['invasion', 10], ['reincarnation', 31]]) {
+		for (const double of [false, true]) {
+			const outcome = apocalypseOutcome(type, double, 1, decimal(5000), decimal(1000));
+			assert.ok(outcome.converted.eq(count * (double ? 2 : 1)));
+			assert.ok(apocalypseOutcome(type, double, 1, decimal(1), decimal(1)).casualties.eq(0));
+		}
+	}
+});
