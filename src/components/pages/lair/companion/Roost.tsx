@@ -1,3 +1,4 @@
+import { InfoTip } from '@/components/ui/InfoTip';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
@@ -19,7 +20,7 @@ export function RoostMemories() {
 	const memory = memories[index % memories.length];
 	return <View style={styles.panel}>
 		<View style={styles.row}>
-			<ShellIcon name="spark" size={17} color={colors.gold} />
+			<InfoTip plain title="Dragon memories" summary="Your dragon recalls moments from your saved focus sessions." effect={tapeDate(memory.record.date) + " · " + tapeLength(memory.record.seconds)}><ShellIcon name="spark" size={17} color={colors.gold} /></InfoTip>
 			<Text accessibilityRole="header" style={styles.title}>What {name} remembers</Text>
 		</View>
 		<View accessibilityLiveRegion="polite" style={styles.memory}>

@@ -34,7 +34,7 @@ interface AchievementTrack {
 const tracks: readonly AchievementTrack[] = [
 	{ metric: 'checkIn', title: 'Morning Briefing', description: 'Complete daily check-in surveys.', targets: [1, 3, 7, 14, 30, 60, 100, 250] },
 	{ metric: 'checkOut', title: 'Evening Debrief', description: 'Complete daily check-out surveys.', targets: [1, 3, 7, 14, 30, 60, 100, 250] },
-	{ metric: 'goals', title: 'Focused Finisher', description: 'Harvest completed goals and rituals.', targets: [1, 5, 10, 25, 50, 100, 250, 1_000] },
+	{ metric: 'goals', title: 'Focused Finisher', description: 'Collect rewards for completed goals.', targets: [1, 5, 10, 25, 50, 100, 250, 1_000] },
 	{ metric: 'pomodoroSessions', title: 'Containment Operator', description: 'Complete focus sessions.', targets: [1, 5, 10, 25, 50, 100, 250, 500] },
 	{ metric: 'pomodoroMinutes', title: 'Time Keeper', description: 'Accumulate focused minutes.', targets: [1, 30, 60, 300, 1_000, 2_500, 5_000], shardScale: 2 },
 	{ metric: 'longestPomodoroMinutes', title: 'Unbroken Focus', description: 'Minutes in your longest focus session.', targets: [15, 25, 45, 60, 90, 120], shardScale: 2 },

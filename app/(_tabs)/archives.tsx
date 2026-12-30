@@ -36,8 +36,8 @@ export default function ArchivesRoute() {
 	if (lockedIn) return <Redirect href="/(_tabs)/earth?tab=command" />;
 	if (!dragonSpawned || milestone < 1) return <Redirect href="/(_tabs)/lair?tab=nexus" />;
 	return (
-		<DragonAppScreen title="Archives" panel={milestone >= 3 ? 'spells' : 'world'}>
-			<TabStrip tabs={ARCHIVE_TABS} value={tab} onChange={setTab} milestone={milestone} />
+		<DragonAppScreen title="Archives" panel={milestone >= 3 ? 'spells' : 'world'}
+			navigation={<TabStrip tabs={ARCHIVE_TABS} value={tab} onChange={setTab} milestone={milestone} />}>
 			{milestone < unlockMilestone ?
 				<EmptyState icon="lock" title="Archive sealed" description={`Unlocks at Milestone ${unlockMilestone}.`} />
 			: tab === 'market' ?

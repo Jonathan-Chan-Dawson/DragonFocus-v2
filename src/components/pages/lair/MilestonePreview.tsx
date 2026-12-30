@@ -1,3 +1,4 @@
+import { InfoTip } from '@/components/ui/InfoTip';
 import { ShellIcon } from '@/components/app-shell/ShellIcon';
 import { ProgressBar } from '@/components/ui/DragonUI';
 import { appFonts, dragonTheme } from '@/constants/dragon-theme';
@@ -8,7 +9,7 @@ import { StyleSheet, Text, View } from 'react-native';
 
 const { colors } = dragonTheme;
 const discoveries: Record<number, string> = {
-	0.25: 'Production & Crimson Heart', 0.5: 'Dark Energy', 0.75: 'Offline Hoard',
+	0.25: 'Production & Crimson Heart', 0.5: 'Dark Energy', 0.75: 'Hoard’s Cave',
 	1: 'Amplifiers & Normal mode', 2: 'Producer upgrades, Hard & Lock-In', 3: 'Goal multipliers, spells & Hard+',
 	4: 'Plasma Efficiency', 5: 'Armageddon', 6: 'Quantum Challenges', 7: 'The Deep Grid',
 	8: 'Transcension', 9: 'Titan Pantheon', 10: 'Awaken Chaos', 12: 'Unleash Chaos',
@@ -20,9 +21,9 @@ export function MilestonePreview({ next, energy }: { next?: MilestoneDefinition;
 	const file = GOVERNMENT_LOGS.find(log => log.milestone === next.id);
 	return <View style={styles.preview}>
 		<View style={styles.row}>
-			<Text style={styles.eyebrow}>MILESTONE {milestoneLabel(next.id)}</Text>
+			<Text style={styles.eyebrow}>NEXT MILESTONE {milestoneLabel(next.id)}</Text>
 			<View style={styles.reward}>
-				<ShellIcon name="shard" size={16} color="#FF8992" />
+				<InfoTip plain title="Crimson Shards" summary="Reach the next lifetime Energy milestone to collect these automatically." effect={'Reward · +' + next.shards.toLocaleString('en-US') + ' Shards'}><ShellIcon name="shard" size={16} color="#FF8992" /></InfoTip>
 				<Text accessibilityLabel={next.shards + ' Crimson Shards'} style={styles.shards}>+{next.shards.toLocaleString('en-US')}</Text>
 			</View>
 		</View>

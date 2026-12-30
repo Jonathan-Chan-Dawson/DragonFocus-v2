@@ -14,9 +14,10 @@ type InfoTipProps = {
 	details?: string;
 	color?: string;
 	children?: ReactNode;
+	plain?: boolean;
 };
 
-export function InfoTip({ title, summary, effect, details, color = colors.gold, children }: InfoTipProps) {
+export function InfoTip({ title, summary, effect, details, color = colors.gold, children, plain }: InfoTipProps) {
 	const [open, setOpen] = useState(false);
 	const [expanded, setExpanded] = useState(false);
 	const close = () => {
@@ -27,7 +28,7 @@ export function InfoTip({ title, summary, effect, details, color = colors.gold, 
 		<CuePressable accessibilityRole="button" accessibilityLabel={`About ${title}`} accessibilityState={{ expanded: open }}
 			hitSlop={6} onPress={event => { event.stopPropagation(); setOpen(true); }}
 			style={({ pressed }) => [styles.trigger, pressed && styles.pressed]}>
-			{children ? <>
+			{plain && children ? children : children ? <>
 				{children}
 				<View style={styles.badge}><ShellIcon name="info" color={color} size={16} /></View>
 			</> : <ShellIcon name="info" color={color} size={20} />}

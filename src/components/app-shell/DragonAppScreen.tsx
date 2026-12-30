@@ -155,6 +155,10 @@ function Dashboard({ title, navigation, panel, children, scrollProps }: ScreenPr
 				))}
 			</MenuModal>
 			<MenuModal visible={panelOpen && !lockedIn} title="Information panel" onClose={() => setPanelOpen(false)}>
+				<View style={styles.walletHelp}>
+					<Text style={styles.walletHint}>Energy buys buildings and upgrades.</Text>
+					<Text style={styles.walletHint}>Crimson Shards buy boosts and Market items.</Text>
+				</View>
 				{available.map(choice => (
 					<CuePressable
 						cue="select"
@@ -263,6 +267,8 @@ const styles = StyleSheet.create({
 	headerTitle: { color: colors.ink, fontFamily: appFonts.display, fontSize: 21, letterSpacing: -0.35 },
 	compactTitle: { fontSize: 18 },
 	level: { color: colors.gold, fontFamily: appFonts.semibold, fontSize: 9, letterSpacing: 1.4 },
+	walletHelp: { gap: 3, marginBottom: 12 },
+	walletHint: { color: colors.muted, fontFamily: appFonts.regular, fontSize: 13 },
 	wallet: { maxWidth: '51%', borderRadius: 16, minHeight: 44, paddingHorizontal: 9, flexDirection: 'row', gap: 7, alignItems: 'center', backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line },
 	compactWallet: { width: '38%', maxWidth: 152, paddingHorizontal: space.sm, paddingVertical: space.xs, gap: space.xs },
 	walletActive: { borderColor: '#B7885B', backgroundColor: '#2D1F2F' },

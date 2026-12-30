@@ -1,3 +1,4 @@
+import { InfoTip } from '@/components/ui/InfoTip';
 import { ShellIcon } from '@/components/app-shell/ShellIcon';
 import { CuePressable } from '@/components/ui/CuePressable';
 import { Card, EmptyState, ProgressBar, SectionTitle, uiStyles } from '@/components/ui/DragonUI';
@@ -50,7 +51,7 @@ export function Achievements() {
 						const next = items.find(item => !unlocked.has(item.id));
 						if (next?.secret) return (
 							<View key={key} style={[styles.achievement, uiStyles.row]}>
-								<ShellIcon name="lock" color={colors.muted} size={16} />
+								<InfoTip plain title="Secret achievement" summary="Its name, requirement and reward appear when you earn it."><ShellIcon name="lock" color={colors.muted} size={16} /></InfoTip>
 								<Text style={[uiStyles.muted, { flex: 1 }]}>Secret achievement · Revealed when earned</Text>
 							</View>
 						);
@@ -72,7 +73,7 @@ function Track({ items, unlocked, next }: { items: AchievementDefinition[]; unlo
 	const summary = (
 		<>
 			<View style={uiStyles.row}>
-				<ShellIcon name={next ? 'star' : 'trophy'} color={next ? colors.violet : colors.gold} size={17} />
+				{expandable ? <ShellIcon name={next ? 'star' : 'trophy'} color={next ? colors.violet : colors.gold} size={17} /> : <InfoTip plain title={focus.title} summary={focus.description} effect={status + " · " + reward(focus)}><ShellIcon name={next ? 'star' : 'trophy'} color={next ? colors.violet : colors.gold} size={17} /></InfoTip>}
 				<Text style={styles.achievementTitle}>{focus.title}</Text>
 				{expandable && <ShellIcon name={expanded ? 'up' : 'down'} color={colors.muted} size={16} />}
 			</View>

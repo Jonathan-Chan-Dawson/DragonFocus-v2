@@ -58,11 +58,11 @@ export function EarthOrbit({ unlocked, size, lockedIn }: { unlocked: boolean; si
 			<EarthGlobe size={size} unlocked={unlocked} minimal={minimal} />
 		</View>
 		{!lockedIn && <View style={styles.signal}>
-			<ShellIcon name={unlocked ? 'spark' : 'lock'} size={14} color={colors.gold} />
 			<Text numberOfLines={2} style={styles.message}>{signal}</Text>
-			{unlocked && <InfoTip title="Earth lights" summary="Saving focus sessions lights up landmarks on Earth. These lights are cosmetic."
+			{unlocked ? <InfoTip plain title="Earth lights" summary="Saving focus sessions lights up landmarks on Earth. These lights are cosmetic."
 				effect={count + (count === 1 ? ' saved session' : ' saved sessions') + (latest ? ' · Latest landmark: ' + latest.name : '')}
-				details="Open This week to see your focus history and the stars you earned." />}
+				details="Open This week to see your focus history and the stars you earned."><ShellIcon name="spark" size={17} color={colors.gold} /></InfoTip>
+			: <InfoTip plain title="Earth taps" summary="Earn 50 lifetime Energy to start growing your population by tapping Earth." effect={opening + " / 50 Energy"}><ShellIcon name="lock" size={17} color={colors.gold} /></InfoTip>}
 		</View>}
 	</View>;
 }

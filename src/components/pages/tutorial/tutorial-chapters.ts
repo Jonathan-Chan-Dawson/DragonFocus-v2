@@ -110,8 +110,8 @@ export const TUTORIAL_CHAPTERS: readonly Chapter[] = [
 		id: 'milestones', icon: 'growth', label: 'Milestones', title: 'Follow the gold bar',
 		steps: [
 			['Spend freely', 'Milestones count every Energy you earn. Buying a building never moves the bar backward.'],
-			['Find the next unlock', 'The Nexus shows your next reward. Reach 50 for Production, 200 for Dark Energy and 500 for Hoard’s Cave in Focus.'],
-			['Keep the Shards', 'Energy keeps growing while your dragon matures. M2 opens at hatching. Check the next age and Energy targets in the Nexus.'],
+			['Find the next unlock', 'The Nexus shows your next reward. 50 Energy opens Production, 200 opens Dark Energy and 500 opens Hoard’s Cave.'],
+			['Read the level', 'The first milestones are 0.25, 0.5 and 0.75. Reach 1,000 lifetime Energy for Milestone 1. There’s no age requirement.'],
 		],
 		detail: ['Why does the bar move unevenly?', 'The first bar counts Energy directly. Later bars track how much your lifetime Energy has multiplied. Spending never sets you back. Each milestone pays Shards once.'],
 	},

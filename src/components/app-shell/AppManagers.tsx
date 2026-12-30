@@ -188,7 +188,7 @@ export function AppManagers() {
 				<ScrollView contentContainerStyle={[managerStyles.scrim, { flex: undefined, flexGrow: 1 }]}>
 					<View style={managerStyles.card}>
 						<View style={managerStyles.reportHeader}>
-							<Text style={[managerStyles.eyebrow, { flex: 1 }]}>SECRET LOG · MILESTONE {log ? milestoneLabel(log.milestone) : ''}</Text>
+							<Text style={[managerStyles.eyebrow, { flex: 1 }]}>{log?.milestone ? 'MILESTONE ' + milestoneLabel(log.milestone) + ' REACHED' : 'MINISTRY BRIEFING'}</Text>
 							<CuePressable accessibilityLabel="Close report" accessibilityRole="button" onPress={closeReport} hitSlop={10}>
 								<ShellIcon name="close" size={22} color={dragonTheme.colors.muted} />
 							</CuePressable>

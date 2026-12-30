@@ -24,12 +24,7 @@ const earlyThresholds: readonly [number, DecimalSource][] = [
 	[10, '1e21'],
 ];
 
-/** Human-readable names for the fractional opening milestones. */
-export const milestoneLabel = (milestone: number) =>
-	milestone === 0.25 ? '1/4'
-	: milestone === 0.5 ? '2/4'
-	: milestone === 0.75 ? '3/4'
-	: `${milestone}`;
+export const milestoneLabel = (milestone: number) => String(milestone);
 
 /**
  * Post-M10 pacing deliberately changes by era: x100 through M20, x1000

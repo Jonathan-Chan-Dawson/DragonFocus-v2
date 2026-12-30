@@ -1,3 +1,4 @@
+import { InfoTip } from '@/components/ui/InfoTip';
 import { Scenery, useMinimalArtwork } from '@/components/ui/Scenery';
 import { ShellIcon } from '@/components/app-shell/ShellIcon';
 import type { useFocusPlan } from '@/components/pages/earth/FocusPlan';
@@ -18,8 +19,9 @@ const modes = [
 ] as const;
 
 export function FocusSetup({ plan }: { plan: ReturnType<typeof useFocusPlan> }) {
-	const { fontScale, width } = useWindowDimensions();
+	const { fontScale, width, height } = useWindowDimensions();
 	const { mode, setMode, wallCountdown, setWallCountdown, timed } = plan;
+	const compact = height < 790 && fontScale <= 1.1;
 	const minimal = useMinimalArtwork();
 	const [adjusting, setAdjusting] = useState(false);
 	const [breaks, setBreaks] = useState(false);
@@ -32,14 +34,23 @@ export function FocusSetup({ plan }: { plan: ReturnType<typeof useFocusPlan> }) 
 		if (!goalIds) return false;
 		return launchFocus({ mode, goalIds, pillar: goalIds.length ? undefined : plan.pillar, wallCountdown });
 	};
-	const label = modes.find(item => item.id === mode)!.label;
+	const { label, tint } = modes.find(item => item.id === mode)!;
+	const help = <InfoTip title={label} color={tint}
+		summary={{
+			pomodoro: 'Focus until the bell, then choose a short or long break.',
+			stopwatch: 'Count up from zero. End the session when you’re done.',
+			timer: 'Count down from a time you choose. Finish without a break prompt.',
+			wall: 'Keep the clock out of sight. Choose a countdown or end the session yourself.',
+		}[mode]}
+		effect={timed ? minutes + ' min' + (mode === 'pomodoro' ? ' · Breaks of ' + short + ' or ' + long + ' min' : '') : 'Open-ended'}
+		details="You can start without a task. Hide keeps the session running while you use the app. The timer remembers its own mute setting." />;
 	return <>
 		<View style={styles.modes} accessibilityRole="tablist">
 			{modes.map(item => {
 				const selected = item.id === mode;
 				return <CuePressable key={item.id} cue="select" accessibilityRole="tab" accessibilityLabel={item.label + ', ' + item.hint}
 					accessibilityState={{ selected }} onPress={() => { setMode(item.id); setBreaks(false); setAdjusting(false); }}
-					style={[styles.mode, width >= 640 * fontScale && { flexBasis: '21%' }, selected && { backgroundColor: item.tint + '18', borderColor: item.tint }]}>
+					style={[styles.mode, compact && { minHeight: 56, paddingVertical: 6 }, width >= 640 * fontScale && { flexBasis: '21%' }, selected && { backgroundColor: item.tint + '18', borderColor: item.tint }]}>
 					<ShellIcon name={item.icon} color={item.tint} size={21} />
 					<View style={styles.grow}>
 						<Text style={[styles.modeText, selected && { color: item.tint }]}>{item.label}</Text>
@@ -49,15 +60,17 @@ export function FocusSetup({ plan }: { plan: ReturnType<typeof useFocusPlan> }) 
 			})}
 		</View>
 		<View style={styles.panel}>
-			{mode !== 'wall' && <View style={styles.clock}>
+			{mode !== 'wall' && <View style={[styles.clock, compact && { minHeight: 78 }]}>
 				{!minimal && <Scenery dim sky={mode === 'timer' ? 'night' : mode === 'stopwatch' ? 'dawn' : undefined} />}
 				{timed ? <Duration minutes={minutes} adjusting={adjusting} toggle={() => setAdjusting(!adjusting)} />
 					: <Text style={styles.digits}>00:00</Text>}
+				<View style={styles.help}>{help}</View>
 			</View>}
-			<View style={styles.controls}>
+			<View style={[styles.controls, compact && { paddingVertical: 8, gap: 5 }]}>
 			{mode === 'wall' && <View style={uiStyles.wrap}>
 				<Chip label="Open-ended" selected={!wallCountdown} onPress={() => setWallCountdown(false)} />
 				<Chip label="Countdown" selected={wallCountdown} onPress={() => setWallCountdown(true)} />
+				{help}
 			</View>}
 			{timed && <>
 				{mode === 'wall' && <Duration minutes={minutes} adjusting={adjusting} toggle={() => setAdjusting(!adjusting)} />}
@@ -107,6 +120,7 @@ const styles = StyleSheet.create({
 	modeText: { fontFamily: appFonts.semibold, color: colors.ink, fontSize: 14 },
 	subtitle: { fontFamily: appFonts.regular, color: colors.muted, fontSize: 11 },
 	panel: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, borderRadius: radius.large, overflow: 'hidden' },
+	help: { position: 'absolute', top: 4, right: 4 },
 	clock: { alignItems: 'center', justifyContent: 'center', minHeight: 96, backgroundColor: colors.canvasRaised },
 	clockRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 12, paddingHorizontal: 14 },
 	digits: { fontFamily: appFonts.display, fontSize: 50, letterSpacing: 1, fontVariant: ['tabular-nums'], color: colors.ink, flexShrink: 1 },

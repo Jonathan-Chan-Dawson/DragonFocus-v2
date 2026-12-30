@@ -65,8 +65,8 @@ function DragonStage({ focused, showFury, explain }: { focused: number; showFury
 		{!minimal && <Backdrop />}
 		<View pointerEvents="none" style={styles.shade} />
 		<CuePressable style={styles.identity} accessibilityRole="button" accessibilityLabel={stage.label + ' stage details'} onPress={explain}>
-			<View style={styles.row}>
-				<Text style={[styles.name, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit>{name}</Text>
+			<View style={[styles.row, { width: '100%' }]}>
+				<Text style={[styles.name, { flexShrink: 1 }, name.length > 16 && width < 450 && { fontSize: 20 }]} numberOfLines={2} adjustsFontSizeToFit>{name}</Text>
 				<ShellIcon name="info" size={16} color={colors.gold} />
 			</View>
 			{canNameDragon(stageId) && <Text style={styles.meta}>{name === stage.label ? 'Name your dragon' : stage.label}</Text>}
@@ -184,7 +184,7 @@ const styles = StyleSheet.create({
 	frame: { marginHorizontal: -space.md, backgroundColor: colors.canvas },
 	stage: { alignItems: 'center', paddingTop: space.md, paddingHorizontal: space.md, paddingBottom: space.sm, overflow: 'hidden' },
 	shade: { ...StyleSheet.absoluteFill, ...(Platform.OS === 'web' ? { backgroundImage: shade } : { experimental_backgroundImage: shade }) },
-	identity: { minHeight: 44, justifyContent: 'center', alignItems: 'center', paddingHorizontal: space.md, maxWidth: '100%' },
+	identity: { minHeight: 44, justifyContent: 'center', alignItems: 'center', paddingHorizontal: space.xs, width: '100%' },
 	name: { color: colors.ink, fontFamily: appFonts.display, fontSize: 27, textAlign: 'center' },
 	meta: { color: colors.gold, fontFamily: appFonts.semibold, fontSize: 13, textAlign: 'center' },
 	art: { alignItems: 'center', justifyContent: 'center' },

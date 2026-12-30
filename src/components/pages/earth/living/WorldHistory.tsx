@@ -1,3 +1,4 @@
+import { InfoTip } from '@/components/ui/InfoTip';
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { ShellIcon } from '@/components/app-shell/ShellIcon';
@@ -51,7 +52,7 @@ export function WorldHistory() {
 				const seconds = epoch.byPillar[id];
 				const level = districtLevel(seconds);
 				return <View key={id} style={styles.row}>
-					<ShellIcon name={icon} size={18} color={level ? tint : colors.muted} />
+					<InfoTip plain title={districts[id].name} summary={name + " focus time lights this district. Its level changes the map only."} effect={focusTime(seconds) + (level ? " · Level " + level : " · Unlit")} color={tint}><ShellIcon name={icon} size={18} color={level ? tint : colors.muted} /></InfoTip>
 					<View style={styles.copy}>
 						<Text style={styles.name}>{districts[id].name}</Text>
 						<Text style={styles.meta}>{name}{level ? ' · ' + focusTime(seconds) : ''}</Text>

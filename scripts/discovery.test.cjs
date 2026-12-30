@@ -2,7 +2,7 @@ const { test, beforeEach } = require('node:test');
 const assert = require('node:assert/strict');
 require('./test-runtime.cjs');
 const { appStoreSlices: stores } = require('@/store/useAppStore');
-const { worldMilestone, discoveryProgress, MILESTONES } = require('@/data/world-data/milestones');
+const { worldMilestone, milestoneLabel, discoveryProgress, MILESTONES } = require('@/data/world-data/milestones');
 
 const world = stores.world.getState;
 const wallet = () => world().resourceStore;
@@ -48,4 +48,8 @@ test('older saves retain claims and unlock milestones earned by lifetime Energy'
 	load(save());
 	assert.equal(world().claimMilestone(8), true);
 	assert.equal(level(), 8);
+});
+
+test('early milestone labels show decimal levels, not fractions of a four-part total', () => {
+	assert.deepEqual([0, 0.25, 0.5, 0.75, 1, 100].map(milestoneLabel), ['0', '0.25', '0.5', '0.75', '1', '100']);
 });

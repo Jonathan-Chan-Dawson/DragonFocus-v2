@@ -1,3 +1,4 @@
+import { InfoTip } from '@/components/ui/InfoTip';
 import { WorldHistory } from './WorldHistory';
 import { useReducedMotion } from 'react-native-reanimated';
 import { Expedition } from '../expeditions/Expedition';
@@ -98,7 +99,7 @@ function Review({ onClose }: { onClose: () => void }) {
 				{day.sessions.map(record => {
 					const title = record.goalIds.map(id => goals.getGoal(id)?.title).filter(Boolean).join(' · ');
 					return <View key={record.id} style={styles.row}>
-						<ShellIcon name="timer" color={colors.gold} size={19} />
+						<InfoTip plain title={modes[record.mode]} summary={title || "Saved focus session"} effect={focusTime(record.seconds) + " · " + new Date(record.completedAt).toLocaleString()}><ShellIcon name="timer" color={colors.gold} size={19} /></InfoTip>
 						<View style={styles.copy}>
 							<Text style={uiStyles.body}>{title || modes[record.mode]}</Text>
 							<Text style={styles.muted}>{new Date(record.completedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}{record.completedSteps ? ' · ' + record.completedSteps + (record.completedSteps === 1 ? ' step' : ' steps') : ''}</Text>

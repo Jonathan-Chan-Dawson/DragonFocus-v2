@@ -1,3 +1,4 @@
+import { InfoTip } from '@/components/ui/InfoTip';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeInDown, FadeOutUp, useReducedMotion } from 'react-native-reanimated';
@@ -34,7 +35,7 @@ export function ResourceTotal({ resource }: { resource: 'energy' | 'population' 
 	const value = useWorldStore(state => formatDecimal(state.resourceStore.resources[resource], resource === 'population' ? 3 : 2, 'short'));
 	const energy = resource === 'energy';
 	return <View style={styles.metric}>
-		<ShellIcon name={energy ? 'energy' : 'people'} color={energy ? colors.gold : colors.blue} size={17} />
+		<InfoTip plain title={energy ? "Energy" : "Population"} summary={energy ? "Tap your dragon or run producers during focus. Spend Energy on buildings and upgrades." : "Tap Earth to grow your population. Focus sessions also bring new residents."} effect={value + (energy ? " Energy available" : " residents")} details={energy ? "Spending Energy keeps your lifetime milestone progress." : undefined}><ShellIcon name={energy ? 'energy' : 'people'} color={energy ? colors.gold : colors.blue} size={17} /></InfoTip>
 		<Text style={styles.amount} numberOfLines={1} adjustsFontSizeToFit>{value}</Text>
 		<Text style={styles.label}>{energy ? 'Energy' : 'Population'}</Text>
 	</View>;

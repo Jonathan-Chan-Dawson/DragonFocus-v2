@@ -1,3 +1,4 @@
+import { InfoTip } from '@/components/ui/InfoTip';
 import { ShellIcon } from '@/components/app-shell/ShellIcon';
 import { CuePressable } from '@/components/ui/CuePressable';
 import { LairDetails } from './LairDetails';
@@ -41,7 +42,7 @@ export function FleetMetrics({ kind, wind, owned, amount, share }: {
 			</Text>
 		</>}
 		<View style={styles.next}>
-			<ShellIcon name="growth" size={14} color={colors.gold} />
+			<InfoTip plain title="Quantity bonus" summary={producer ? "Owning more of this producer multiplies its output." : "Owning more of this amplifier increases its boost."} effect={'Level ' + owned + ' → ' + next.level + ' · ×' + next.multiplier} details="Bonuses stack. Selling below a threshold removes that bonus until you buy back the levels."><ShellIcon name="growth" size={14} color={colors.gold} /></InfoTip>
 			<Text style={styles.bonus}>{(next.level - owned).toLocaleString('en-US')} more for ×{next.multiplier} at level {next.level.toLocaleString('en-US')}</Text>
 		</View>
 	</View>;
