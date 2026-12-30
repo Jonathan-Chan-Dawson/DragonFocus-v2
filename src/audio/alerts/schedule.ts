@@ -1,12 +1,12 @@
 import type { PomodoroStoreState } from '@/store/store-productivity/createPomodoroSlice';
-import type { AudioPreferences } from '../preferences';
+import { timerChimesEnabled, type AudioPreferences } from '../preferences';
 
 type Timer = Pick<PomodoroStoreState, 'status' | 'secondsRemaining' | 'isPaused' | 'activeDurationSeconds'>;
 export type TimerAlert = { at: number; isBreak: boolean };
 
 export function timerAlert(timer: Timer, settings: AudioPreferences, now: number): TimerAlert | null {
 	if (timer.isPaused || (timer.status !== 'countdown-active' && timer.status !== 'countdown-break')) return null;
-	if (settings.audioMuted || !settings.chimesEnabled || !settings.chimeVolume || !(timer.secondsRemaining > 0)) return null;
+	if (!timerChimesEnabled(settings) || !(timer.secondsRemaining > 0)) return null;
 	return { at: now + Math.ceil(timer.secondsRemaining * 1000), isBreak: timer.status === 'countdown-break' };
 }
 
@@ -17,8 +17,7 @@ export function deadlineChanged(prev: Timer, next: Timer) {
 }
 
 export function chimeSettingChanged(prev: AudioPreferences, next: AudioPreferences) {
-	return prev.audioMuted !== next.audioMuted || prev.chimesEnabled !== next.chimesEnabled ||
-		!!prev.chimeVolume !== !!next.chimeVolume;
+	return timerChimesEnabled(prev) !== timerChimesEnabled(next);
 }
 
 type Driver = {

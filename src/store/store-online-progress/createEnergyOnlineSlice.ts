@@ -39,7 +39,7 @@ export const nextQuantityBonus = (kind: keyof typeof quantityBonuses, owned: num
 
 const pantheonMemberCount = (levels: Record<string, number>) => Object.values(getDeityLevels(levels)).filter(level => level > 0).length;
 
-const producerStatistic = (producerId: string, levels: Record<string, number>, completedGoals: number, pomodoroSeconds: number) => {
+export const producerStatistic = (producerId: string, levels: Record<string, number>, completedGoals: number, pomodoroSeconds: number) => {
 	const resources = useWorldStore.getState().resourceStore.resources;
 	const { surveys, pomodoro } = useProductivityStore.getState();
 	switch (producerId) {

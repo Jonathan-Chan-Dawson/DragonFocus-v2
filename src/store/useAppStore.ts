@@ -61,6 +61,7 @@ export interface AppStoreState extends AudioPreferences {
 	setTheme: (theme: AppStoreState['theme']) => void;
 	setAutoHarvest: (enabled: boolean) => void;
 	setAudioMuted: (muted: boolean) => void;
+	setTimerMuted: (muted: boolean) => void;
 	setMusicEnabled: (enabled: boolean) => void;
 	setEffectsEnabled: (enabled: boolean) => void;
 	setFocusMusicEnabled: (enabled: boolean) => void;
@@ -121,6 +122,7 @@ const createAppPreferencesSlice: AppSlice<
 	| 'setTheme'
 	| 'setAutoHarvest'
 	| 'setAudioMuted'
+	| 'setTimerMuted'
 	| 'setMusicEnabled'
 	| 'setEffectsEnabled'
 	| 'setFocusMusicEnabled'
@@ -175,6 +177,7 @@ const createAppPreferencesSlice: AppSlice<
 	setTheme: theme => set({ theme }),
 	setAutoHarvest: autoHarvest => set({ autoHarvest }),
 	setAudioMuted: audioMuted => set({ audioMuted }),
+	setTimerMuted: timerMuted => set({ timerMuted }),
 	setMusicEnabled: musicEnabled => set({ musicEnabled }),
 	setEffectsEnabled: effectsEnabled => set({ effectsEnabled }),
 	setFocusMusicEnabled: focusMusicEnabled => set({ focusMusicEnabled }),

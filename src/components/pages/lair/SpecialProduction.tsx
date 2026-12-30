@@ -1,6 +1,7 @@
 import { SPECIAL_PRODUCTION_TABS, type SpecialProductionTab } from './lair-tabs';
 import { styles } from './lair.styles';
 import { ActionButton, Card, Chip, EmptyState, SectionTitle, TabStrip, uiStyles } from '@/components/ui/DragonUI';
+import { InfoTip } from '@/components/ui/InfoTip';
 import { canPayToCalm } from '@/data/calculations/formula-resources';
 import { SPECIAL_GENERATORS } from '@/data/production-data';
 import { worldMilestone } from '@/data/world-data/milestones';
@@ -50,7 +51,10 @@ function Incinerator() {
 	return (
 		<>
 			<Card accent="crimson">
-				<SectionTitle title="Primordial Incinerator" detail={incinerator.unlocked ? `Level ${incinerator.level} · ${formatDuration(incinerator.fuelSeconds)} fuel` : 'Burn Plasma to fight zombies and cyborgs.'} />
+				<SectionTitle title="Primordial Incinerator" detail={incinerator.unlocked ? `Level ${incinerator.level} · ${formatDuration(incinerator.fuelSeconds)} fuel` : 'Burn Plasma to fight zombies and cyborgs.'}
+					action={<InfoTip title="Primordial Incinerator" summary="Fuel the Incinerator with Plasma to fight zombies and cyborgs. Each level holds another 30 minutes of fuel."
+						effect={incinerator.unlocked ? formatDuration(incinerator.fuelSeconds) + ' of ' + formatDuration(incinerator.level * 1800) + ' stored' : 'Unlock after Reincarnation or Invasion.'}
+						details="One refill adds up to 30 minutes. Each upgrade doubles the zombie effect and multiplies the cyborg effect by 1.5. Transcension resets the Incinerator." />} />
 				{!incinerator.unlocked ?
 					<PaidAction title="Unlock" costs={{ plasma: decimal(100_000) }} requirement={!ready && 'Unlock Reincarnation or Invasion in Armageddon.'} onPress={incinerator.unlock} />
 				: <>
@@ -63,26 +67,30 @@ function Incinerator() {
 			</Card>
 			<Card>
 				<SectionTitle title="Population threats" detail={`Zombies ${formatDecimal(population.zombies)} · Cyborgs ${formatDecimal(population.cyborgs)}`} />
-				<PaidAction title="Plasma Nuke" unlocked={incinerator.nukeUnlocked} detail="Reduces population, zombies and cyborgs."
+				<PaidAction title="Plasma Nuke" unlocked={incinerator.nukeUnlocked} detail={'Divides Population, zombies and cyborgs by ' + formatDecimal(decimal(10).pow(incinerator.nukeLevel)) + '.'}
+					preview={() => formatDecimal(useWorldStore.getState().resourceStore.resources.population.div(decimal(10).pow(incinerator.nukeLevel))) + ' people would remain.'}
 					requirement={!incinerator.unlocked ? 'Unlock the Incinerator first.' : !hasUpgrade('freeze') && 'Requires Freeze Apocalypse level 1.'}
 					costs={incinerator.nukeUnlocked ? { plasma: decimal(5e6).times(decimal(5).pow(incinerator.nukeLevel - 1)), quarks: decimal(5) } : { plasma: decimal(10e6), darkPlasma: decimal(1000) }}
 					onPress={incinerator.nukeUnlocked ? incinerator.useNuke : incinerator.unlockNuke} />
 				<PaidAction title="Cyber Hack" unlocked={incinerator.cyberHackUnlocked} detail="Reduces cyborgs."
+					preview={() => formatDecimal(population.cyborgs.sqrt()) + ' cyborgs would remain.'}
 					requirement={!hasUpgrade('invasion') && 'Requires Invasion Apocalypse level 1.'} costs={incinerator.cyberHackUnlocked ? commonUse : commonUnlock}
 					onPress={incinerator.cyberHackUnlocked ? incinerator.useCyberHack : incinerator.unlockCyberHack} />
-				<PaidAction title="Angry Virus" unlocked={incinerator.angryVirusUnlocked} detail="Reduces population and zombies."
+				<PaidAction title="Angry Virus" unlocked={incinerator.angryVirusUnlocked} detail="Reduces Population and zombies."
+					preview={() => formatDecimal(useWorldStore.getState().resourceStore.resources.population.sqrt()) + ' people and ' + formatDecimal(population.zombies.pow(1 / 3)) + ' zombies would remain.'}
 					requirement={!hasUpgrade('wrath') && 'Requires Wrath Apocalypse level 1.'} costs={incinerator.angryVirusUnlocked ? commonUse : commonUnlock}
 					onPress={incinerator.angryVirusUnlocked ? incinerator.useAngryVirus : incinerator.unlockAngryVirus} />
 			</Card>
 		</>
 	);
 }
-function PaidAction({ title, unlocked, costs, requirement, detail, onPress }: {
+function PaidAction({ title, unlocked, costs, requirement, detail, preview, onPress }: {
 	title: string;
 	unlocked?: boolean;
 	costs: Partial<ResourceAmounts>;
 	requirement?: string | false;
 	detail?: string;
+	preview?: () => string;
 	onPress: () => boolean;
 }) {
 	const resources = useWorldStore(state => state.resourceStore.resources);
@@ -91,7 +99,10 @@ function PaidAction({ title, unlocked, costs, requirement, detail, onPress }: {
 	return (
 		<View style={styles.ability}>
 			<View style={styles.itemCopy}>
-				{unlocked !== undefined && <Text style={styles.itemName}>{title}</Text>}
+				{unlocked !== undefined && <View style={uiStyles.row}>
+					<Text style={[styles.itemName, styles.itemCopy]}>{title}</Text>
+					{preview && detail && <InfoTip title={title} summary={detail} effect={preview} />}
+				</View>}
 				{detail && <Text style={uiStyles.muted}>{detail}</Text>}
 				{!unlocked && requirement && <Text style={uiStyles.muted}>{requirement}</Text>}
 				<Text style={uiStyles.body}>{formatPurchaseCosts(costs)}</Text>
@@ -148,7 +159,10 @@ function Convertor() {
 	return (
 		<View style={styles.itemList}>
 			<Card accent="violet">
-				<SectionTitle title="The Convertor" detail="Trades don’t count toward milestones or reset rewards." />
+				<SectionTitle title="The Convertor" detail="Trades don’t count toward milestones or reset rewards."
+					action={<InfoTip title="The Convertor" summary="Exchange resources or combine spells. Each Dark Plasma trade uses one Quark, regardless of the amount."
+						effect={amountIssue || formatDecimal(amount) + ' Dark Plasma → ' + formatDecimal(decimal(amount).times(100)) + ' Dark Energy'}
+						details="Spell conversions use the selected spells and one Quark. Unlock Eros to reduce Fury or Chronos to recover lost age." />} />
 				<Text style={uiStyles.body}>{formatDecimal(resources.quarks)} Quarks · {formatDecimal(resources.shards)} Shards · {formatDecimal(resources.microQuarks)} Micro-Quarks</Text>
 				<Text style={uiStyles.body}>{formatDecimal(resources.darkPlasma)} Dark Plasma · {formatDecimal(resources.plasma)} Plasma</Text>
 			</Card>

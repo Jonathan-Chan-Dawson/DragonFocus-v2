@@ -217,6 +217,7 @@ export interface GoalStoreState {
 	dismissHarvestRewardNotification: () => void;
 	restoreGoal: (id: string) => boolean;
 	harvestGoal: (id: string, mode: GameMode, now?: Date) => GoalReward | undefined;
+	previewSurveyReward: (kind: 'survey-check-in' | 'survey-check-out') => GoalReward | undefined;
 	previewGoalReward: (id: string, mode: GameMode) => GoalReward | undefined;
 	harvestAllPending: (mode: GameMode, now?: Date) => GoalReward[];
 	setAutoHarvest: (enabled: boolean) => void;
@@ -665,6 +666,13 @@ export const createGoalSlice: ProductivitySlice<'goals'> = (set, get) => {
 					setSlice(state => ({ completed: withoutGoal(state.completed, id), archived: [...state.archived, archived], pendingHarvestIds: state.pendingHarvestIds.filter(goalId => goalId !== id) }));
 				}
 				return harvestedReward;
+			},
+			previewSurveyReward: kind => {
+				const goal = getSlice().specialHabits.find(item => item.specialKind === kind);
+				const mode = useWorldStore.getState().optionsStore.gameMode;
+				if (!goal || mode === 'lock-in' || goal.lastRewardedOn === rewardDay() || goal.status !== 'incomplete') return;
+				const reward = rewardForGoal({ ...goal, streakBeforeCompletion: goal.streak, completedInLockIn: false }, mode);
+				return capRewardShards(goal, reward).reward;
 			},
 			previewGoalReward: (id, mode) => {
 				const goal = getSlice().specialHabits.find(candidate => candidate.id === id && candidate.status === 'completed') ?? getSlice().completed.find(candidate => candidate.id === id);

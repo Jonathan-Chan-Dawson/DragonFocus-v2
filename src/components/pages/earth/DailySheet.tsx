@@ -64,6 +64,7 @@ export function DailySheet({ open, close, seconds, available, pending }: {
 							onPress={() => visit(() => router.push(!done && checkedIn ? '/check-out-survey' : '/check-in-survey'))} />
 						{!done && !hard && !checkedIn && !checkInRequired && link('moon', 'Check out', 'Reflect without a check-in', () => router.push('/check-out-survey'))}
 						{!done && checkedIn && link('sun', 'Edit check-in', 'Change your priority, mood or note', () => router.push('/check-in-survey'))}
+						{link('book', 'Survey history', 'Review check-ins and check-outs', () => router.setParams({ tab: 'active', filter: 'surveys' }))}
 						{link('tasks', 'Goals', available + ' available today', () => open('active'))}
 						{link('timer', running ? 'Return to session' : 'Focus', focusTime(seconds) + ' focused today', () => running ? router.navigate('/focus-session') : open('focus'))}
 						{pending > 0 && link('check', 'Completed goals', pending + ' to review', () => open('finished'))}

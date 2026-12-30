@@ -15,11 +15,13 @@ import { KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, Text, Te
 import { useReducedMotion } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useShallow } from 'zustand/react/shallow';
+import { HabitDays } from './HabitDays';
+import { checklistStep, repeatForDays } from './goal-draft';
 import { dateOptions, deadlineInput, localDate, parseDeadline, shiftDate, shortDate } from './planner';
 
 const { colors, radius, space } = dragonTheme;
 type EditableGoalType = 'habit' | 'task';
-export type EditorTarget = { kind: 'create'; type: EditableGoalType; title?: string } | { kind: 'edit'; goal: Goal };
+export type EditorTarget = { kind: 'create'; type: EditableGoalType; title?: string; daysOfWeek?: Weekday[] } | { kind: 'edit'; goal: Goal };
 
 const DIFFICULTIES: readonly GoalDifficulty[] = ['trivial', 'easy', 'medium', 'hard', 'hard-plus'];
 const IMPORTANCE: Record<GoalImportance, string> = { 'not-important': 'Normal', important: 'High', 'important-plus': 'Highest' };
@@ -54,8 +56,9 @@ export function GoalEditorModal({ target, customCategories, onClose, onSaved }: 
 	const stepInput = useRef<TextInput>(null);
 	const [estimatedMinutes, setEstimatedMinutes] = useState(existing?.type === 'task' ? String(existing.estimatedMinutes) : '15');
 	const [estimatedPomodoros, setEstimatedPomodoros] = useState(String(existing?.estimatedPomodoros ?? 1));
-	const [repeat, setRepeat] = useState(existing && existing.type !== 'task' ? existing.repeat : 'daily');
-	const [daysOfWeek, setDaysOfWeek] = useState<Weekday[]>(existing && existing.type !== 'task' ? existing.daysOfWeek : [...WEEKDAYS]);
+	const [daysOfWeek, setDaysOfWeek] = useState<Weekday[]>(() => target.kind === 'create' && target.daysOfWeek
+		? target.daysOfWeek : existing && existing.type !== 'task' ? existing.daysOfWeek : [...WEEKDAYS]);
+	const [repeat, setRepeat] = useState(() => existing && existing.type !== 'task' ? existing.repeat : repeatForDays(daysOfWeek));
 	const [challenge, setChallenge] = useState<Goal['challenge']>(existing?.challenge ?? 'none');
 	const [subgoals, setSubgoals] = useState<SubGoal[]>(existing?.subgoals ?? []);
 	const [subgoalTitle, setSubgoalTitle] = useState('');
@@ -70,8 +73,7 @@ export function GoalEditorModal({ target, customCategories, onClose, onSaved }: 
 		? nextHabitDate({ repeat, daysOfWeek }, new Date(openedAt), !(habit?.scheduledFor && habit.seriesId)).toISOString()
 		: undefined;
 
-	const toggleDay = (day: Weekday) => setDaysOfWeek(current => current.includes(day) ? current.filter(item => item !== day) : [...current, day]);
-	const pendingItem = () => ({ id: `step-${Date.now()}-${subgoals.length}`, title: subgoalTitle.trim() });
+	const pendingItem = () => checklistStep(subgoalTitle, subgoals.length);
 	const addSubgoal = () => {
 		const item = pendingItem();
 		if (!item.title) return;
@@ -161,8 +163,10 @@ export function GoalEditorModal({ target, customCategories, onClose, onSaved }: 
 							<Card>
 								<SectionTitle title="Repeat" detail={repeat === 'weekly' || repeat === 'biweekly' ? 'The interval starts each time you finish.' : undefined} />
 								<View style={uiStyles.wrap}>{REPEATS.map(item => <Chip key={item} label={repeatLabels[item]} selected={repeat === item} onPress={() => setRepeat(item)} />)}</View>
+								{repeat !== 'weekly' && repeat !== 'biweekly' && <HabitDays
+									days={repeat === 'daily' ? [...WEEKDAYS] : repeat === 'weekdays' ? WEEKDAYS.slice(0, 5) : daysOfWeek}
+									onChange={days => { setDaysOfWeek(days); setRepeat(repeatForDays(days)); }} />}
 								{start && <Text style={uiStyles.muted}>Next check-in {shortDate(start, new Date(openedAt))}</Text>}
-								{repeat === 'custom' && <View style={uiStyles.wrap}>{WEEKDAYS.map(day => <Chip key={day} label={day[0].toUpperCase() + day.slice(1, 3)} selected={daysOfWeek.includes(day)} onPress={() => toggleDay(day)} />)}</View>}
 							</Card>
 						: <View style={styles.field}>
 							<Text style={styles.label}>Due date</Text>

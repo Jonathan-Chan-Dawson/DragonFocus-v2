@@ -13,12 +13,12 @@ import { useWorldStore } from '@/store/store-world/_useWorldStore';
 import { router, useLocalSearchParams } from 'expo-router';
 
 export default function EarthRoute() {
-	const { tab, pillar } = useLocalSearchParams<{ tab?: EarthDestination; pillar?: string }>();
+	const { tab, pillar, filter } = useLocalSearchParams<{ tab?: EarthDestination; pillar?: string; filter?: string }>();
 	const selected = pillars.find(item => item.id === pillar)?.id;
-	return <EarthContent key={selected} tab={tab} pillar={selected} />;
+	return <EarthContent key={selected} surveys={filter === 'surveys'} tab={tab} pillar={selected} />;
 }
 
-function EarthContent({ tab, pillar }: { tab?: EarthDestination; pillar?: (typeof pillars)[number]['id'] }) {
+function EarthContent({ tab, pillar, surveys }: { surveys: boolean; tab?: EarthDestination; pillar?: (typeof pillars)[number]['id'] }) {
 	const plan = useFocusPlan(pillar);
 	const lockIn = useWorldStore(state => state.optionsStore.gameMode === 'lock-in');
 	const milestone = useWorldStore(state => state.dragonStore.dragonSpawned && !lockIn ? worldMilestone(state) : 0);
@@ -27,18 +27,18 @@ function EarthContent({ tab, pillar }: { tab?: EarthDestination; pillar?: (typeo
 	const section = earthSection(tab);
 	const open = (next: EarthDestination) => {
 		if (next === 'finished') dismiss('finished-goals');
-		router.setParams({ tab: next, pillar: undefined });
+		router.setParams({ tab: next, pillar: undefined, filter: undefined });
 	};
 	const tabs = EARTH_TABS.map(item => ({
 		...item,
 		noticeId: lockIn || (item.id === 'command' && !earthAccess(milestone).world) ? undefined : item.noticeId,
 		actionWarning: item.id === 'active' && !lockIn && pending > 0,
 	}));
-	return <DragonAppScreen title={lockIn ? 'Focus' : 'Earth'} panel={section === 'active' ? 'goals' : section === 'command' ? 'population' : 'world'}
+	return <DragonAppScreen title={lockIn ? 'Focus' : 'Earth'} panel={section === 'active' ? 'goals' : section === 'command' ? 'population' : 'focus'}
+		navigation={<TabStrip tabs={tabs} value={section} onChange={open} milestone={milestone} />}
 		scrollProps={{ automaticallyAdjustKeyboardInsets: true }}>
-		<TabStrip tabs={tabs} value={section} onChange={open} milestone={milestone} />
 		{section === 'command' && <CommandCenter plan={plan} open={open} milestone={milestone} showReview={tab === 'surveys'} />}
-		{section === 'active' && <GoalBoard key={String(lockIn)} completed={tab === 'finished'} onReview={() => open(tab === 'finished' ? 'active' : 'finished')} />}
-		{section === 'focus' && <FocusCave key={tab} plan={plan} milestone={milestone} showHoard={tab === 'hoard'} />}
+		{section === 'active' && <GoalBoard key={String(lockIn) + surveys} surveys={surveys} completed={tab === 'finished'} onReview={() => open(tab === 'finished' ? 'active' : 'finished')} />}
+		{section === 'focus' && <FocusCave open={open} key={tab} plan={plan} milestone={milestone} showHoard={tab === 'hoard'} />}
 	</DragonAppScreen>;
 }

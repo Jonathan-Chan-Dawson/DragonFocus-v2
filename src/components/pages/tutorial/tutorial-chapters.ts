@@ -47,9 +47,9 @@ export const TUTORIAL_CHAPTERS: readonly Chapter[] = [
 		detail: ['When do boosts start?', 'Buy boosts in the Lair under Upgrades. Select them before starting. They kick in at 30 seconds, Dual at 15 minutes with two selected and Trio at 30 minutes with three.'],
 	},
 	{
-		id: 'offline', icon: 'moon', label: 'Offline hoard', title: 'Plan time away',
+		id: 'offline', icon: 'moon', label: 'Hoard’s Cave', title: 'Plan time away',
 		steps: [
-			['Find your hoard', 'At 500 lifetime Energy, open Earth → Focus → Offline hoard. Check the stored time and weekly spell progress.'],
+			['Find your hoard', 'At 500 lifetime Energy, open Earth → Focus → Hoard’s Cave. Check the stored time and weekly spell progress.'],
 			['Choose offline boosts', 'Look for an open slot before selecting a boost. Your offline choices are separate from the boosts you start with a timer.'],
 			['Compare your return', 'Note your Energy before you leave. When you return, check your Heart upgrades if offline production seems low.'],
 		],
@@ -110,7 +110,7 @@ export const TUTORIAL_CHAPTERS: readonly Chapter[] = [
 		id: 'milestones', icon: 'growth', label: 'Milestones', title: 'Follow the gold bar',
 		steps: [
 			['Spend freely', 'Milestones count every Energy you earn. Buying a building never moves the bar backward.'],
-			['Find the next unlock', 'The Nexus shows your next reward. Reach 50 for Production, 200 for Dark Energy and 500 for the offline hoard in Focus.'],
+			['Find the next unlock', 'The Nexus shows your next reward. Reach 50 for Production, 200 for Dark Energy and 500 for Hoard’s Cave in Focus.'],
 			['Keep the Shards', 'Energy keeps growing while your dragon matures. M2 opens at hatching. Check the next age and Energy targets in the Nexus.'],
 		],
 		detail: ['Why does the bar move unevenly?', 'The first bar counts Energy directly. Later bars track how much your lifetime Energy has multiplied. Spending never sets you back. Each milestone pays Shards once.'],

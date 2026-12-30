@@ -1,15 +1,24 @@
-import { useEffect } from 'react';
+import { usePathname } from 'expo-router';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import { AppState, Platform } from 'react-native';
 import { appStoreSlices, useAppStore } from '@/store/useAppStore';
 import { listenForCues, playCue } from './cues';
 import { createMixer } from './mixer';
-import { timerCue, trackFor } from './policy';
+import { screenAudio, timerCue, trackFor } from './policy';
 import { watchTimerAlerts } from './alerts/watchTimerAlerts';
 
 const { productivity, world, production } = appStoreSlices;
 
 // Mount once, after hydration. A restored reward must not play again.
 export function AudioManager() {
+	const inTimer = usePathname() === '/focus-session';
+	const timerScreen = useRef(inTimer);
+	const refresh = useRef<(() => void) | undefined>(undefined);
+	useLayoutEffect(() => {
+		timerScreen.current = inTimer;
+		refresh.current?.();
+	}, [inTimer]);
+
 	useEffect(() => {
 		const mixer = createMixer();
 		let unlocked = Platform.OS !== 'web';
@@ -26,9 +35,10 @@ export function AudioManager() {
 		};
 		const update = () => {
 			const settings = useAppStore.getState();
-			const track = trackFor(settings, productivity.getState().pomodoro);
-			safely(() => mixer.update(settings, track, unlocked && visible));
+			const track = trackFor(settings, productivity.getState().pomodoro, timerScreen.current);
+			safely(() => mixer.update(screenAudio(settings, timerScreen.current), track, unlocked && visible));
 		};
+		refresh.current = update;
 		const unlock = () => {
 			if (unlocked) return;
 			unlocked = true;
@@ -49,13 +59,14 @@ export function AudioManager() {
 				if (unlocked) safely(() => mixer.cue('bell', useAppStore.getState()));
 			}),
 			listenForCues(cue => {
-				if (visible && unlocked) safely(() => mixer.cue(cue, useAppStore.getState()));
+				if (visible && unlocked) safely(() => mixer.cue(cue, screenAudio(useAppStore.getState(), timerScreen.current)));
 			}),
 			useAppStore.subscribe(update),
 			productivity.subscribe(({ pomodoro: next }, { pomodoro: prev }) => {
 				if (next.status === prev.status && next.isPaused === prev.isPaused) return;
 				const cue = timerCue(prev, next);
-				if (cue) playCue(cue);
+				// Starts precede navigation, and expiry can occur while minimized.
+				if (cue && visible && unlocked) safely(() => mixer.cue(cue, useAppStore.getState()));
 				update();
 			}),
 			production.subscribe((next, prev) => {
@@ -70,6 +81,7 @@ export function AudioManager() {
 		];
 		update();
 		return () => {
+			refresh.current = undefined;
 			lifecycle.remove();
 			stop.forEach(unsubscribe => unsubscribe());
 			if (Platform.OS === 'web') {

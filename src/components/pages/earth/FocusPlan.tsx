@@ -1,3 +1,4 @@
+import type { FocusSessionMode } from '@/store/store-productivity/createPomodoroSlice';
 import { createTask } from '@/features/goals/create-task';
 import { NextNote } from '@/components/pages/focus/NextNote';
 import { ShellIcon } from '@/components/app-shell/ShellIcon';
@@ -19,7 +20,7 @@ export function PillarPicker({ value, onChange, onClear }: { value?: GoalArchety
 	const [expanded, setExpanded] = useState(false);
 	return <View>
 		<CuePressable accessibilityRole="button" accessibilityState={{ expanded }} onPress={() => setExpanded(!expanded)} style={styles.row}>
-			<Text style={[uiStyles.muted, styles.copy]}>Pillar</Text>
+			<Text style={[uiStyles.muted, styles.copy]}>Category</Text>
 			<Text style={styles.label}>{value ? capitalized(value) : 'Optional'}</Text>
 			<ShellIcon name={expanded ? 'up' : 'down'} size={15} color={colors.gold} />
 		</CuePressable>
@@ -33,6 +34,9 @@ export function PillarPicker({ value, onChange, onClear }: { value?: GoalArchety
 
 // The session selection can differ from the permanent pins in Goals.
 export function useFocusPlan(initialPillar?: GoalArchetype) {
+	const [mode, setMode] = useState<Exclude<FocusSessionMode, 'break'>>('pomodoro');
+	const [wallCountdown, setWallCountdown] = useState(false);
+	const timed = mode !== 'stopwatch' && (mode !== 'wall' || wallCountdown);
 	const minutes = useProductivityStore(state => state.pomodoro.preferredMinutes);
 	const setMinutes = useProductivityStore(state => state.pomodoro.setPreferredMinutes);
 	const goals = useProductivityStore(state => state.goals);
@@ -110,7 +114,7 @@ export function useFocusPlan(initialPillar?: GoalArchetype) {
 		{!primary && !expanded && <>
 			<View style={styles.input}>
 				<TextInput style={styles.field} accessibilityLabel="New focus task" accessibilityHint="A task will be created when you start. Leave blank to focus without a task."
-					placeholder="What will you work on?" placeholderTextColor={colors.muted} maxLength={100}
+					placeholder="Task (optional)" placeholderTextColor={colors.muted} maxLength={100}
 					value={title} onChangeText={value => { setTitle(value); setError(''); }} onSubmitEditing={save} returnKeyType="done" />
 				{!!title.trim() && <CuePressable accessibilityRole="button" accessibilityLabel="Add and pin task" onPress={save} style={styles.add}>
 					<ShellIcon name="add" color={colors.gold} />
@@ -121,7 +125,7 @@ export function useFocusPlan(initialPillar?: GoalArchetype) {
 			{!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
 		</>}
 	</View>;
-	return { minutes, setMinutes, initialPillar, saved, pillar, ordered, primary, detail, nextNote, selector, resolve, drafting: !primary && !!title.trim() };
+	return { mode, setMode, wallCountdown, setWallCountdown, timed, minutes, setMinutes, initialPillar, saved, pillar, ordered, primary, detail, nextNote, selector, resolve, drafting: !primary && !!title.trim() };
 }
 
 const styles = StyleSheet.create({

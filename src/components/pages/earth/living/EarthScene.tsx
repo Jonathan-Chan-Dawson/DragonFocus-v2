@@ -1,3 +1,4 @@
+import { InfoTip } from '@/components/ui/InfoTip';
 import { ResourceTotal } from '@/components/ui/TapReward';
 import { useEffect, useState } from 'react';
 import { Platform, StyleSheet, Text, View } from 'react-native';
@@ -43,8 +44,8 @@ export function EarthOrbit({ unlocked, size, lockedIn }: { unlocked: boolean; si
 	const count = useProductivityStore(state => state.pomodoro.completedSessionCount);
 	const latest = lights.filter(light => count >= light.at).at(-1);
 	const signal = !unlocked ? 'Earth taps  ·  ' + opening + ' / 50 Energy'
-		: !latest ? 'Focus to light the Observatory'
-		: latest.name + ' online  ·  ' + count + (count === 1 ? ' session' : ' sessions');
+		: !latest ? 'Save a session to light Earth'
+		: lights.filter(light => count >= light.at).length + ' / ' + lights.length + ' landmarks lit';
 	if (minimal && lockedIn) return null;
 	return <View style={styles.stage}>
 		{!lockedIn && <ResourceTotal resource="population" />}
@@ -59,6 +60,9 @@ export function EarthOrbit({ unlocked, size, lockedIn }: { unlocked: boolean; si
 		{!lockedIn && <View style={styles.signal}>
 			<ShellIcon name={unlocked ? 'spark' : 'lock'} size={14} color={colors.gold} />
 			<Text numberOfLines={2} style={styles.message}>{signal}</Text>
+			{unlocked && <InfoTip title="Earth lights" summary="Saving focus sessions lights up landmarks on Earth. These lights are cosmetic."
+				effect={count + (count === 1 ? ' saved session' : ' saved sessions') + (latest ? ' · Latest landmark: ' + latest.name : '')}
+				details="Open This week to see your focus history and the stars you earned." />}
 		</View>}
 	</View>;
 }

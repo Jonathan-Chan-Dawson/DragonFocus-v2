@@ -1,3 +1,4 @@
+import { NewsBar } from '@/components/app-shell/NewsBar';
 import { ResourceTotal, TapGain, useTapReward } from '@/components/ui/TapReward';
 import { router } from 'expo-router';
 import { memo, useCallback, useState } from 'react';
@@ -142,7 +143,7 @@ export function Nexus() {
 	const [details, setDetails] = useState<'stage' | 'fury'>();
 	const explain = () => setDetails('stage');
 	const focused = useProductivityStore(state => state.pomodoro.dailyFocusDate === localDay(new Date()) ? state.pomodoro.dailyFocusedSeconds : 0);
-	const target = [30, 900, 1800, 2700, 3600].find(seconds => seconds > focused);
+	const news = useAppStore(state => state.showNewsBar);
 	const { showFury, showAge } = useWorldStore(state => state.optionsStore.nexusSettings);
 	const spawned = useWorldStore(state => state.dragonStore.dragonSpawned);
 	const milestone = useWorldStore(worldMilestone);
@@ -159,18 +160,20 @@ export function Nexus() {
 			</View>}
 		</View>
 		{details && <DragonDetails kind={details} close={() => setDetails(undefined)} />}
+		<CuePressable accessibilityRole="button" accessibilityLabel="Open focus timers" style={styles.focusLink}
+			onPress={() => router.navigate('/(_tabs)/earth?tab=focus')}>
+			<ShellIcon name="timer" size={18} color={colors.gold} />
+			<Text style={styles.hint}>Focus timers</Text>
+			<Text style={[styles.meta, { flex: 1, textAlign: 'right', color: colors.muted }]}>{focusTime(focused)} today</Text>
+			<ShellIcon name="right" size={16} color={colors.gold} />
+		</CuePressable>
+		{milestone < MILESTONES[MILESTONES.length - 1].id && <Discovery milestone={milestone} />}
 		{firstPanel && <ActionButton tone="secondary" icon="energy" label={'View Solar Panel · ' + formatDecimal(panelPrice ?? 0) + ' Energy'} onPress={() => router.setParams({ tab: 'production', view: 'producers' })} />}
 		{unlocked && <>
-			<SectionTitle title="Dragon upgrades" detail="Tap upgrades survive resets." />
+			<SectionTitle title="Dragon upgrades" />
 			<ClickerList items={DRAGON_CLICKERS} />
 		</>}
-		{milestone < MILESTONES[MILESTONES.length - 1].id && <Discovery milestone={milestone} />}
-		<CuePressable accessibilityRole="button" accessibilityHint="Plan a focus session" style={styles.section}
-			onPress={() => router.navigate('/(_tabs)/earth?tab=focus')}>
-			<SectionTitle title="Today’s focus" action={<ShellIcon name="right" size={20} color={colors.muted} />}
-				detail={target ? focusTime(focused) + ' saved · Next ritual at ' + focusTime(target) : 'All five rituals complete today.'} />
-			{target && <ProgressBar value={focused} max={target} color={colors.gold} />}
-		</CuePressable>
+		{news && <NewsBar milestone={milestone} />}
 		<DragonInsight />
 		<RoostMemories />
 		{spawned && milestone >= 0.75 && <NightShift milestone={milestone} />}
@@ -193,5 +196,6 @@ const styles = StyleSheet.create({
 	hint: { color: colors.gold, fontFamily: appFonts.semibold, fontSize: 13, flexShrink: 1, textAlign: 'center' },
 	metrics: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', paddingHorizontal: space.lg, paddingBottom: space.lg, gap: space.md },
 	metric: { minHeight: 44, justifyContent: 'center', flexGrow: 1, flexBasis: 144 },
+	focusLink: { flexDirection: 'row', gap: 8, alignItems: 'center', borderBottomWidth: 1, borderColor: colors.line, paddingBottom: 8, minHeight: 44 },
 	section: { gap: space.sm, paddingVertical: space.sm },
 });

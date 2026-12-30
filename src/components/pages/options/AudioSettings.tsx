@@ -77,7 +77,7 @@ export function AudioSettings() {
 			</Card>
 			<Card>
 				<AudioSwitch title="Timer chimes" value={app.chimesEnabled} onChange={app.setChimesEnabled}
-					detail="Hear timer changes even when sound effects are off." />
+					detail={app.timerMuted ? 'Timers are muted. Use the speaker in a focus session to hear chimes again.' : 'Hear timer changes even when sound effects are off.'} />
 				<View style={uiStyles.wrap}>
 					<VolumeSlider label="Timer chime volume" value={app.chimeVolume} onChange={app.setChimeVolume} />
 					<ActionButton compact tone="secondary" label="Preview" accessibilityLabel="Preview timer chime" cue={false}

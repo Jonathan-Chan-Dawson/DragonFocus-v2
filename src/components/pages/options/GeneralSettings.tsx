@@ -39,7 +39,7 @@ export function GeneralSettings({ group }: { group: 'appearance' | 'audio' | 'de
 				<ToggleRow label="Brightness changes" value={app.weatherEffects.brightness} onChange={value => app.setWeatherEffect('brightness', value)} />
 				<ToggleRow label="Reverse icon order" detail="Move item icons to the opposite side." value={app.reverseItemLayout} onChange={app.setReverseItemLayout} />
 				<ToggleRow label="Hide sprites" detail="Lock-In has its own display setting under Game modes." value={app.noSpritesMode} onChange={app.setNoSpritesMode} />
-				<ToggleRow label="News bar" detail="Show short tips and reports as you progress." value={app.showNewsBar} onChange={app.setShowNewsBar} />
+				<ToggleRow label="News bar" detail="Show news and tips in the Nexus." value={app.showNewsBar} onChange={app.setShowNewsBar} />
 			</Card>
 			</>}
 			{group === "device" && <Card>

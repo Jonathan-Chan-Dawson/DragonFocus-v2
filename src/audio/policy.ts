@@ -1,13 +1,22 @@
 import type { PomodoroStoreState } from '@/store/store-productivity/createPomodoroSlice';
 import type { music } from '../assets/audio';
-import type { AudioPreferences } from './preferences';
+import { timerChimesEnabled, type AudioPreferences } from './preferences';
 import type { Cue } from './cues';
 
 export type Track = keyof typeof music;
 type Timer = Pick<PomodoroStoreState, 'status' | 'isPaused' | 'secondsRemaining' | 'completedSessionCount'>;
 
-export function trackFor(settings: AudioPreferences, timer: Timer): Track | null {
-	if (settings.audioMuted || !settings.musicEnabled || !settings.musicVolume || timer.isPaused) return null;
+// Automatic timer cues always use the saved preferences. Screen audio includes
+// UI feedback and explicit previews, which follow the app when the timer hides.
+export function screenAudio(settings: AudioPreferences, inTimer: boolean): AudioPreferences {
+	if (!settings.timerMuted) return settings;
+	return inTimer ? { ...settings, audioMuted: true } : { ...settings, timerMuted: false };
+}
+
+export function trackFor(settings: AudioPreferences, timer: Timer, inTimer = timer.status !== 'idle'): Track | null {
+	if (settings.audioMuted || !settings.musicEnabled || !settings.musicVolume) return null;
+	if (settings.timerMuted) return inTimer ? null : 'sanctuary';
+	if (timer.isPaused) return null;
 	if (timer.status === 'idle' || timer.status === 'countdown-break') return 'sanctuary';
 	return settings.focusMusicEnabled ? 'stillwater' : null;
 }
@@ -31,7 +40,7 @@ const levels: Record<Cue, number> = {
 export function cueVolume(settings: AudioPreferences, cue: Cue) {
 	if (settings.audioMuted) return 0;
 	const timer = cue === 'bell' || cue === 'start' || cue === 'pause';
-	if (timer ? !settings.chimesEnabled : !settings.effectsEnabled) return 0;
+	if (timer ? !timerChimesEnabled(settings) : !settings.effectsEnabled) return 0;
 	return levels[cue] * (timer ? settings.chimeVolume : settings.soundEffectsVolume);
 }
 

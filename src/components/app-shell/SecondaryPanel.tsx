@@ -1,3 +1,5 @@
+import { focusTime } from '@/components/pages/earth/living/week';
+import { useStatsStore } from '@/store/useStatsStore';
 import { CuePressable } from '@/components/ui/CuePressable';
 import { ShellIcon, type ShellIconName } from './ShellIcon';
 import Animated, { FadeInDown } from 'react-native-reanimated';
@@ -22,7 +24,7 @@ import { memo, useCallback, useMemo, useState } from 'react';
 import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useShallow } from 'zustand/react/shallow';
 
-export type PanelMode = 'world' | 'population' | 'goals' | 'resources' | 'spells';
+export type PanelMode = 'focus' | 'world' | 'population' | 'goals' | 'resources' | 'spells';
 
 const { colors, space } = dragonTheme;
 
@@ -55,6 +57,7 @@ export function SecondaryPanel({ mode }: { mode: PanelMode }) {
 		case 'population': return <PopulationPanel />;
 		case 'goals': return <GoalsPanel />;
 		case 'spells': return <SpellsPanel />;
+		case 'focus': return <FocusPanel />;
 		case 'world': return <WorldPanel />;
 	}
 }
@@ -73,13 +76,24 @@ function ResourcePanel() {
 	return <Panel entries={entries} />;
 }
 
+function FocusPanel() {
+	const total = useStatsStore(state => state.pomodoroSeconds);
+	const sessions = useStatsStore(state => state.pomodoroSessions);
+	const best = useStatsStore(state => state.longestPomodoroSeconds);
+	return <Panel entries={[
+		{ id: 'total', label: 'Focus time', value: focusTime(total), icon: 'timer', color: colors.gold, description: 'Time spent focusing across saved sessions. Breaks and pauses are excluded.' },
+		{ id: 'sessions', label: 'Sessions', value: formatDecimal(sessions, 0), icon: 'loop', color: colors.blue, description: 'The number of focus sessions you’ve saved.' },
+		{ id: 'best', label: 'Longest', value: focusTime(best), icon: 'spark', color: colors.violet, description: 'Your longest saved focus session.' },
+	]} />;
+}
+
 function GoalsPanel() {
 	const goals = useProductivityStore(state => state.goals);
 	const surveys = useProductivityStore(state => state.surveys);
 	return <Panel entries={[
 			{ id: 'habits', label: 'Habits', value: `${goals.incompleteHabits.length}`, icon: 'loop', color: colors.gold, description: 'Complete a habit on schedule to keep its streak.' },
 			{ id: 'tasks', label: 'Tasks', value: `${goals.incompleteTasks.length}`, icon: 'tasks', color: colors.blue, description: 'Finish a task once, then collect its reward on Earth.' },
-			{ id: 'special', label: 'Rituals', value: `${goals.specialHabits.filter(goal => goal.status === 'incomplete').length}`, icon: 'spark', color: colors.crimsonBright, description: 'Focus and surveys complete these rituals automatically.' },
+			{ id: 'special', label: 'Surveys', value: [surveys.checkInCompleted, surveys.checkOutCompleted].filter(Boolean).length + '/2', icon: 'spark', color: colors.crimsonBright, description: 'Check in to set a priority. Check out to review it. Both surveys build their own streaks.' },
 			{ id: 'streaks', label: 'Streaks', value: `${surveys.checkInStreak} · ${surveys.checkOutStreak}`, icon: 'sun', color: colors.gold, description: `Check-in streak ${surveys.checkInStreak} days · Check-out streak ${surveys.checkOutStreak} days` },
 		]} />;
 }

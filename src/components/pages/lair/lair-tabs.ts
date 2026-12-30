@@ -12,7 +12,7 @@ export const LAIR_TABS = [
 export const PRODUCTION_TABS = [
 	{ id: 'producers', label: 'Producers', unlockMilestone: 0.25, noticeId: 'producers' },
 	{ id: 'amplifiers', label: 'Amplifiers', unlockMilestone: 1, noticeId: 'amplifiers' },
-	{ id: 'goals', label: 'Goal Multipliers', short: 'Goals', unlockMilestone: 3, noticeId: 'goal-multipliers' },
+	{ id: 'goals', label: 'Goal Multipliers', short: 'Multipliers', unlockMilestone: 3, noticeId: 'goal-multipliers' },
 	{ id: 'special', label: 'Special', unlockMilestone: 5, noticeId: 'special-production', childNoticeIds: ['special-generation', 'incinerator', 'convertor'] },
 ] as const;
 

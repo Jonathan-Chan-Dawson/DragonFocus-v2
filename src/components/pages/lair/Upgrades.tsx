@@ -1,5 +1,7 @@
 import { shopBoosts } from '@/data/production-data/special-production';
 import { ItemIcon } from './icons/ItemIcon';
+import { InfoTip } from '@/components/ui/InfoTip';
+import { decimal, formatDecimal } from '@/utils/decimal';
 import { type UpgradeTab } from './lair-tabs';
 import { styles } from './lair.styles';
 import { ActionButton, Card, SectionTitle, uiStyles } from '@/components/ui/DragonUI';
@@ -57,9 +59,17 @@ function Evolution() {
 				const morph = producer.metamorphosis;
 				const morphCost = { [morph.cost.resource]: calculateExponentialGrowth(morph.cost, transformed) };
 				const evolutionFactor = progress.metamorphosed ? producer.evolution.metamorphosedProductionMultiplier : producer.evolution.productionMultiplier;
+				const name = getProducerDisplayName(producer, progress);
 				return (
 					<Card key={producer.id} accent={progress.metamorphosed ? 'gold' : undefined}>
-						<SectionTitle action={<ItemIcon id={producer.id} />} title={getProducerDisplayName(producer, progress)} detail={`${progress.quantumGrowths} Quantum Growths · ${progress.evolutions} Evolutions`} />
+						<SectionTitle title={name} detail={`${progress.quantumGrowths} Quantum Growths · ${progress.evolutions} Evolutions`}
+							action={<InfoTip title={name} summary="Growth doubles this building’s output. Every five Growths let you use one more Evolution Serum."
+								effect={() => 'Growth ×' + formatDecimal(decimal(producer.quantumGrowth.productionMultiplier).pow(progress.quantumGrowths))
+									+ '\nEvolution ×' + formatDecimal(decimal(evolutionFactor).pow(progress.evolutions))
+									+ (progress.metamorphosed ? '\nMetamorphosis ×' + morph.productionMultiplier : '')}
+								details={'After five Evolutions, Metamorphosis grants damage immunity, multiplies output by 100 and raises every Evolution from ×5 to ×25. ' + morph.specialEffect}>
+								<ItemIcon id={producer.id} />
+							</InfoTip>} />
 						<Text style={uiStyles.muted}>{progress.metamorphosed ? 'Active' : 'After metamorphosis'} · {morph.specialEffect}</Text>
 						{!progress.metamorphosed && <Text style={uiStyles.muted}>Permanent damage immunity. All evolutions improve from ×5 to ×25.</Text>}
 						{[

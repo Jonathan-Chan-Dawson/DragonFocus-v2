@@ -24,7 +24,7 @@ export const PAGE_UNLOCK_NOTICES: readonly PageUnlockNoticeDefinition[] = [
 	{ id: 'active-goals', title: 'Goals', destination: 'Use Goals on Earth to add tasks and habits.', milestone: 0 },
 	{ id: 'finished-goals', title: 'Completed goals', destination: 'Choose Completed in Goals to review your work and collect rewards.', milestone: 0 },
 	{ id: 'pomodoro-cave', title: 'Focus', destination: 'On Earth, choose a task and start a focus session.', milestone: 0 },
-	{ id: 'hoards-cave', title: 'Offline hoard', destination: 'Open Focus on Earth and expand Offline hoard.', milestone: 0.75, requiresDragon: true },
+	{ id: 'hoards-cave', title: 'Hoard’s Cave', destination: 'Open Earth → Focus → Hoard’s Cave for offline progress.', milestone: 0.75, requiresDragon: true },
 	{ id: 'amplifiers', title: 'Amplifiers', destination: 'Open Production, then choose Amplifiers.', milestone: 1, requiresDragon: true },
 	{ id: 'records', title: 'Records', destination: 'Open Records in Archives for achievements and statistics.', milestone: 1, requiresDragon: true },
 	{ id: 'secret-logs', title: 'Secrets', destination: 'Open Secrets in Archives to inspect Ministry files.', milestone: 1, requiresDragon: true },

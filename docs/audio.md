@@ -33,7 +33,9 @@ To add a cue, place a short MP3 in effects, register it in the catalogue, set it
 
 ## Background timers
 
-The shared deadline rules and serialized scheduling queue live in `src/audio/alerts/schedule.ts`. The native watcher schedules one notification for a running countdown. It replaces that alert after a time adjustment and cancels it on pause, discard, completion, master mute, disabled chimes or zero chime volume. Stopwatches have no deadline. The timer speaker button changes the same master mute as Settings, including on breaks and with controls hidden.
+The shared deadline rules and serialized scheduling queue live in `src/audio/alerts/schedule.ts`. The native watcher schedules one notification for a running countdown. It replaces that alert after a time adjustment and cancels it on pause, discard, completion, master mute, timer mute, disabled chimes or zero chime volume. Stopwatches have no deadline.
+
+The timer speaker saves a separate mute preference for all focus sessions and breaks. Muting silences the session screen and its timer alerts. Minimizing it restores exploration music and app effects while timer alerts remain silent. Returning to the session restores its saved mute choice. Mute all in Settings always takes priority.
 
 Use an installed development or release build. Rebuild after changing the notification plugin, permissions or the bundled `assets/audio/notifications/dragon_timer.wav` resource. Expo Go cannot verify the custom bell. A first audible countdown can request notifications. **Settings → General → Audio** also links to permissions and, on Android 12 and newer, **Alarms & reminders** for precise scheduling. The operating system controls notification volume, sound permissions, delivery timing and interruptions. No remote push service is needed. The web preview can attempt a chime in a hidden tab but cannot wake a suspended browser.
 

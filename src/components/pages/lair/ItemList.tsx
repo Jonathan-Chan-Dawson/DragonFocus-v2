@@ -3,6 +3,8 @@ import { producerPatrons, specialInterval } from '@/data/calculations/producer-b
 import { producerDiscovery } from './producer-discovery';
 import { ShellIcon } from '@/components/app-shell/ShellIcon';
 import { ItemIcon } from './icons/ItemIcon';
+import { itemDetails, itemEffect } from './item-help';
+import { InfoTip } from '@/components/ui/InfoTip';
 import { CuePressable } from '@/components/ui/CuePressable';
 import { LairPurchaseButton, formatPurchaseCosts } from './LairPurchaseButton';
 import { styles } from './lair.styles';
@@ -146,17 +148,18 @@ const ItemRow = memo(function ItemRow({ item, store, quantity, reverseItemLayout
 	const forgedIds = forgeTarget === 'deity' ? store.forgedDeityIds : store.forgedTitanIds;
 	const forged = forgedIds.includes(item.id);
 	const forgeSlotsFull = !forged && forgedIds.length >= Math.min(3, forgeLevel);
+	const name = progress && producer ? getProducerDisplayName(producer, progress) : item.name;
 	return (
 		<Card style={styles.itemCard}>
 			<View style={[styles.itemRow, reverseItemLayout && styles.itemRowReversed]}>
-				<ItemIcon id={item.id} />
+				<InfoTip title={name} summary={item.description} details={itemDetails(item, level)} effect={() => itemEffect(item)}>
+					<ItemIcon id={item.id} />
+				</InfoTip>
 				<View style={styles.itemCopy}>
 					<Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={styles.itemLevel}>
 						LEVEL {level.toLocaleString('en-US')}{item.maxLevel === undefined ? '' : ` / ${item.maxLevel.toLocaleString('en-US')}`}
 					</Text>
-					<Text style={styles.itemName}>
-						{progress && producer ? getProducerDisplayName(producer, progress) : item.name}
-					</Text>
+					<Text style={styles.itemName}>{name}</Text>
 					<Text style={uiStyles.muted}>
 						{activity ?? item.description}
 					</Text>
@@ -167,8 +170,6 @@ const ItemRow = memo(function ItemRow({ item, store, quantity, reverseItemLayout
 					</Text>}
 					{producer && level === 0 && <Text style={styles.metric}>Base · {formatDecimal(producer.baseProduction)} Energy every {producer.tickInterval} ticks</Text>}
 					{repairs > 0 && <Text style={styles.metric}>Restores {repairs} damaged {repairs === 1 ? 'level' : 'levels'}</Text>}
-					{(item.kind === 'energy-upgrade' || item.kind === 'producer-upgrade' || item.kind === 'pomodoro-boost') &&
-						<Text style={styles.metric}>{item.persistsOnTranscension ? 'Permanent' : item.persistsOnArmageddon ? 'Lasts until Transcension' : 'Resets at Armageddon'}</Text>}
 					{(item.kind === 'producer' || item.kind === 'amplifier') &&
 						<FleetMetrics kind={item.kind} owned={level} wind={item.id === 'wind-turbine'} amount={amount} share={share} />}
 				</View>
@@ -238,7 +239,11 @@ const Blueprint = memo(function Blueprint({ item, previous, next }: { item: Prod
 	})).filter(entry => entry.progress < 100);
 	return <Card style={styles.blueprintCard}>
 		<View style={styles.blueprintHeader}>
-			<ItemIcon id={item.id} locked />
+			<InfoTip title={next ? 'Unknown building' : item.name}
+				summary={next ? 'Meet all discovery requirements to reveal this building.' : item.description}
+				effect={pending.map(entry => entry.label + (entry.binary ? '' : ' · ' + entry.value)).join('\n') || 'Unlock the preceding discovery.'}>
+				<ItemIcon id={item.id} locked />
+			</InfoTip>
 			<View style={styles.blueprintCopy}>
 				<Text style={styles.lockedLabel}>{next ? 'NEXT DISCOVERY · LOCKED' : level ? 'LOCKED · LEVEL ' + level.toLocaleString('en-US') : 'LOCKED'}</Text>
 				<Text style={styles.lockedName}>{next ? 'Unknown building' : item.name}</Text>

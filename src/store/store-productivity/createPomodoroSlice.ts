@@ -297,5 +297,5 @@ export const createPomodoroSlice: ProductivitySlice<'pomodoro'> = (set, get) => 
 };
 
 const specialHabitLabel = (kind: string) =>
-	kind === 'pomodoro-30-seconds' ? '30-second ritual'
+	kind === 'pomodoro-30-seconds' ? '30 seconds'
 	: kind.replace('pomodoro-', '').replaceAll('-', ' ');

@@ -2,6 +2,7 @@ import { apocalypseNames, consequence } from '@/store/store-prestige/apocalypse'
 import { armageddonGate, transcensionGate } from '@/store/store-prestige/progression';
 import { ResetProgress } from './ResetProgress';
 import { ItemIcon } from './icons/ItemIcon';
+import { InfoTip } from '@/components/ui/InfoTip';
 import { playCue } from '@/audio/cues';
 import { LairPurchaseButton, formatPurchaseCosts, missingPurchaseCosts } from './LairPurchaseButton';
 import { type PrestigeTab } from './lair-tabs';
@@ -145,7 +146,8 @@ function Armageddon() {
 	const range = roulette ? 'One draw · ' + outcomes.map(entry => apocalypseNames[entry.type]).join(', ') + '.' : '';
 	const cost = shadow ? 'Spend all Dark Energy (' + formatDecimal(resources.resources.darkEnergy) + ').' : 'Keep Dark Energy.';
 	const survivorsText = (roulette ? 'At least ' : 'About ') + formatDecimal(survivors) + ' survivors. ' + cost;
-	const loss = survivorsText + ' Buildings take damage. Energy, Fury, Amplifiers and Type I levels reset.';
+	const damage = 'Buildings take damage. Energy, Fury, Amplifiers and Type I levels reset.';
+	const loss = survivorsText + ' ' + damage;
 	const apocalypseTypes = (['sacrifice', 'shadow', 'freeze', 'wrath', 'reincarnation', 'invasion', 'roulette'] as const).filter(type =>
 		prestige.completedApocalypses.includes(type) || type === 'sacrifice' || type === 'shadow' || (APOCALYPSE_GOAL_REQUIREMENTS[type] ?? []).every(archetype => goalLevels[archetype] >= 1),
 	);
@@ -173,7 +175,10 @@ function Armageddon() {
 				])} />
 			</Card>
 			<Card>
-				<SectionTitle title="Apocalypse types" detail="Reach Level 1 in both paths to reveal a type. Complete five goals per path for its bonus. All unlocked pairs multiply Plasma together." />
+				<SectionTitle title="Apocalypse types" detail="Reach level 1 in both goal paths to reveal a type."
+					action={<InfoTip title="Apocalypse types" summary="Harvest five goals in each path to activate its bonus. All unlocked pairs multiply Plasma together."
+						effect={'Goal pairs ×' + formatDecimal(combinedMultiplier, 3) + ' Plasma' + (capped ? ' · Population cap reached' : '')}
+						details="Selecting a type changes the outcome of your next Armageddon. Transcension keeps unlocked types and resets their paid levels." />} />
 				{apocalypseTypes.map(type => {
 					const unlocked = type === 'shadow' || prestige.completedApocalypses.includes(type);
 					const requirements = APOCALYPSE_GOAL_REQUIREMENTS[type] ?? [];
@@ -188,7 +193,17 @@ function Armageddon() {
 					return (
 					<View key={type} style={styles.ability}>
 						<View style={styles.itemCopy}>
-							<Text style={styles.itemName}>{apocalypseNames[type]}</Text>
+							<View style={uiStyles.row}>
+								<Text style={[styles.itemName, styles.itemCopy]}>{apocalypseNames[type]}</Text>
+								<InfoTip title={apocalypseNames[type]} summary={consequence[type]}
+									effect={() => {
+										if (!unlocked) return 'Unlock for ' + formatDecimal(unlockCost) + ' Plasma.';
+										const preview = previewArmageddon({ ...prestige, selectedApocalypse: type });
+										if (preview.blocked) return resources.resources.darkEnergy.lt(1000) ? 'Save 1K Dark Energy first.' : 'Shadow adds no Plasma at this cap.';
+										return '+' + formatDecimal(preview.actual) + ' Plasma · ' + (type === 'roulette' ? 'up to ' : '') + formatDecimal(preview.casualties) + ' people lost';
+									}}
+									details={damage} />
+							</View>
 							{type !== 'shadow' && <Text style={uiStyles.muted}>Level {prestige.apocalypseLevels[type]}{type === 'sacrifice' && prestige.apocalypseLevels[type] === 1 ? ' · Automatic base level' : ''}</Text>}
 							{requirements.length ? <Text style={styles.metric}>{requirements.map(archetype => `${GOAL_ARCHETYPE_COPY[archetype].name} L${goalLevels[archetype]}`).join(' + ')}</Text> : null}
 							{factors[type] && <Text style={styles.metric}>×{formatDecimal(factors[type]!, 2)} Plasma</Text>}
@@ -253,7 +268,10 @@ function Transcension() {
 	return (
 		<>
 			<Card accent="violet">
-				<SectionTitle title="Transcension" detail={`Transcensions ${prestige.transcensionCount} · Start a new era for Dark Plasma and Anomalies.`} />
+				<SectionTitle title="Transcension" detail={`Transcensions ${prestige.transcensionCount} · Start a new era for Dark Plasma and Anomalies.`}
+					action={<InfoTip title="Transcension" summary="Dark Energy earned this era counts toward Dark Plasma, including what you’ve spent."
+						effect={formatDecimal(darkEnergyEarned) + ' Dark Energy earned → ' + formatDecimal(rewards.darkPlasma) + ' Dark Plasma'}
+						details={loss + ' ' + keep} />} />
 				<View style={styles.heartStatsRow}>
 					<Stat label="Current Plasma" value={formatDecimal(resourceState.resources.plasma)} tone="gold" />
 					<Stat label="Current Dark Energy" value={formatDecimal(resourceState.resources.darkEnergy)} tone="blue" />
@@ -332,7 +350,11 @@ function RespecMonolith() {
 				};
 				return (
 					<Card key={item.id}>
-						<SectionTitle action={<ItemIcon id={item.id} />} title={item.name.replace(/^Respec /, '')} detail={item.description} />
+						<SectionTitle title={item.name.replace(/^Respec /, '')} detail={item.description}
+							action={<InfoTip title={item.name} summary={item.description}
+								effect={!unlocked ? 'Unlock once to reuse this refund for free.' : canPerform ? 'Ready to reset and refund.' : 'Nothing to refund.'}>
+								<ItemIcon id={item.id} />
+							</InfoTip>} />
 						{unlocked ?
 							canPerform ? <ActionButton tone="secondary" accessibilityLabel={item.name} label="Reset and refund" onPress={perform} />
 							: <Text style={uiStyles.muted}>Nothing to refund</Text>

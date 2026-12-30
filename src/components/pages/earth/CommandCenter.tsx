@@ -41,9 +41,10 @@ export function CommandCenter({ open, plan, milestone, showReview }: Props) {
 		if (running) return false;
 		const goalIds = plan.resolve();
 		if (!goalIds) return open('focus');
-		return launchFocus({ goalIds, pillar: goalIds.length ? undefined : plan.pillar });
+		return launchFocus({ mode: plan.mode, wallCountdown: plan.wallCountdown, goalIds, pillar: goalIds.length ? undefined : plan.pillar });
 	};
 
+	const timerLabel = { pomodoro: 'Pomodoro', stopwatch: 'Stopwatch', timer: 'Timer', wall: 'Quiet' }[plan.mode];
 	const note = plan.nextNote || plan.detail;
 	return <>
 		<EarthScene>
@@ -55,11 +56,11 @@ export function CommandCenter({ open, plan, milestone, showReview }: Props) {
 						onPress={() => open('focus')} style={styles.priority}>
 						<ShellIcon name="sliders" size={18} color={colors.gold} />
 						<View style={styles.copy}>
-							<Text numberOfLines={1} style={styles.title}>{primary?.title ?? (plan.drafting ? 'Finish planning' : 'Choose a focus task')}</Text>
+							<Text numberOfLines={1} style={styles.title}>{primary?.title ?? (plan.drafting ? 'Finish planning' : 'Choose timer & task')}</Text>
 							{!!note && <Text numberOfLines={2} style={styles.detail}>{note}</Text>}
 						</View>
 					</CuePressable>
-					<ActionButton icon="play" label={(plan.drafting ? 'Add & focus' : 'Start focus') + ' · ' + minutes + ' min'} cue={false} onPress={focus} />
+					<ActionButton icon="play" label={(plan.drafting ? 'Add & start ' : 'Start ') + timerLabel + (plan.timed ? ' · ' + minutes + ' min' : '')} cue={false} onPress={focus} />
 				</View>}
 			</View>
 		</EarthScene>

@@ -39,7 +39,8 @@ export default function FocusSessionRoute() {
 	const minimal = useMinimalArtwork();
 	const diameter = Math.max(190, Math.min(326, width - 56, height * 0.39));
 	const audioMuted = useAppStore(state => state.audioMuted);
-	const setAudioMuted = useAppStore(state => state.setAudioMuted);
+	const timerMuted = useAppStore(state => state.timerMuted);
+	const setTimerMuted = useAppStore(state => state.setTimerMuted);
 	// Subscribe to the displayed digits and filled marks. The timer keeps
 	// full precision for expiry, early saves and the first enabled action.
 	const pomodoro = useProductivityStore(useShallow(({ pomodoro: timer }) => ({
@@ -94,10 +95,11 @@ export default function FocusSessionRoute() {
 				<CuePressable
 					cue={false}
 					accessibilityRole="button"
-					accessibilityLabel={audioMuted ? 'Unmute all audio' : 'Mute all audio'}
-					onPress={() => setAudioMuted(!audioMuted)}
-					style={({ pressed }) => [styles.muteButton, audioMuted && styles.muted, pressed && styles.pressed]}>
-					<ShellIcon name={audioMuted ? 'muted' : 'speaker'} color={audioMuted ? colors.gold : colors.ink} />
+					accessibilityLabel={timerMuted ? 'Unmute timer' : 'Mute timer'}
+					accessibilityHint="Saves your choice for focus sessions and breaks. App sound settings stay the same."
+					onPress={() => setTimerMuted(!timerMuted)}
+					style={({ pressed }) => [styles.muteButton, timerMuted && styles.muted, pressed && styles.pressed]}>
+					<ShellIcon name={timerMuted ? 'muted' : 'speaker'} color={timerMuted ? colors.gold : colors.ink} />
 				</CuePressable>
 				<ActionButton compact tone="quiet" style={styles.headerButton} label="Hide" accessibilityLabel="Minimize session" onPress={() => router.canGoBack() ? router.back() : router.replace("/(_tabs)/earth?tab=command")} />
 			</View>
@@ -105,6 +107,7 @@ export default function FocusSessionRoute() {
 				<View style={styles.headerCopy}>
 					<Text style={[styles.eyebrow, resting && styles.rest]}>{copy.eyebrow}</Text>
 					<Text numberOfLines={2} style={styles.title}>{current?.title || copy.title}</Text>
+					{audioMuted && <Text style={styles.detail}>All audio muted in Settings</Text>}
 				</View>
 				{confirm ? <Card style={styles.confirm}>
 					<Text style={styles.title}>{resting ? 'End this break?' : 'Finish focusing?'}</Text>

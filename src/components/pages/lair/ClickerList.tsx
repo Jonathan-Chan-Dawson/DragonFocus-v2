@@ -1,6 +1,8 @@
 import { StyleSheet, Text, View } from 'react-native';
 import { useShallow } from 'zustand/react/shallow';
 import { uiStyles } from '@/components/ui/DragonUI';
+import { InfoTip } from '@/components/ui/InfoTip';
+import { clickerEffect } from './item-help';
 import { dragonTheme } from '@/constants/dragon-theme';
 import { useAppStore } from '@/store/useAppStore';
 import { useProductionStore, type ProductionStoreState } from '@/store/store-production/_useProductionStore';
@@ -28,7 +30,10 @@ function Clicker({ item, reverse, first }: { item: ClickerDefinition; reverse: b
 	const costs = maxed ? undefined : getCosts(item.id, 1);
 	return <View style={[local.row, !first && local.divider]}>
 		<View style={[styles.itemRow, reverse && styles.itemRowReversed]}>
-			<ItemIcon id={item.id} />
+			<InfoTip title={item.name} summary={item.description} effect={() => clickerEffect(item)}
+				details="Clicker upgrades survive Armageddon and Transcension.">
+				<ItemIcon id={item.id} />
+			</InfoTip>
 			<View style={styles.itemCopy}>
 				<View style={local.heading}>
 					<Text style={styles.itemName}>{item.name}</Text>

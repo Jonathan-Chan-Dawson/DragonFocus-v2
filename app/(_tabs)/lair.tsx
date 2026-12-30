@@ -45,8 +45,8 @@ export default function LairRoute() {
 	const access = tab === 'prestige' && veteran ? Infinity : milestone;
 	const locked = (level: number) => <EmptyState icon="lock" title="Lair chamber sealed" description={`Unlocks at Milestone ${milestoneLabel(level)}.`} />;
 	return (
-		<DragonAppScreen title="Dragon's Lair" panel="resources">
-			<TabStrip tabs={LAIR_TABS} value={tab} onChange={setTab} milestone={milestone} />
+		<DragonAppScreen title="Dragon's Lair" panel="resources"
+			navigation={<TabStrip tabs={LAIR_TABS} value={tab} onChange={setTab} milestone={milestone} />}>
 			{milestone < required ? locked(required) : tab === 'nexus' ? <Nexus /> : <>
 				<TabStrip tabs={tab === 'production' ? PRODUCTION_TABS : tab === 'upgrades' ? UPGRADE_TABS : PRESTIGE_TABS}
 					value={view.id} onChange={setView} milestone={access} />

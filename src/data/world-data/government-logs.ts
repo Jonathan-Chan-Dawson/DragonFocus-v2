@@ -32,7 +32,7 @@ export const GOVERNMENT_LOGS: readonly GovernmentLog[] = [
 		id: 'pomodoro-blueprint', title: 'The Night Shift', milestone: 0.75, requiresDragon: true,
 		body: 'At dusk, three people in bell masks let themselves into the station. They took turns sitting with the egg. Each wore a Ministry key.',
 		attachment: ['Duty roster', 'Day shift, Ministry of Power. Night shift, Cult of the Bell. Both sign the same feeding ledger.'],
-		unlock: 'On Earth, choose Focus and open Offline hoard to review your gains.',
+		unlock: 'Open Earth → Focus → Hoard’s Cave to see offline progress.',
 	},
 	{
 		id: 'amplifier-order', title: 'The Echo Test', milestone: 1, requiresDragon: true,

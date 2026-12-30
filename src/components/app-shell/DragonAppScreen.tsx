@@ -7,7 +7,6 @@ import { useProductivityStore } from '@/store/store-productivity/_useProductivit
 import { ActionButton } from '@/components/ui/DragonUI';
 import { SpellBackpack } from './SpellBackpack';
 import { EffectsPanel } from '@/components/app-shell/EffectsPanel';
-import { NewsBar } from '@/components/app-shell/NewsBar';
 import { SecondaryPanel, type PanelMode } from '@/components/app-shell/SecondaryPanel';
 import { appFonts, dragonTheme } from '@/constants/dragon-theme';
 import { MILESTONES, milestoneLabel, worldMilestone, discoveryProgress } from '@/data/world-data/milestones';
@@ -27,16 +26,21 @@ const AnimatedSafeAreaView = Animated.createAnimatedComponent(SafeAreaView);
 const BACKGROUNDS = { nexus: colors.canvas, ember: '#1C0C0D', void: '#090713' } as const;
 
 const menuItems = [
-	{ label: 'Check-in survey', href: '/check-in-survey', milestone: 0 },
-	{ label: 'Check-out survey', href: '/check-out-survey', milestone: 0 },
-	{ label: 'View goals', href: '/(_tabs)/earth?tab=active', milestone: 0 },
-	{ label: 'View account', href: '/(_tabs)/archives?tab=pact', milestone: 2 },
+	{ label: 'Command Center', href: '/(_tabs)/earth?tab=command', milestone: 0 },
+	{ label: 'Focus timers', href: '/(_tabs)/earth?tab=focus', milestone: 0 },
+	{ label: 'Tasks & habits', href: '/(_tabs)/earth?tab=active', milestone: 0 },
+	{ label: 'Surveys & history', href: '/(_tabs)/earth?tab=active&filter=surveys', milestone: 0 },
+	{ label: 'Crimson Heart', href: '/(_tabs)/lair?tab=upgrades&view=heart', milestone: 0.25 },
+	{ label: 'Hoard’s Cave', href: '/(_tabs)/earth?tab=hoard', milestone: 0.75 },
+	{ label: 'Goal Multipliers', href: '/(_tabs)/lair?tab=production&view=goals', milestone: 3 },
+	{ label: 'Dragon Pact', href: '/(_tabs)/archives?tab=pact', milestone: 2 },
 	{ label: 'Game modes', href: '/(_tabs)/options?tab=modes', milestone: 0 },
 	{ label: 'Tutorial', href: '/tutorial', milestone: 0 },
 	{ label: 'Snackbox market', href: '/(_tabs)/archives?tab=market', milestone: 3 },
 ] as const;
 
 const panelChoices: { id: PanelMode; label: string; milestone: number }[] = [
+	{ id: 'focus', label: 'Focus', milestone: 0 },
 	{ id: 'world', label: 'World', milestone: 0 },
 	{ id: 'population', label: 'Population', milestone: 0 },
 	{ id: 'resources', label: 'Production', milestone: 0.25 },
@@ -48,7 +52,7 @@ const panelChoices: { id: PanelMode; label: string; milestone: number }[] = [
 // subscriptions when another tab is selected, preserving drafts and scroll state.
 export const SelectedTab = createContext<string | undefined>(undefined);
 
-type ScreenProps = PropsWithChildren<{ title: string; panel: PanelMode; scrollProps?: ScrollViewProps }>;
+type ScreenProps = PropsWithChildren<{ title: string; navigation?: React.ReactNode; panel: PanelMode; scrollProps?: ScrollViewProps }>;
 
 export function DragonAppScreen(props: ScreenProps) {
 	const selected = useContext(SelectedTab);
@@ -58,20 +62,20 @@ export function DragonAppScreen(props: ScreenProps) {
 	</Activity>;
 }
 
-function Dashboard({ title, panel, children, scrollProps }: ScreenProps) {
+function Dashboard({ title, navigation, panel, children, scrollProps }: ScreenProps) {
 	const speed = useTestClock(state => state.speed);
 	const milestone = useWorldStore(worldMilestone);
 	const backgroundStyle = useAppStore(state => state.backgroundStyle);
 	const brightness = useAppStore(state => state.brightness);
 	const weatherEffects = useAppStore(state => state.weatherEffects);
-	const showNewsBar = useAppStore(state => state.showNewsBar);
+
 	const focused = useIsFocused();
 	const scroll = useRef<ScrollView>(null);
 	useScrollToTop(scroll);
-	const { tab, pillar, view } = useLocalSearchParams<{ tab?: string; pillar?: string; view?: string }>();
+	const { tab, pillar, view, filter } = useLocalSearchParams<{ tab?: string; pillar?: string; view?: string; filter?: string }>();
 	const reduced = useReducedMotion();
 	const insets = useSafeAreaInsets();
-	const destination = JSON.stringify([tab, pillar, view]);
+	const destination = JSON.stringify([tab, pillar, view, filter]);
 	const previous = useRef(destination);
 	useEffect(() => {
 		if (previous.current !== destination) scroll.current?.scrollTo({ y: 0, animated: false });
@@ -112,6 +116,7 @@ function Dashboard({ title, panel, children, scrollProps }: ScreenProps) {
 			<DashboardHeader title={title} milestone={milestone} onMenu={() => setMenuOpen(true)}
 				onConfigure={() => setPanelOpen(true)} />
 			{sessionActive && <ActionButton label="Return to session" onPress={() => router.navigate("/focus-session")} />}
+			{navigation && <View style={styles.frame}>{navigation}</View>}
 			<ScrollView
 				ref={scroll}
 				{...scrollProps}
@@ -130,12 +135,12 @@ function Dashboard({ title, panel, children, scrollProps }: ScreenProps) {
 					{speed > 1 && <Text accessibilityRole="button" style={{ color: dragonTheme.colors.gold, padding: 12, textAlign: 'center' }}
 						onPress={() => { settleProgress(); setTestSpeed(1); }}>Test clock ×{speed} · Return to normal speed</Text>}
 					{children}
-					{focused && !lockedIn && showNewsBar && <NewsBar milestone={milestone} />}
+
 				</Animated.View>
 			</ScrollView>
 			<MenuModal visible={menuOpen} title="Dragon Focus" onClose={() => setMenuOpen(false)}>
-				<Text style={styles.maker}>Made by Organization J</Text>
-				{menuItems.filter(item => milestone >= item.milestone && (!lockedIn || !item.href.includes('archives'))).map(({ label, href }) => (
+
+				{menuItems.filter(item => milestone >= item.milestone && (!lockedIn || item.milestone === 0)).map(({ label, href }) => (
 					<CuePressable
 						key={label}
 						accessibilityRole="button"
@@ -275,7 +280,6 @@ const styles = StyleSheet.create({
 	drawer: { width: '100%', maxWidth: 540, alignSelf: 'center', maxHeight: '90%', backgroundColor: colors.surface, borderTopLeftRadius: 28, borderTopRightRadius: 28, borderWidth: 1, borderColor: colors.line, padding: space.lg, paddingBottom: 34, gap: 5 },
 	drawerHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingBottom: space.md },
 	drawerTitle: { color: colors.ink, fontFamily: appFonts.bold, fontSize: 21 },
-	maker: { color: colors.gold, fontFamily: appFonts.semibold, fontSize: 12, marginBottom: space.sm },
 	menuRow: { minHeight: 50, borderRadius: radius.medium, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: space.md },
 	menuRowSelected: { backgroundColor: colors.surfaceRaised },
 	menuLabel: { color: colors.ink, fontFamily: appFonts.medium, fontSize: 14 },

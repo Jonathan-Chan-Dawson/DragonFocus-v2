@@ -1,5 +1,6 @@
 import { ShellIcon } from '@/components/app-shell/ShellIcon';
 import { CuePressable } from '@/components/ui/CuePressable';
+import { InfoTip } from '@/components/ui/InfoTip';
 import { useCompanionName } from './companion/useCompanion';
 import { heartLine } from './companion/voice';
 import { styles } from './lair.styles';
@@ -45,7 +46,10 @@ export function CrimsonHeart() {
 	return (
 		<>
 			<Card accent="crimson">
-				<SectionTitle title="Crimson Heart" centered detail="Focus to charge the Heart. Each beat powers your buildings." />
+				<SectionTitle title="Crimson Heart" detail="Focus to charge the Heart."
+					action={<InfoTip title="Crimson Heart" summary="Each beat is a production tick. A faster Heart lets your buildings produce more Energy each second."
+						effect={heart.charge.toFixed(1) + ' ticks per second · ' + heartPercent.toFixed(1) + '% charged'}
+						details="Your target speed changes with your activity. Pomodoro focus has the highest target. Breaks and the stopwatch aim for half that speed. Open Target speeds to compare all activities." />} />
 				<CuePressable
 					accessibilityRole="button"
 					accessibilityLabel="Listen to the Crimson Heart"

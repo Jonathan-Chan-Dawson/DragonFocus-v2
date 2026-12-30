@@ -5,9 +5,32 @@ import { appFonts, dragonTheme } from '@/constants/dragon-theme';
 import { useProductivityStore } from '@/store/store-productivity/_useProductivityStore';
 import type { Goal } from '@/types/goals.types';
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, TextInput, View } from 'react-native';
+import { checklistStep } from './goal-draft';
 
 const { colors, space } = dragonTheme;
+
+export function QuickStep({ goal, close }: { goal: Goal; close: () => void }) {
+	const [draft, setDraft] = useState('');
+	const add = () => {
+		const title = draft.trim();
+		if (!title) return false;
+		const goals = useProductivityStore.getState().goals;
+		const current = goals.getGoal(goal.id);
+		if (!current || current.status !== 'incomplete') return false;
+		goals.updateGoal(goal.id, { subgoals: [...current.subgoals, checklistStep(title, current.subgoals.length)] });
+		setDraft('');
+	};
+	return <View style={styles.composer}>
+		<TextInput autoFocus accessibilityLabel={'New checklist step for ' + goal.title}
+			value={draft} onChangeText={setDraft} onSubmitEditing={add} returnKeyType="next" submitBehavior="submit"
+			placeholder="Add a step" placeholderTextColor={colors.muted} style={styles.input} />
+		<CuePressable accessibilityRole="button" accessibilityLabel={draft.trim() ? 'Add checklist step' : 'Done adding steps'}
+			style={styles.touch} onPress={draft.trim() ? add : close}>
+			<ShellIcon name={draft.trim() ? 'add' : 'check'} color={colors.gold} />
+		</CuePressable>
+	</View>;
+}
 
 export function GoalChecklist({ goal, inset = false, open, onToggle }: { goal: Goal; inset?: boolean; open?: boolean; onToggle?: () => void }) {
 	const toggle = useProductivityStore(state => state.goals.toggleSubgoal);
@@ -44,6 +67,9 @@ export function GoalChecklist({ goal, inset = false, open, onToggle }: { goal: G
 }
 
 const styles = StyleSheet.create({
+	composer: { flex: 1, flexDirection: 'row', alignItems: 'center' },
+	input: { flex: 1, minWidth: 0, minHeight: 44, paddingHorizontal: space.md, color: colors.ink, fontFamily: appFonts.medium, fontSize: 16 },
+	touch: { minHeight: 44, width: 44, justifyContent: 'center', alignItems: 'center' },
 	group: { borderTopWidth: 1, borderTopColor: colors.line },
 	header: { flexDirection: 'row', gap: space.md, alignItems: 'center', minHeight: 44 },
 	bar: { flex: 1 },

@@ -1,4 +1,7 @@
-import { districts } from '@/features/earth/history';
+import { InfoTip } from '@/components/ui/InfoTip';
+import { useProductionStore } from '@/store/store-production/_useProductionStore';
+import { worldMilestone } from '@/data/world-data/milestones';
+import { formatDecimal } from '@/utils/decimal';
 import { useWorldStore } from '@/store/store-world/_useWorldStore';
 import { router } from 'expo-router';
 import { StyleSheet, Text, View } from 'react-native';
@@ -13,12 +16,17 @@ const { colors } = dragonTheme;
 
 export function PillarReview({ days, onClose }: { days: ReturnType<typeof focusWeek>; onClose?: () => void }) {
 	const lockIn = useWorldStore(state => state.optionsStore.gameMode === 'lock-in');
+	const showPower = useWorldStore(state => worldMilestone(state) >= 3) && !lockIn;
+	const multipliers = useProductionStore(state => state.goalMultiplierStore);
 	const goals = useProductivityStore(state => state.goals);
 	const { rows, unassigned, shared } = reviewPillars(days, [...goals.incompleteHabits, ...goals.incompleteTasks, ...goals.completed, ...goals.archived]);
 	const total = days.reduce((sum, day) => sum + day.seconds, 0);
 	return <View style={styles.wrap}>
-		<Text accessibilityRole="header" style={styles.title}>Focus by pillar</Text>
-		<Text style={styles.caption}>Choose a pillar to plan your next session.</Text>
+		<View style={styles.labels}>
+			<Text accessibilityRole="header" style={styles.title}>Focus by category</Text>
+			<InfoTip title="Goal categories" summary="Tap a category to start planning a session. The bars show your share of focus time."
+				details={lockIn ? undefined : 'Collect completed goals to earn XP. At Milestone 3, five collected goals in a category unlock its Dark Energy multiplier. Link it in Lair → Production for a building boost.'} />
+		</View>
 		{rows.map(row => {
 			const time = focusTime(row.seconds);
 			return <CuePressable key={row.id} accessibilityRole="button"
@@ -32,7 +40,7 @@ export function PillarReview({ days, onClose }: { days: ReturnType<typeof focusW
 				<View style={styles.column}>
 					<View style={styles.labels}>
 						<Text style={styles.name}>{row.name}</Text>
-						{!lockIn && <Text style={styles.place}>{districts[row.id].name}</Text>}
+						{showPower && multipliers.isUnlocked(row.id) && <Text style={styles.place}>×{formatDecimal(multipliers.getDarkEnergyMultiplier(row.id), 3)} Dark Energy</Text>}
 						<Text style={styles.caption}>{time}{row.completed > 0 ? ' · ' + row.completed + ' done' : ''}</Text>
 					</View>
 					<View style={styles.track}>
@@ -42,7 +50,7 @@ export function PillarReview({ days, onClose }: { days: ReturnType<typeof focusW
 				<ShellIcon name="right" size={14} color={colors.muted} />
 			</CuePressable>;
 		})}
-		{unassigned > 0 && <Text style={styles.caption}>{focusTime(unassigned)} without a linked pillar</Text>}
+		{unassigned > 0 && <Text style={styles.caption}>{focusTime(unassigned)} uncategorized</Text>}
 		{shared && <Text style={styles.caption}>Time is split evenly across linked goals.</Text>}
 	</View>;
 }

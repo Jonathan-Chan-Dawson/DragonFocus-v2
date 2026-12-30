@@ -15,7 +15,7 @@ import { journalEntries } from './journal-entries';
 const { colors } = dragonTheme;
 const archiveMood = (mood?: string) => mood ? mood.replace(/\b\w/g, character => character.toUpperCase()) : '—';
 
-const Entry = memo(function Entry({ session }: { session: SurveySession }) {
+export const JournalEntry = memo(function Entry({ session }: { session: SurveySession }) {
 	const [expanded, setExpanded] = useState(false);
 	const { checkIn, checkOut } = session;
 	const icons = useProductivityStore(state => state.surveyPreferences.moodIcons);
@@ -61,7 +61,7 @@ export function Journal() {
 			<WorldHistory />
 			<TabStrip tabs={[{ id: 'journal', label: 'Entries' }, { id: 'table', label: 'Compare days' }]} value={view} onChange={setView} />
 			{view === 'journal' ?
-				visible.map(session => <Entry key={session.id} session={session} />)
+				visible.map(session => <JournalEntry key={session.id} session={session} />)
 			:	<Card style={styles.tableCard}>
 					<ScrollView horizontal showsHorizontalScrollIndicator>
 						<View>

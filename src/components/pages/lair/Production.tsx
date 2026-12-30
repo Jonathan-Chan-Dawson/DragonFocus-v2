@@ -14,7 +14,7 @@ export function Production({ tab }: { tab: ProductionTab }) {
 	const goalMultiplier = useProductionStore(state => tab === 'goals' ? state.goalMultiplierStore.getProductionMultiplier() : 1);
 	if (tab === 'special') return <SpecialProduction />;
 	if (tab === 'goals') return <>
-		<DarkEnergyBalance detail={`Goals multiply output by ×${formatDecimal(goalMultiplier)}. Each link costs 10 Dark Energy and lasts until Transcension.`} />
+		<DarkEnergyBalance detail={`Linked goals · ×${formatDecimal(goalMultiplier)} production. Collect goal rewards to earn XP.`} />
 		<GoalMultiplierList />
 	</>;
 	const amplifier = tab === 'amplifiers';

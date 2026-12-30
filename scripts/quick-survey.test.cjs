@@ -218,3 +218,27 @@ test('a form left open overnight cannot create a task or submit yesterday’s pl
 	assert.equal(surveys().checkInCompleted, false);
 	assert.equal(stores.stats.getState().checkIns, 0);
 });
+
+test('survey tooltips preview current rewards without granting them or offering a second payout', () => {
+	for (const kind of ['check-in', 'check-out']) {
+		const id = 'survey-' + kind;
+		const before = wallet().resources;
+		const forecast = goals().previewSurveyReward(id);
+		assert.ok(forecast);
+		assert.equal(wallet().resources, before);
+		assert.equal(submit(kind), undefined);
+		assert.ok(wallet().resources.darkEnergy.minus(before.darkEnergy).eq(forecast.darkEnergy));
+		// A survey can also trigger unrelated achievement payouts.
+		const receipt = goals().specialRewardNotifications.at(-1);
+		assert.equal(receipt.specialKind, id);
+		assert.deepEqual(receipt.reward, forecast);
+		assert.ok(wallet().resources.shards.minus(before.shards).gte(forecast.shards));
+		assert.equal(goals().previewSurveyReward(id), undefined);
+	}
+});
+
+test('survey tooltips respect the shared daily shard limit', () => {
+	const { localDay } = require('@/store/store-productivity/focus-history');
+	stores.productivity.setState({ goals: { ...goals(), shardHarvestDate: localDay(new Date()), shardsHarvestedToday: 10000 } });
+	assert.equal(goals().previewSurveyReward('survey-check-in').shards, '0');
+});

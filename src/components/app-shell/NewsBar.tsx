@@ -41,7 +41,7 @@ function RotatingNewsBar({ items }: { items: readonly NewsItem[] }) {
 				<ShellIcon name={item.kind === 'tip' ? 'spark' : 'scrolls'} color={colors.gold} size={13} />
 				<Text style={styles.badgeText}>{item.kind === 'tip' ? 'TIP' : 'NEWS'}</Text>
 			</View>
-			<Animated.View key={item.id} entering={FadeIn.duration(230)} style={styles.copy}>
+			<Animated.View key={item.id} entering={reduced ? undefined : FadeIn.duration(230)} style={styles.copy}>
 				<Text style={styles.text}>{item.text}</Text>
 			</Animated.View>
 			<CuePressable accessibilityRole="button" accessibilityLabel="Show another news item" onPress={chooseNext} style={styles.nextButton}>
@@ -52,12 +52,12 @@ function RotatingNewsBar({ items }: { items: readonly NewsItem[] }) {
 }
 
 const styles = StyleSheet.create({
-	bar: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingVertical: space.sm, minHeight: 52 },
+	bar: { flexDirection: 'row', alignItems: 'center', gap: space.sm, padding: space.sm, minHeight: 64, backgroundColor: colors.canvasRaised, borderRadius: radius.medium, borderWidth: 1, borderColor: colors.line },
 	badge: { minWidth: 58, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 3, paddingHorizontal: space.xs, paddingVertical: 5, borderRadius: radius.pill },
 	newsBadge: { backgroundColor: colors.goldSoft },
 	tipBadge: { backgroundColor: colors.crimsonSoft },
 	badgeText: { color: colors.ink, fontFamily: appFonts.bold, fontSize: 9, letterSpacing: 0.7 },
 	copy: { flex: 1, gap: 1 },
-	text: { color: colors.ink, fontFamily: appFonts.medium, fontSize: 11, lineHeight: 16 },
+	text: { color: colors.ink, fontFamily: appFonts.medium, fontSize: 12, lineHeight: 18 },
 	nextButton: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center', borderRadius: radius.pill, backgroundColor: colors.surface },
 });

@@ -4,7 +4,7 @@ require('./test-runtime.cjs');
 
 const { useAppStore } = require('@/store/useAppStore');
 const { DEFAULT_AUDIO_PREFERENCES: defaults } = require('@/audio/preferences');
-const { createCueGate, trackFor, cueVolume, timerCue } = require('@/audio/policy');
+const { createCueGate, trackFor, cueVolume, timerCue, screenAudio } = require('@/audio/policy');
 const { createMixer } = require('@/audio/mixer');
 const { listenForCues, playCue } = require('@/audio/cues');
 const music = { ...defaults, musicEnabled: true };
@@ -23,6 +23,54 @@ test('audio preferences keep stored levels through mute, clamp input and reset c
 	assert.deepEqual([saved.musicVolume, saved.soundEffectsVolume, saved.chimeVolume], [0.23, 1, 0]);
 	await app.resetEverything();
 	for (const [key, value] of Object.entries(defaults)) assert.equal(useAppStore.getState()[key], value);
+});
+
+test('timer mute survives a reload independently of master mute and resets with preferences', async () => {
+	const storage = require('@react-native-async-storage/async-storage');
+	const { flushSaves } = require('@/store/persistence');
+	const { getItem, setItem } = storage;
+	const app = useAppStore.getState();
+	try {
+		let save;
+		storage.setItem = (key, value) => { if (key === 'dragonfocus:app') save = value; };
+		app.setTimerMuted(true);
+		await flushSaves();
+		assert.equal(JSON.parse(save).state.audioMuted, false);
+		storage.getItem = () => save;
+		storage.setItem = setItem;
+		app.setTimerMuted(false);
+		await useAppStore.persist.rehydrate();
+		assert.equal(useAppStore.getState().timerMuted, true);
+		app.setAudioMuted(true);
+		app.setTimerMuted(false);
+		assert.equal(useAppStore.getState().audioMuted, true);
+		app.setTimerMuted(true);
+		app.setAudioMuted(false);
+		assert.equal(useAppStore.getState().timerMuted, true);
+	} finally {
+		Object.assign(storage, { getItem, setItem });
+		await app.resetEverything();
+	}
+	assert.equal(useAppStore.getState().timerMuted, false);
+});
+
+test('a muted session silences all timer sounds while app audio and previews return on minimize', () => {
+	const settings = { ...defaults, timerMuted: true };
+	assert.equal(trackFor(settings, idle), 'sanctuary');
+	for (const timer of [working, resting, { ...working, status: 'count-up' }, { ...working, isPaused: true }]) {
+		assert.equal(trackFor(settings, timer, true), null);
+		assert.equal(trackFor(settings, timer, false), 'sanctuary');
+	}
+	for (const cue of ['start', 'pause', 'bell']) assert.equal(cueVolume(settings, cue), 0);
+	assert.equal(cueVolume(screenAudio(settings, true), 'tap'), 0);
+	assert.ok(cueVolume(screenAudio(settings, false), 'tap') > 0);
+	assert.ok(cueVolume(screenAudio(settings, false), 'bell') > 0);
+	const master = { ...settings, audioMuted: true };
+	assert.equal(trackFor(master, working, false), null);
+	assert.equal(cueVolume(screenAudio(master, false), 'bell'), 0);
+	assert.equal(cueVolume(screenAudio(master, true), 'reward'), 0);
+	assert.equal(trackFor({ ...settings, musicEnabled: false }, working, false), null);
+	assert.deepEqual(settings, { ...defaults, timerMuted: true });
 });
 
 test('music starts quietly and follows work, pause and break independently of navigation', () => {
@@ -136,10 +184,12 @@ test('only audible, running countdowns receive a lock-screen deadline', () => {
 	for (const timer of [idle, { ...working, status: 'count-up' }, { ...working, isPaused: true }, { ...working, secondsRemaining: 0 }]) {
 		assert.equal(timerAlert(timer, defaults, now), null);
 	}
-	for (const change of [{ audioMuted: true }, { chimeVolume: 0 }, { chimesEnabled: false }]) {
+	for (const change of [{ audioMuted: true }, { timerMuted: true }, { chimeVolume: 0 }, { chimesEnabled: false }]) {
 		const next = { ...defaults, ...change };
 		assert.ok(chimeSettingChanged(defaults, next));
+		assert.ok(chimeSettingChanged(next, defaults));
 		assert.equal(timerAlert(working, next, now), null);
+		assert.equal(timerAlert(resting, next, now), null);
 	}
 	assert.equal(chimeSettingChanged(defaults, { ...defaults, musicVolume: 0 }), false);
 });
