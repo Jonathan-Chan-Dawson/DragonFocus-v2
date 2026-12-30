@@ -6,7 +6,8 @@ import { plannerSection, rankGoals, shiftDate } from '@/components/pages/earth/p
 import { CuePressable } from '@/components/ui/CuePressable';
 import { confirmAction } from '@/components/ui/confirmAction';
 import { ActionButton, uiStyles } from '@/components/ui/DragonUI';
-import { Scenery, useMinimalArtwork } from '@/components/ui/Scenery';
+import { SurveyArtwork } from './SurveyArtwork';
+import { useMinimalArtwork } from '@/components/ui/Scenery';
 import { appFonts, dragonTheme } from '@/constants/dragon-theme';
 import { isHardMode } from '@/data/calculations/formula-resources';
 import { DRAGON_QUOTES } from '@/data/statistics-data/dragon-quotes';
@@ -65,6 +66,7 @@ function SurveyForm({ kind }: { kind: SurveyKind }) {
 	const preferences = useProductivityStore(state => state.surveyPreferences);
 	const lockedIn = useWorldStore(state => state.optionsStore.gameMode === 'lock-in');
 	const minimal = useMinimalArtwork();
+	const scenery = useAppStore(state => state.showScenery) && !minimal && !lockedIn;
 	const morning = kind === 'check-in';
 	const previous = checkOutCompleted ? undefined : activeSession.checkIn;
 	const initial = morning ? previous : undefined;
@@ -175,19 +177,19 @@ function SurveyForm({ kind }: { kind: SurveyKind }) {
 		</View>
 		<ScrollView key={index} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
 			<View style={styles.intro}>
-				{!minimal && !lockedIn && <Scenery dim sky={morning ? 'dawn' : 'night'} />}
-				<View style={styles.date}>
+				{scenery && <SurveyArtwork morning={morning} />}
+				<View style={[styles.date, scenery && styles.copy]}>
 					<ShellIcon name={morning ? 'sun' : 'moon'} color={colors.gold} size={19} />
 					<Text style={styles.dateText}>{now.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })}</Text>
-					{steps.length > 1 && <Text style={styles.action} accessibilityLiveRegion="polite">Step {index + 1} of {steps.length}</Text>}
 				</View>
-				<Text accessibilityRole="header" style={styles.title}>{title}</Text>
-				<Text style={uiStyles.muted}>{morning
+				<Text accessibilityRole="header" style={[styles.title, scenery && styles.copy]}>{title}</Text>
+				<Text style={[uiStyles.muted, scenery && styles.caption]}>{morning
 					? questions.includes('create-task') || (questions.includes('review-goals') && choices.length)
 						? 'Choose a priority for Focus or leave it open.' : 'Every answer is optional.'
 					: focusTime(seconds) + ' focused  ·  ' + count + (count === 1 ? ' goal done' : ' goals done') + '  ·  All answers optional'}</Text>
-				{steps.length > 1 && <View style={styles.track} accessibilityRole="progressbar" accessibilityLabel="Survey progress"
+				{steps.length > 1 && <View style={styles.track} accessibilityRole="progressbar" accessibilityLabel={`Survey progress, step ${index + 1} of ${steps.length}`}
 					accessibilityValue={{ min: 0, now: index + 1, max: steps.length }}>
+					<Text style={styles.step}>Step {index + 1} of {steps.length}</Text>
 					{steps.map((step, i) => <View key={stepAnchor(step)} style={[styles.segment, i <= index && styles.lit]} />)}
 				</View>}
 			</View>
@@ -281,10 +283,13 @@ const styles = StyleSheet.create({
 	action: { color: colors.gold, fontFamily: appFonts.medium, fontSize: 13 },
 	content: { paddingHorizontal: space.lg, paddingBottom: space.xl, gap: space.lg },
 	intro: { overflow: 'hidden', backgroundColor: colors.canvasRaised, gap: space.xs, marginHorizontal: -space.lg, padding: space.lg },
+	copy: { width: '66%' },
+	caption: { marginTop: space.sm, color: colors.ink, textShadowColor: '#090710', textShadowRadius: 4 },
 	date: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
 	dateText: { flex: 1, color: colors.gold, fontFamily: appFonts.semibold, fontSize: 13 },
 	title: { fontFamily: appFonts.display, fontSize: 26, color: colors.ink },
-	track: { flexDirection: 'row', gap: space.sm, marginTop: space.md },
+	step: { color: colors.gold, fontFamily: appFonts.semibold, fontSize: 12 },
+	track: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginTop: space.xs },
 	segment: { flex: 1, height: 4, backgroundColor: colors.lineStrong, borderRadius: radius.pill },
 	lit: { backgroundColor: colors.gold },
 	primary: { flex: 1 },
