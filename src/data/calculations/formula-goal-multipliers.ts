@@ -1,3 +1,4 @@
+import { decimal } from '@/utils/decimal';
 import type { GoalMultiplierArchetype, GoalMultiplierUpgradeLevels, GoalMultiplierXp } from '@/types/goal-multiplier.types';
 
 /** XP needed to advance from a level, rounded down to keep the UI predictable. */
@@ -5,6 +6,10 @@ export const goalMultiplierXpRequirement = (_level: number) => 250;
 
 /** Each XP compounds the archetype multiplier by 1.002; Goal Power is its percent above x1. */
 export const goalMultiplierValue = (xp: number, gildEffect = 1) => 1 + (Math.pow(1.002, Math.max(0, xp)) - 1) * Math.max(1, gildEffect);
+
+/** Apocalypse bonuses use percentage points, including gilds, even beyond JS number range. */
+export const goalPower = (xp: number, gildEffect = 1) =>
+	decimal(1.002).pow(Math.max(0, xp)).minus(1).times(100).times(Math.max(1, gildEffect));
 
 export const goalMultiplierUpgradeCost = (_upgradeLevel: number) => 10;
 

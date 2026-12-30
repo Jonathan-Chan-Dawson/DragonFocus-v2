@@ -1,4 +1,4 @@
-import { apocalypseNames } from '@/store/store-prestige/apocalypse';
+import { apocalypseNames, consequence } from '@/store/store-prestige/apocalypse';
 import { armageddonGate, transcensionGate } from '@/store/store-prestige/progression';
 import { ResetProgress } from './ResetProgress';
 import { ItemIcon } from './icons/ItemIcon';
@@ -118,6 +118,7 @@ export function Prestige({ tab }: { tab: PrestigeTab }) {
 }
 
 function Armageddon() {
+	const aftermath = usePrestigeStore(state => state.aftermath);
 	const last = usePrestigeStore(state => state.lastApocalypse);
 	const prestige = usePrestigeStore(
 		useShallow(state => ({
@@ -134,36 +135,47 @@ function Armageddon() {
 	const resources = useWorldStore(state => state.resourceStore);
 	const plasma = resources.resources.plasma;
 	const goalLevels = useProductionStore(state => state.goalMultiplierStore.levels);
-	const { actual, casualties, outcomes } = previewArmageddon(prestige);
-	const { targets, ready: canCommit } = armageddonGate(resources, actual);
+	const { actual, casualties, outcomes, factors, combinedMultiplier, blocked, capped } = previewArmageddon(prestige);
+	const { targets, ready } = armageddonGate(resources, actual);
+	const canCommit = ready && !blocked;
+	const shadow = prestige.selectedApocalypse === 'shadow';
 	const survivors = resources.resources.population.minus(casualties).max(0);
 	const roulette = prestige.selectedApocalypse === 'roulette';
-	const draw = roulette ? 'Draw one at double strength on confirmation · ' + outcomes.map(entry => apocalypseNames[entry.type]).join(', ') + '. ' : '';
-	const loss = draw + (roulette ? 'At least ' : 'About ') + formatDecimal(survivors) + ' people will remain. Buildings take damage. Energy, Fury, Amplifiers and Type I producer levels reset. You keep Dark Energy, Type II upgrades and focus history.';
-	const apocalypseTypes = (['sacrifice', 'freeze', 'wrath', 'reincarnation', 'invasion', 'roulette'] as const).filter(type =>
-		prestige.completedApocalypses.includes(type) || type === 'sacrifice' || (APOCALYPSE_GOAL_REQUIREMENTS[type] ?? []).every(archetype => goalLevels[archetype] >= 1),
+	const effect = consequence[prestige.selectedApocalypse];
+	const range = roulette ? 'One draw · ' + outcomes.map(entry => apocalypseNames[entry.type]).join(', ') + '.' : '';
+	const cost = shadow ? 'Spend all Dark Energy (' + formatDecimal(resources.resources.darkEnergy) + ').' : 'Keep Dark Energy.';
+	const survivorsText = (roulette ? 'At least ' : 'About ') + formatDecimal(survivors) + ' survivors. ' + cost;
+	const loss = survivorsText + ' Buildings take damage. Energy, Fury, Amplifiers and Type I levels reset.';
+	const apocalypseTypes = (['sacrifice', 'shadow', 'freeze', 'wrath', 'reincarnation', 'invasion', 'roulette'] as const).filter(type =>
+		prestige.completedApocalypses.includes(type) || type === 'sacrifice' || type === 'shadow' || (APOCALYPSE_GOAL_REQUIREMENTS[type] ?? []).every(archetype => goalLevels[archetype] >= 1),
 	);
 	const unlockCost = apocalypseUnlockCost(prestige.completedApocalypses);
 	return (
 		<>
 			<Card accent="crimson">
-				<SectionTitle title={apocalypseNames[prestige.selectedApocalypse]} detail={'Run ' + (prestige.armageddonCount + 1) + ' · Collect goal rewards to earn Dark Energy.'} />
+				<SectionTitle title={apocalypseNames[prestige.selectedApocalypse]} detail={'Run ' + (prestige.armageddonCount + 1) + (canCommit ? ' · Ready for review' : ' · Harvest goals for Dark Energy')} />
 				{last && <Text style={styles.metric}>Last run · {last.doubled ? 'Roulette → ' : ''}{apocalypseNames[last.type]} · +{formatDecimal(decimal(last.plasma))} Plasma · {formatDecimal(decimal(last.lost))} lost</Text>}
+				{(['freeze', 'wrath', 'invasion'] as const).map(type => aftermath[type] > 0 &&
+					<Text key={type} style={styles.metric}>{apocalypseNames[type]} · {Math.ceil(aftermath[type])}s left</Text>)}
 				<ResetProgress targets={targets} />
 				<View style={styles.heartStatsRow}>
 					<Stat label="Plasma gained" value={'+' + formatDecimal(actual)} tone="gold" />
 					<Stat label={roulette ? 'Maximum loss' : 'Population lost'} value={formatDecimal(casualties)} tone="crimson" />
 				</View>
-				<Text style={uiStyles.muted}>{resources.resources.population.lte(0) ? 'Restore population to earn Plasma.' : loss}</Text>
+				{(capped || combinedMultiplier.gt(1)) && <Text style={styles.metric}>{combinedMultiplier.gt(1) ? 'Goal pairs ×' + formatDecimal(combinedMultiplier, 2) : ''}{capped ? '  Population cap reached' : ''}</Text>}
+				<Text style={uiStyles.body}>{effect}</Text>
+				{roulette && <Text style={uiStyles.muted}>{range}</Text>}
+				{blocked && <Text style={styles.metric}>{resources.resources.darkEnergy.lt(1000) ? 'Save 1K Dark Energy first.' : 'Shadow adds no Plasma at this cap. Choose Sacrifice.'}</Text>}
+				<Text style={uiStyles.muted}>{resources.resources.population.lte(0) ? 'Restore population to earn Plasma.' : survivorsText}</Text>
 				{prestige.armageddonCount >= WORLD_CONSTANTS.transcensionArmageddons && <Text style={uiStyles.body}>Another Armageddon restarts the 1T Energy rebuild for Transcension.</Text>}
-				<ActionButton tone="danger" disabled={!canCommit} label={canCommit ? 'Review Armageddon' : 'Armageddon locked'} onPress={() => confirmAction('Commit Armageddon?', 'Gain about ' + formatDecimal(actual) + ' Plasma and lose ' + (roulette ? 'up to ' : 'about ') + formatDecimal(casualties) + ' people. ' + loss + ' This cannot be undone.', [
+				<ActionButton tone="danger" disabled={!canCommit} label={canCommit ? 'Review Armageddon' : 'Armageddon locked'} onPress={() => confirmAction(apocalypseNames[prestige.selectedApocalypse] + '?', [effect, range, 'Gain about ' + formatDecimal(actual) + ' Plasma and lose ' + (roulette ? 'up to ' : 'about ') + formatDecimal(casualties) + ' people. ' + loss + ' This cannot be undone.'].filter(Boolean).join('\n\n'), [
 					{ text: 'Cancel', style: 'cancel' }, { text: 'Commit', style: 'destructive', onPress: () => prestige.commitArmageddon() },
 				])} />
 			</Card>
 			<Card>
-				<SectionTitle title="Apocalypse types" detail="Reach Goal Level 1 in both paths to reveal a type. All unlocked bonuses stack. Select a type to preview population loss." />
+				<SectionTitle title="Apocalypse types" detail="Reach Level 1 in both paths to reveal a type. Complete five goals per path for its bonus. All unlocked pairs multiply Plasma together." />
 				{apocalypseTypes.map(type => {
-					const unlocked = prestige.completedApocalypses.includes(type);
+					const unlocked = type === 'shadow' || prestige.completedApocalypses.includes(type);
 					const requirements = APOCALYPSE_GOAL_REQUIREMENTS[type] ?? [];
 					const selected = prestige.selectedApocalypse === type;
 					const level = prestige.apocalypseLevels[type];
@@ -177,12 +189,15 @@ function Armageddon() {
 					<View key={type} style={styles.ability}>
 						<View style={styles.itemCopy}>
 							<Text style={styles.itemName}>{apocalypseNames[type]}</Text>
-							<Text style={uiStyles.muted}>Level {prestige.apocalypseLevels[type]}{type === 'sacrifice' && prestige.apocalypseLevels[type] === 1 ? ' · Automatic base level' : ''}</Text>
+							{type !== 'shadow' && <Text style={uiStyles.muted}>Level {prestige.apocalypseLevels[type]}{type === 'sacrifice' && prestige.apocalypseLevels[type] === 1 ? ' · Automatic base level' : ''}</Text>}
 							{requirements.length ? <Text style={styles.metric}>{requirements.map(archetype => `${GOAL_ARCHETYPE_COPY[archetype].name} L${goalLevels[archetype]}`).join(' + ')}</Text> : null}
-							{selected && unlocked && <Text style={uiStyles.muted}>{needsPlasma ? missing[0] : formatPurchaseCosts(upgrade)}</Text>}
+							{factors[type] && <Text style={styles.metric}>×{formatDecimal(factors[type]!, 2)} Plasma</Text>}
+							{type === 'shadow' && <Text style={uiStyles.muted}>Spend all Dark Energy · ×2 Plasma</Text>}
+							{selected && unlocked && type !== 'shadow' && <Text style={uiStyles.muted}>{needsPlasma ? missing[0] : formatPurchaseCosts(upgrade)}</Text>}
 						</View>
 						{!unlocked ?
 							<LairPurchaseButton compact label={`Unlock · ${formatDecimal(unlockCost)} Plasma`} disabled={plasma.lt(unlockCost)} missing={plasma.lt(unlockCost) ? [`Need ${formatDecimal(unlockCost.minus(plasma))} more Plasma.`] : []} onPress={() => prestige.unlockApocalypse(type)} />
+						: selected && type === 'shadow' ? <Text style={styles.metric}>Selected</Text>
 						: selected ?
 							<LairPurchaseButton compact itemName={apocalypseNames[type]} label="Upgrade" disabled={missing.length > 0} missing={missing} onPress={() => prestige.upgradeApocalypse(type)} />
 						: <ActionButton cue="select" compact tone="quiet" label="Select" onPress={() => prestige.setSelectedApocalypse(type)} />}

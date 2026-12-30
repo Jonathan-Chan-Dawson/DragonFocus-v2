@@ -212,3 +212,136 @@ test('Roulette alone draws Sacrifice, never Shadow or itself, and conversions re
 		}
 	}
 });
+
+test('Goal Power is percentage points with neutral locked paths and no overflow', () => {
+	const { goalPower } = require('@/data/calculations/formula-goal-multipliers');
+	const xp = Math.log(2) / Math.log(1.002);
+	assert.ok(Math.abs(goalPower(xp).toNumber() - 100) < 1e-7);
+	assert.ok(Math.abs(goalPower(xp, 2).toNumber() - 200) < 1e-7);
+	wallet().addResources({ energy: '1e8', darkEnergy: 1000 });
+	shop().updateUnlockState({ milestone: 5 });
+	prestige().recordApocalypse('freeze');
+	for (const path of ['scholar', 'personal']) shop().goalMultiplierStore.recordXp(path, xp);
+	assert.ok(previewArmageddon(prestige()).combinedMultiplier.eq(1));
+	for (const path of ['scholar', 'personal']) for (let i = 0; i < 4; i++) shop().goalMultiplierStore.recordXp(path, 1);
+	const preview = previewArmageddon(prestige());
+	assert.ok(Math.abs(preview.combinedMultiplier.toNumber() - Math.cbrt(goalPower(xp + 4).toNumber() ** 2)) < 1e-7);
+	shop().goalMultiplierStore.recordXp('scholar', 500000);
+	assert.ok(previewArmageddon(prestige()).actual.eq(wallet().resources.population));
+});
+
+test('Shadow respects the cap, spends only the current wallet once and preserves era earnings', () => {
+	wallet().addResources({ energy: '1e8', darkEnergy: 1000 });
+	const regular = previewArmageddon(prestige()).actual;
+	prestige().setSelectedApocalypse('shadow');
+	wallet().setResource('population', 100);
+	blocked(prestige().commitArmageddon);
+	wallet().setResource('population', 8000000000);
+	assert.ok(prestige().commitArmageddon());
+	assert.ok(wallet().resources.plasma.eq(regular.times(2)));
+	assert.ok(wallet().resources.darkEnergy.eq(0));
+	assert.ok(wallet().totalThisTranscension.darkEnergy.eq(1000));
+	assert.equal(prestige().selectedApocalypse, 'sacrifice');
+});
+
+test('Freeze halves active charging then expires inside a long tick and survives a save merge', () => {
+	stores.world.getState().dragonStore.spawnDragon();
+	prestige().recordApocalypse('freeze');
+	prestige().setSelectedApocalypse('freeze');
+	run('1e8', 1000);
+	const options = stores.prestige.persist.getOptions();
+	const restored = options.merge(JSON.parse(JSON.stringify(prestige())), stores.prestige.getInitialState());
+	assert.equal(restored.aftermath.freeze, 300);
+	assert.ok(stores.productivity.getState().pomodoro.startCountdown(25, 'pomodoro'));
+	const engine = stores.online.getState();
+	engine.tickWorld(25);
+	const heart = stores.productionSpecial.getState().crimsonHeart;
+	assert.ok(Math.abs(heart.charge - 10 * heart.getChargeRate()) < 1e-6);
+	engine.tickWorld(300);
+	assert.equal(prestige().aftermath.freeze, 0);
+});
+
+test('earn all five unlocks in sequence and rebuild for Transcension without losing the pairs', () => {
+	shop().updateUnlockState({ milestone: 8 });
+	for (const path of ['personal','scholar','athlete','fellowship','entrepreneur']) {
+		for (let i = 0; i < 5; i++) shop().goalMultiplierStore.recordXp(path, 50);
+	}
+	for (const type of ['freeze','wrath','reincarnation','invasion','roulette']) {
+		prestige().setSelectedApocalypse('sacrifice');
+		wallet().setResource('population', '1e12');
+		run('1e21', 5000);
+		assert.ok(prestige().unlockApocalypse(type), type);
+		assert.equal(prestige().unlockApocalypse(type), false);
+	}
+	wallet().addResource('energy', '1e12');
+	const bonus = previewArmageddon(prestige()).combinedMultiplier;
+	assert.ok(prestige().commitTranscension());
+	assert.equal(prestige().completedApocalypses.length, 6);
+	assert.ok(previewArmageddon(prestige()).combinedMultiplier.eq(bonus));
+	assert.equal(shop().goalMultiplierStore.levels.balanced, 1);
+	assert.ok(wallet().resources.plasma.eq(0));
+	assert.ok(wallet().resources.darkPlasma.eq(25000));
+});
+
+test('Wrath boosts rising Fury only and Invasion halves neither charging nor focus time', () => {
+	stores.world.getState().dragonStore.spawnDragon();
+	const tick = stores.online.getState().tickWorld;
+	tick(10);
+	const baseline = wallet().resources.fury;
+	assert.ok(baseline.gt(0));
+	stores.prestige.setState({ aftermath: { wrath: 10, freeze: 0, invasion: 30 } });
+	tick(20);
+	assert.ok(Math.abs(wallet().resources.fury.div(baseline).toNumber() - 7) < 1e-5);
+	assert.equal(prestige().aftermath.wrath, 0);
+	assert.equal(prestige().aftermath.invasion, 10);
+	assert.ok(stores.productivity.getState().pomodoro.startCountdown(25,'pomodoro'));
+	tick(20);
+	assert.equal(stores.productivity.getState().pomodoro.elapsedSeconds, 20);
+	assert.equal(prestige().aftermath.invasion, 0);
+});
+
+test('a drawn Freeze lasts ten minutes and expires exactly across a large tick', t => {
+	stores.world.getState().dragonStore.spawnDragon();
+	for (const type of ['freeze','roulette']) prestige().recordApocalypse(type);
+	prestige().setSelectedApocalypse('roulette');
+	t.mock.method(Math, 'random', () => 0.75);
+	run('1e8', 1000);
+	assert.equal(prestige().lastApocalypse.type, 'freeze');
+	assert.equal(prestige().aftermath.freeze, 600);
+	stores.online.getState().tickWorld(599);
+	assert.equal(prestige().aftermath.freeze, 1);
+	stores.online.getState().tickWorld(2);
+	assert.equal(prestige().aftermath.freeze, 0);
+});
+
+test('Invasion affects only the first segment of Energy production before expiring', () => {
+	stores.world.getState().dragonStore.spawnDragon();
+	shop().setLevel('solar-panel', 10);
+	assert.ok(stores.productivity.getState().pomodoro.startCountdown(25, 'pomodoro'));
+	const tick = stores.online.getState().tickWorld;
+	tick(6);
+	stores.productionSpecial.getState().crimsonHeart.setCharge(100);
+	const initial = wallet().resources.energy;
+	stores.prestige.setState({ aftermath: { wrath: 0, freeze: 0, invasion: 10 } });
+	tick(20);
+	const after = wallet().resources.energy;
+	tick(20);
+	const normal = wallet().resources.energy.minus(after);
+	assert.ok(normal.gt(0));
+	assert.ok(Math.abs(after.minus(initial).div(normal).toNumber() - 0.95) < 1e-8);
+});
+
+test('a clean Sacrifice with every pair owned adds no hostiles and Transcension clears all effects', () => {
+	for (const type of ['reincarnation', 'invasion', 'roulette', 'freeze', 'wrath']) prestige().recordApocalypse(type);
+	run('1e15', 12500);
+	assert.ok(stores.world.getState().populationStore.zombies.eq(0));
+	assert.ok(stores.world.getState().populationStore.cyborgs.eq(0));
+	prestige().setSelectedApocalypse('invasion');
+	run('1e8', 12500);
+	assert.ok(stores.world.getState().populationStore.cyborgs.gt(0));
+	assert.equal(prestige().aftermath.invasion, 300);
+	wallet().addResource('energy', '1e12');
+	assert.ok(prestige().commitTranscension());
+	assert.deepEqual(prestige().aftermath, { freeze: 0, wrath: 0, invasion: 0 });
+	assert.ok(stores.world.getState().populationStore.cyborgs.eq(0));
+});

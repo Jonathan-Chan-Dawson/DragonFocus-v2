@@ -60,6 +60,7 @@ export const createTrascensionSlice: PrestigeSlice<'commitTranscension' | 'recor
 		set(state => ({
 			transcensionCount: state.transcensionCount + 1,
 			armageddonCount: 0,
+			aftermath: initialPrestigeState().aftermath,
 			lastApocalypse: null,
 			apocalypseLevels: initialPrestigeState().apocalypseLevels,
 			anomaliesFromPlasma: plasmaAnomalies,

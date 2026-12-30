@@ -3,7 +3,7 @@ import { LairPurchaseButton } from './LairPurchaseButton';
 import { styles } from './lair.styles';
 import { ActionButton, Card, ProgressBar, SectionTitle, uiStyles } from '@/components/ui/DragonUI';
 import { dragonTheme } from '@/constants/dragon-theme';
-import { goalMultiplierValue, goalMultiplierXpRequirement } from '@/data/calculations/formula-goal-multipliers';
+import { goalPower, goalMultiplierXpRequirement } from '@/data/calculations/formula-goal-multipliers';
 import { useProductionStore } from '@/store/store-production/_useProductionStore';
 import { useWorldStore } from '@/store/store-world/_useWorldStore';
 import { GOAL_MULTIPLIER_ARCHETYPES } from '@/types/goal-multiplier.types';
@@ -46,8 +46,8 @@ export function GoalMultiplierList() {
 				const amplifierLinked = store.upgradeLevels[archetype] > 0;
 				const gilded = store.gildedArchetypes.includes(archetype);
 				const gildEffect = store.getGildMultiplier(archetype, 'goal');
-				const multiplier = goalMultiplierValue(xp, gildEffect);
-				const goalPower = Math.max(0, (multiplier - 1) * 100);
+				const power = goalPower(xp, gildEffect);
+				const multiplier = power.div(100).plus(1);
 				const levelRequirement = goalMultiplierXpRequirement(level);
 				const xpIntoLevel = xp % levelRequirement;
 				const rewardReady = store.claimedShardLevels[archetype] < level;
@@ -59,7 +59,7 @@ export function GoalMultiplierList() {
 							<View style={styles.itemCopy}>
 								<Text style={styles.itemName}>{copy.name} · Level {level}</Text>
 								<Text style={uiStyles.muted}>{copy.categories}</Text>
-								<Text style={styles.metric}>{formatDecimal(goalPower, 2)} Goal Power · ×{formatDecimal(multiplier, 3)}</Text>
+								<Text style={styles.metric}>{formatDecimal(power, 2)} Goal Power · ×{formatDecimal(multiplier, 3)}</Text>
 							</View>
 						</View>
 						<ProgressBar value={xpIntoLevel} max={levelRequirement} color={colors.gold} label={`${formatDecimal(xp, 0)} total XP · ${formatDecimal(xpIntoLevel, 0)} / ${levelRequirement} to Level ${level + 1}`} />

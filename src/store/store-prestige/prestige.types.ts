@@ -6,6 +6,7 @@ export type PantheonKind = 'deity' | 'titan';
 
 export interface PrestigeStoreState {
 	armageddonCount: number;
+	aftermath: { freeze: number; wrath: number; invasion: number };
 	lastApocalypse: { type: OutcomeType; doubled: boolean; plasma: string; lost: string } | null;
 	transcensionCount: number;
 	titanomachyActive: boolean;
@@ -43,6 +44,7 @@ export interface PrestigeStoreState {
 
 export const initialPrestigeState = () => ({
 	armageddonCount: 0,
+	aftermath: { freeze: 0, wrath: 0, invasion: 0 },
 	lastApocalypse: null,
 	transcensionCount: 0,
 	titanomachyActive: false,

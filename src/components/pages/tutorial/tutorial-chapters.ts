@@ -151,7 +151,7 @@ export const TUTORIAL_CHAPTERS: readonly Chapter[] = [
 		id: 'prestige', icon: 'crown', label: 'Prestige', title: 'Before you reset',
 		steps: [
 			['Armageddon · Milestone 5', 'Earn 100M Energy and 1K Dark Energy in one run. With people still alive, end the run for Plasma.'],
-			['Apocalypse types', 'All unlocked types boost Plasma together. Your selection changes population loss. Plasma cannot exceed your population.'],
+			['Apocalypse types', 'Unlocked pairs multiply Plasma using Goal Power. Roulette draws one doubled outcome. Shadow trades Dark Energy. Population caps your payout.'],
 			['Transcension · Milestone 8', 'Earn 25K Dark Energy this era, finish two Armageddons and rebuild to 1T Energy. Reset for Dark Plasma and Anomalies.'],
 		],
 		detail: ['What does Transcension clear?', 'Energy, Dark Energy, Plasma and purchased Apocalypse levels reset. Keep your unlocked types, goal XP and Dark Plasma. Buy the goal production upgrades again each era.'],

@@ -100,7 +100,8 @@ export const createOnlineTickSlice: OnlineProgressSlice<'tickWorld' | 'giveOffli
 			!pomodoro.isPaused && (pomodoro.status === 'countdown-active' || pomodoro.status === 'countdown-break') ? pomodoro.secondsRemaining : 0;
 		const heartDelayBoundary = !pomodoro.isPaused && pomodoro.status !== 'idle' && pomodoro.elapsedSeconds < 5 ? 5 - pomodoro.elapsedSeconds : 0;
 		const breakHeartBoundary = !pomodoro.isPaused && pomodoro.status === 'countdown-break' && pomodoro.elapsedSeconds < 5 * 60 ? 5 * 60 - pomodoro.elapsedSeconds : 0;
-		const timedBoundaries = [...Object.values(monuments.fuelSeconds), special.incinerator.fuelSeconds, pomodoroBoundary, heartDelayBoundary, breakHeartBoundary].filter(boundary => boundary > 0 && boundary < seconds);
+		const { freeze, wrath, invasion } = prestige.aftermath;
+		const timedBoundaries = [freeze, wrath, invasion, ...Object.values(monuments.fuelSeconds), special.incinerator.fuelSeconds, pomodoroBoundary, heartDelayBoundary, breakHeartBoundary].filter(boundary => boundary > 0 && boundary < seconds);
 		if (timedBoundaries.length) {
 			const boundary = Math.min(...timedBoundaries);
 			advance(boundary, endMs - (seconds - boundary) * 1000);
@@ -152,10 +153,14 @@ export const createOnlineTickSlice: OnlineProgressSlice<'tickWorld' | 'giveOffli
 			.plus(onlineLog10(decimalMax(resources.resources.chaosEnergy, 1)) * (deityLevels.theia ?? 0) * 20);
 		const paused = isFuryPaused(mode);
 		const maxFury = paused ? resources.dragon.maxFury : furyThreshold.times(WORLD_CONSTANTS.dragon.furyDeathMultiplier).times(WORLD_CONSTANTS.gameModes.maxFuryMultiplier[mode]);
+		if (freeze || wrath || invasion) {
+			const remaining = (duration: number) => duration - seconds > 1e-8 ? duration - seconds : 0;
+			usePrestigeStore.setState({ aftermath: { freeze: remaining(freeze), wrath: remaining(wrath), invasion: remaining(invasion) } });
+		}
 		const heartAtStart = Math.min(special.crimsonHeart.charge, special.crimsonHeart.getMaximumCharge());
-		const heartTarget = special.crimsonHeart.getTargetCharge(activity);
-		const heartRate = heartTarget < heartAtStart ? special.crimsonHeart.getDischargeRate(activity) : special.crimsonHeart.getChargeRate();
-		const nextHeart = special.crimsonHeart.tick(activity, seconds);
+		const heartTarget = special.crimsonHeart.getTargetCharge(activity, freeze > 0);
+		const heartRate = heartTarget < heartAtStart ? special.crimsonHeart.getDischargeRate(activity) : special.crimsonHeart.getChargeRate(freeze > 0);
+		const nextHeart = special.crimsonHeart.tick(activity, seconds, freeze > 0);
 		const averageHeart = calculateAverageCrimsonHeartCharge(heartAtStart, nextHeart, seconds, heartRate);
 		const extraGoals = Math.max(0, goals.incompleteHabits.length - 20) + Math.max(0, goals.incompleteTasks.length - 20);
 		const lateGoals = [...goals.incompleteHabits, ...goals.incompleteTasks].filter(goal => goal.dueAt && Date.parse(goal.dueAt) < Date.now()).length;
@@ -168,7 +173,7 @@ export const createOnlineTickSlice: OnlineProgressSlice<'tickWorld' | 'giveOffli
 					.times(monuments.isMonumentActive('eros') ? 2 : 1)
 					.times(pomodoroMultiplier(production.levels, activity, 'calm-dragon-boost'))
 					.times(calmSpellMultiplier)
-			:	rawFuryDelta.div(calmSpellMultiplier);
+			:	rawFuryDelta.times(wrath > 0 ? 5 : 1).div(calmSpellMultiplier);
 		const shieldAbsorption = calculateShieldAbsorption(furyDelta, dragon.angerShields);
 		const furyAfterShields = resources.resources.fury.plus(furyDelta.minus(shieldAbsorption));
 		const excessCalm = decimalMax(furyAfterShields.neg(), 0);
@@ -186,7 +191,7 @@ export const createOnlineTickSlice: OnlineProgressSlice<'tickWorld' | 'giveOffli
 			.times(pomodoroMultiplier(production.levels, activity, 'energy-boost', 'dual-boost', 'trio-boost'))
 			.times(monuments.isMonumentActive('aether') ? 2 * Math.pow(1.5, monuments.upgradeLevels.aether) : 1)
 			.times(calculateTimedSpellMultiplier(activeSpells, 'energy', seconds));
-		const energy = producerOutput.times(amplification).times(goalMultiplier).times(otherMultipliers);
+		const energy = producerOutput.times(amplification).times(goalMultiplier).times(otherMultipliers).times(invasion > 0 ? 0.9 : 1);
 
 		const darkGenerator = SPECIAL_GENERATORS.find(generator => generator.id === 'dark-generator')!;
 		const plasmaGenerator = SPECIAL_GENERATORS.find(generator => generator.id === 'plasma-generator')!;

@@ -124,3 +124,24 @@ Lifetime Energy unlocks milestones immediately. Spending and resets do not reduc
 | M8 · Transcension | 1e15 |
 
 Run `node scripts/simulate-discovery.cjs` to compare shopping and focus patterns on isolated saves.
+
+## Balance 3 · Apocalypse experiment on dev
+
+Run `node scripts/simulate-apocalypses.cjs` for a controlled comparison and `node --test scripts/prestige.test.cjs` for unlock, reset, save and preview checks. No special Plasma wallets.
+
+For one run with 100M earned Energy, 8B people, level 1 Sacrifice, no gods or spells and equal XP per path, the simulation pre-unlocks pairs in catalogue order. Results are rounded. They measure payout sensitivity, not days to unlock.
+
+| XP per path | Pairs | Previous Plasma | Goal Power Plasma |
+| ---: | ---: | ---: | ---: |
+| 250 | 1 | 1,295 | 14,975 |
+| 250 | 3 | 2,521 | 3,896,819 |
+| 250 | 5 | 4,907 | 1,014,034,201 |
+| 500 | 5 | 25,936 | 8,000,000,000 (cap) |
+
+The fifth unlock costs 10B Plasma. Check how much the actual population has grown by then. Before promoting to main, measure the fraction of capped runs after a rebuild, days to each unlock, and whether low-loss conversion paths dominate. The current formulas deliberately keep the documented population ceiling.
+
+Each unlocked pair multiplies potential Plasma by the cube root of its Goal Power product, with a neutral floor and a separate doubling per purchased level. Both paths must have five completions for their XP bonus. Goal Power uses percentage points, so ×2 gives 100 points. Balanced follows the lowest category. Gilds apply until Transcension. No extra payout for pressing a goal button repeatedly.
+
+Roulette doubles potential payout and draws an eligible type uniformly once at confirmation. Only the drawn outcome applies. Sacrifice doubles its destruction level, Freeze and Wrath double duration, Reincarnation doubles Zombies, and Invasion doubles Cyborgs and nanobot duration. Shadow is never drawn. It explicitly trades the unspent Dark Energy wallet for doubled potential and resets selection to Sacrifice. It needs 1K in hand and some room under the population cap. This does not reduce earned totals. Direct losses leave at least one survivor in a viable colony. Hostiles can still destroy it later.
+
+Effects last five simulated minutes. Repeated applications refresh to at least their normal remaining duration without stacking intensity. Freeze limits charging to sessions and breaks at half rate. Positive Fury gain during Wrath is ×5. Invasion applies a 10% production penalty in place of per-building random repairs. These are tuning choices for playtesting. Transcension clears timed effects, paid Apocalypse levels and goal gilds and activations. Permanent pairs, goal XP and levels remain.

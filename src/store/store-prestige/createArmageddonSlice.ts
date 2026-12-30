@@ -1,4 +1,5 @@
-import { apocalypseOutcome, possibleOutcomes } from './apocalypse';
+import { goalPower } from '@/data/calculations/formula-goal-multipliers';
+import { apocalypseOutcome, possibleOutcomes, effectSeconds } from './apocalypse';
 import { armageddonGate } from './progression';
 import { calculateGreatSacrificeMultiplier, calculateSpellMultiplier } from '@/data/calculations/formula-resources';
 import type { GoalMultiplierArchetype } from '@/types/goal-multiplier.types';
@@ -38,25 +39,32 @@ export function previewArmageddon(prestige: Pick<PrestigeStoreState, 'selectedAp
 		.times(decimal(1).plus(resources.resources.chaosEnergy.sqrt().times(0.001 * (deityLevels.hyperion ?? 0))))
 		.times(spellMultiplier);
 	const goalStore = production.goalMultiplierStore;
-	const combinedMultiplier = enabled.reduce((product, type) => {
-		if (type === 'sacrifice') return product;
-		const goalProduct = (APOCALYPSE_GOAL_REQUIREMENTS[type] ?? []).reduce((value, archetype) => value * goalStore.getDarkEnergyMultiplier(archetype), 1);
-		const effect = decimal(Math.max(1, goalProduct))
-			.pow(1 / 3)
-			.times(decimal(2).pow(prestige.apocalypseLevels[type] ?? 0));
-		return product.times(effect);
-	}, decimal(1));
-	const actual = decimalMin(populationAvailable, basePlasma.times(combinedMultiplier)).max(0);
-
+	const factors: Partial<Record<ApocalypseType, ReturnType<typeof decimal>>> = {};
+	let combinedMultiplier = decimal(1);
+	for (const type of enabled) {
+		const pair = APOCALYPSE_GOAL_REQUIREMENTS[type];
+		if (!pair) continue;
+		const product = pair.every(goalStore.isUnlocked)
+			? pair.reduce((value, path) => value.times(goalPower(goalStore.xp[path], production.forgingStore.getGildMultiplier(path, 'goal')).max(1)), decimal(1))
+			: decimal(1);
+		const factor = product.pow(1 / 3).times(decimal(2).pow(prestige.apocalypseLevels[type] ?? 0));
+		factors[type] = factor;
+		combinedMultiplier = combinedMultiplier.times(factor);
+	}
+	const potential = basePlasma.times(combinedMultiplier);
+	const shadow = apocalypse === 'shadow';
+	const boosted = potential.times(shadow || apocalypse === 'roulette' ? 2 : 1);
+	const actual = decimalMin(populationAvailable, boosted).max(0);
+	const blocked = shadow && (resources.resources.darkEnergy.lt(1000) || potential.gte(populationAvailable));
 	const outcomes = possibleOutcomes(apocalypse, enabled).map(type =>
 		apocalypseOutcome(type, apocalypse === 'roulette', level, populationAvailable, actual));
 	const casualties = outcomes.reduce((largest, entry) => decimalMax(largest, entry.casualties), decimal(0));
-	return { actual, casualties, level, apocalypse, enabled, outcomes };
+	return { actual, casualties, level, apocalypse, enabled, outcomes, factors, combinedMultiplier, blocked, capped: boosted.gte(populationAvailable) };
 }
 
 export const createArmageddonSlice: PrestigeSlice<'setSelectedApocalypse' | 'unlockApocalypse' | 'upgradeApocalypse' | 'respecApocalypseUpgrades' | 'commitArmageddon' | 'recordArmageddon' | 'recordApocalypse'> = (set, get) => ({
 	setSelectedApocalypse: selectedApocalypse => {
-		if (get().completedApocalypses.includes(selectedApocalypse)) set({ selectedApocalypse });
+		if (selectedApocalypse === 'shadow' || get().completedApocalypses.includes(selectedApocalypse)) set({ selectedApocalypse });
 	},
 	unlockApocalypse: type => {
 		const state = get();
@@ -76,6 +84,7 @@ export const createArmageddonSlice: PrestigeSlice<'setSelectedApocalypse' | 'unl
 		return true;
 	},
 	upgradeApocalypse: type => {
+		if (type === 'shadow') return false;
 		const state = get();
 		if (!state.completedApocalypses.includes(type)) return false;
 
@@ -109,11 +118,12 @@ export const createArmageddonSlice: PrestigeSlice<'setSelectedApocalypse' | 'unl
 		const world = useWorldStore.getState();
 		if (world.optionsStore.gameMode === 'lock-in') return false;
 		const resources = world.resourceStore;
-		const { actual, outcomes, apocalypse, enabled } = previewArmageddon(get());
-		if (!armageddonGate(resources, actual).ready) return false;
+		const { actual, outcomes, apocalypse, enabled, blocked } = previewArmageddon(get());
+		if (blocked || !armageddonGate(resources, actual).ready) return false;
 		const production = useProductionStore.getState();
 		const outcome = outcomes.length === 1 ? outcomes[0] : outcomes[Math.floor(Math.random() * outcomes.length)];
 		const { casualties, converted, type } = outcome;
+		if (type === 'shadow' && !resources.spendResource('darkEnergy', resources.resources.darkEnergy)) return false;
 		resources.addResource('plasma', actual);
 		resources.addPopulation(casualties.neg(), casualties);
 		if (type === 'reincarnation') world.populationStore.addZombies(converted);
@@ -131,9 +141,13 @@ export const createArmageddonSlice: PrestigeSlice<'setSelectedApocalypse' | 'unl
 		useStatsStore.getState().recordPrestige('armageddon');
 		set(state => ({
 			armageddonCount: state.armageddonCount + 1,
+			aftermath: type === 'wrath' || type === 'freeze' || type === 'invasion'
+				? { ...state.aftermath, [type]: Math.max(state.aftermath[type], effectSeconds * (outcome.doubled ? 2 : 1)) }
+				: state.aftermath,
+			selectedApocalypse: type === 'shadow' ? 'sacrifice' : apocalypse,
 			lastApocalypse: { type, doubled: outcome.doubled, plasma: actual.toString(), lost: casualties.toString() },
 			armageddonStartedAt: new Date().toISOString(),
-			completedApocalypses: [...new Set([...state.completedApocalypses, apocalypse])],
+			completedApocalypses: enabled,
 		}));
 		return true;
 	},
