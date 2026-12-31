@@ -1,6 +1,6 @@
 import { canNameDragon } from '@/data/world-data/dragon-growth';
 import { WORLD_CONSTANTS } from '@/constants/world.constants';
-import { earthClickPopulationGain } from '@/data/calculations/formula-game';
+import { dragonClickBaseEnergy, earthClickPopulationGain } from '@/data/calculations/formula-game';
 import { canPayToCalm } from '@/data/calculations/formula-resources';
 import { calculateProgressionPreview } from '@/data/calculations/progression-preview';
 import { DRAGON_QUOTES } from '@/data/statistics-data/dragon-quotes';
@@ -141,8 +141,9 @@ export const createDragonSlice: WorldSlice<'dragonStore'> = (set, get) => {
 		const resources = getRoot().resourceStore;
 		const levels = useProductionStore.getState().levels;
 		if (!getSlice().dragonSpawned || !resources.dragon.isAlive) return undefined;
-		const base = decimal(1 + (levels['bigger-clicks'] ?? 0)).times(decimal(2).pow(levels['double-clicks'] ?? 0));
-		const fury = tapFury(levels['less-angry-clicks'] ?? 0, mode);
+		const lessAngry = levels['less-angry-clicks'] ?? 0;
+		const base = dragonClickBaseEnergy(levels['bigger-clicks'] ?? 0, levels['double-clicks'] ?? 0, lessAngry);
+		const fury = tapFury(lessAngry, mode);
 		resources.addResources({ energy: base, fury });
 		const bonusTicks = 0.2 * (levels['true-dragon-clicks'] ?? 0);
 		const charge = useProductionSpecialStore.getState().crimsonHeart.charge;

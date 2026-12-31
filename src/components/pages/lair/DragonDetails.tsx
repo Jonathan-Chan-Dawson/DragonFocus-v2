@@ -29,7 +29,7 @@ export function DragonDetails({ kind, close }: { kind: 'stage' | 'fury'; close: 
 				: <Text style={uiStyles.muted}>Naming unlocks at Great Wyrm · 365 days.</Text>}
 		</> : <>
 			<Text style={uiStyles.body}>{fury ? 'Tapping riles your dragon up (+' + formatFury(fury) + ' Fury). Overdue goals add Fury. Focus calms it.' : 'Fury is paused in this mode.'}</Text>
-			<Text style={uiStyles.muted}>{level >= 9 ? 'Less Angry Clicks is fully upgraded.' : 'Less Angry Clicks reduces tap Fury. Unlock it with Double Clicks Lv. 1.'}</Text>
+			<Text style={uiStyles.muted}>{level >= 9 ? 'Less Angry Clicks is fully upgraded.' : 'Less Angry Clicks reduces tap Fury and boosts base tap Energy. Unlock it with Double Clicks Lv. 1.'}</Text>
 		</>}
 		{naming && !!name.trim() && name.trim() !== saved && <ActionButton label="Save name" onPress={() => {
 			if (useWorldStore.getState().dragonStore.renameDragon(name)) close();

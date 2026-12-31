@@ -34,6 +34,8 @@ test('clicker previews combine base taps, respect caps and show when the Heart i
 	assert.match(clickerEffect(PRODUCTION_BY_ID['bigger-clicks']), /^12 → 16 base Energy/);
 	assert.match(clickerEffect(PRODUCTION_BY_ID['double-clicks']), /^12 → 24 base Energy/);
 	assert.match(clickerEffect(PRODUCTION_BY_ID['true-dragon-clicks']), /idle/);
+	setLevel('less-angry-clicks', 8);
+	assert.match(clickerEffect(PRODUCTION_BY_ID['less-angry-clicks']), /^21\.6 → 24 base Energy per dragon tap\n.*Fury/);
 	for (const item of CLICKERS) {
 		setLevel(item.id, item.maxLevel);
 		assert.doesNotMatch(clickerEffect(item), /→/);

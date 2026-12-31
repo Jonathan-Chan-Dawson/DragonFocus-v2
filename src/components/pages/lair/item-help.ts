@@ -1,4 +1,4 @@
-import { earthClickPopulationGain } from '@/data/calculations/formula-game';
+import { dragonClickBaseEnergy, earthClickPopulationGain } from '@/data/calculations/formula-game';
 import { producerBase, specialInterval } from '@/data/calculations/producer-bonuses';
 import { calculateProgressionPreview, currentAppActivity } from '@/data/calculations/progression-preview';
 import { PRODUCERS_BY_ID } from '@/data/production-data';
@@ -22,20 +22,21 @@ export function clickerEffect(item: ClickerDefinition) {
 	const { levels } = useProductionStore.getState();
 	const { resourceStore: { resources }, optionsStore: { gameMode } } = useWorldStore.getState();
 	const level = levels[item.id] ?? 0;
+	const bigger = levels['bigger-clicks'] ?? 0;
+	const doubles = levels['double-clicks'] ?? 0;
+	const lessAngry = levels['less-angry-clicks'] ?? 0;
 	const next = (at: (n: number) => string) =>
 		at(level) + (level === item.maxLevel ? ' (max)' : ' → ' + at(level + 1));
 	switch (item.effect) {
 		case 'energy':
-		case 'energy-multiplier': {
-			const at = (n: number) => {
-				const bigger = item.effect === 'energy' ? n : levels['bigger-clicks'] ?? 0;
-				const doubles = item.effect === 'energy-multiplier' ? n : levels['double-clicks'] ?? 0;
-				return fmt((1 + bigger) * 2 ** doubles);
-			};
-			return next(at) + ' base Energy per dragon tap';
+		case 'energy-multiplier':
+			return next(n => fmt(dragonClickBaseEnergy(item.effect === 'energy' ? n : bigger,
+				item.effect === 'energy-multiplier' ? n : doubles, lessAngry))) + ' base Energy per dragon tap';
+		case 'fury-reduction': {
+			const fury = tapFury(level, gameMode).eq(0) ? 'Fury is paused in this mode.'
+				: next(n => fmt(tapFury(n, gameMode))) + ' Fury per dragon tap';
+			return next(n => fmt(dragonClickBaseEnergy(bigger, doubles, n))) + ' base Energy per dragon tap\n' + fury;
 		}
-		case 'fury-reduction':
-			return tapFury(level, gameMode).eq(0) ? 'Fury is paused in this mode.' : next(n => fmt(tapFury(n, gameMode))) + ' Fury per dragon tap';
 		case 'production-ticks': {
 			const charge = useProductionSpecialStore.getState().crimsonHeart.charge;
 			const tick = charge > 0 && resources.population.gt(0) ? calculateProgressionPreview(charge).energyPerTick : decimal(0);

@@ -7,10 +7,10 @@ export const CLICKERS: ClickerDefinition[] = [
 		id: 'less-angry-clicks',
 		name: 'Less Angry Clicks',
 		kind: 'clicker',
-		description: 'Each level reduces Fury per tap by 0.01, down to 0.01.',
+		description: 'Each level reduces Fury per tap by 0.01. Base tap Energy gains 10% per level and doubles at level 9.',
 		costs: [
 			{ resource: 'energy', base: '25', growthFactor: 2 },
-			{ resource: 'darkEnergy', base: '5', growthFactor: 1.5 },
+			{ resource: 'darkEnergy', base: '3', growthFactor: 1.5 },
 		],
 		unlocks: [{ metric: 'owned-item', itemId: 'double-clicks', amount: 1 }],
 		maxLevel: 9,

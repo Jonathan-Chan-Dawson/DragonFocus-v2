@@ -38,22 +38,35 @@ test("each Earth tap reports the population it adds before and after Gaia's Gift
 
 test('True Dragon Clicks pays a fraction of one active tick without consuming time', () => {
 	shop().setLevel('amplifier', 5);
+	shop().setLevel('less-angry-clicks', 9);
 	timer().startCountdown(1);
 	timer().tick(10);
 	stores.productionSpecial.setState({
 		incinerator: { ...special().incinerator, fuelSeconds: 15 },
 	});
 	const before = special();
-	const expected = calculateProgressionPreview(20).energyPerTick.times(0.4).plus(1);
-	assert.ok(expected.gt(1));
+	const expected = calculateProgressionPreview(20).energyPerTick.times(0.4).plus(2);
+	assert.ok(expected.gt(2));
 	const reward = world().dragonStore.clickDragon();
 	assert.ok(decimal(reward.energy).eq(expected));
 	assert.ok(world().resourceStore.totalAllTime.energy.eq(expected));
-	assert.ok(world().resourceStore.resources.fury.eq(0.1));
+	assert.ok(Math.abs(world().resourceStore.resources.fury.toNumber() - 0.01) < 1e-12);
 	assert.equal(timer().secondsRemaining, 50);
 	assert.equal(timer().elapsedSeconds, 10);
 	assert.equal(world().resourceStore.dragon.ageDays, 0);
 	assert.equal(special(), before);
+});
+
+test('Less Angry Clicks starts at 3 Dark Energy and doubles base tap Energy at level 9', () => {
+	assert.ok(shop().getCosts('less-angry-clicks', 1).darkEnergy.eq(3));
+	special().crimsonHeart.setCharge(0);
+	shop().setLevel('bigger-clicks', 4);
+	shop().setLevel('double-clicks', 1);
+	for (const [level, energy] of [[0, 10], [1, 11], [8, 18], [9, 20]]) {
+		shop().setLevel('less-angry-clicks', level);
+		const tap = world().dragonStore.clickDragon();
+		assert.ok(decimal(tap.energy).eq(energy));
+	}
 });
 
 test('a dormant Heart, blocked activity or Fury from the tap suppresses only the bonus', () => {

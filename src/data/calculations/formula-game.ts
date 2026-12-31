@@ -11,6 +11,11 @@ export interface PopulationProgressionOptions {
 	hostile?: boolean;
 }
 
+export function dragonClickBaseEnergy(bigger: number, doubles: number, lessAngry: number) {
+	const multiplier = lessAngry >= 9 ? 2 : (100 + lessAngry * 10) / 100;
+	return decimal(1 + bigger).times(decimal(2).pow(doubles)).times(multiplier);
+}
+
 /** Smoothly scales the base Earth click from 1 million to the 1-billion cap over Gaia's nine levels. */
 export const earthClickPopulationGain = (gaiaLevel: number) => {
 	const safeLevel = Number.isFinite(gaiaLevel) ? Math.max(0, Math.min(9, Math.floor(gaiaLevel))) : 0;
