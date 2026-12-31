@@ -1,3 +1,4 @@
+import { recoveryKeys } from '@/store/save-journal';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { beforeStorageReset, TIMER_KEY } from '@/store/persistence';
 
@@ -31,5 +32,5 @@ export const APP_STORAGE_KEYS = [
 
 export async function clearAppStorage() {
 	await beforeStorageReset();
-	await AsyncStorage.multiRemove([...APP_STORAGE_KEYS]);
+	await AsyncStorage.multiRemove([...APP_STORAGE_KEYS, ...recoveryKeys]);
 }

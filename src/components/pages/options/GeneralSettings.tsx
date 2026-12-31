@@ -1,3 +1,4 @@
+import { SaveSettings } from './SaveSettings';
 import { Scenery, DragonSprite } from '@/components/ui/Scenery';
 import { CuePressable } from '@/components/ui/CuePressable';
 import { SettingSlider, ToggleRow } from '@/components/pages/options/SettingsControls';
@@ -63,6 +64,7 @@ export function GeneralSettings({ group }: { group: 'appearance' | 'audio' | 'de
 					<Chip label="Columns" selected={app.secondaryPanelLayout === 'vertical'} onPress={() => app.setSecondaryPanelLayout('vertical')} />
 				</View>
 			</Card>}
+			{group === "device" && <SaveSettings />}
 			{group === "device" && <Card accent="crimson">
 				<SectionTitle centered title="Reset all data" detail="Permanently erase your goals, game progress, records, saved account details and settings on this device." />
 				<ActionButton tone="danger" label="Reset everything" onPress={() => confirmFullReset(app.resetEverything)} />

@@ -2,7 +2,29 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createJSONStorage, type PersistStorage, type StorageValue } from 'zustand/middleware';
 import type { ProductivityStoreState } from './store-productivity/_useProductivityStore';
 
-export const TIMER_KEY = 'dragonfocus:live-timer';
+import { afterRecovery, TIMER_KEY } from './save-journal';
+export { TIMER_KEY };
+
+let restoring = false;
+let saveFailed = false;
+const listeners = new Set<() => void>();
+export const hasSaveError = () => saveFailed;
+export function watchSaveErrors(listener: () => void) {
+	listeners.add(listener);
+	return () => { listeners.delete(listener); };
+}
+function reportFailure(value: boolean) {
+	if (saveFailed === value) return;
+	saveFailed = value;
+	listeners.forEach(fn => fn());
+}
+
+export async function stopForRestore() {
+	if (restoring) throw Error('Restore already in progress.');
+	restoring = true;
+	await beforeStorageReset();
+}
+export function resumeSaving() { restoring = false; }
 const interval = 1000;
 const pending = new Map<string, () => string>();
 let lastFlush = Date.now();
@@ -26,6 +48,7 @@ export async function beforeStorageReset() {
 // Retain immutable snapshots, not JSON strings. Only the last state of each
 // store in a simulation interval ever reaches JSON.stringify.
 function enqueue(key: string, encode: () => string) {
+	if (restoring) return;
 	pending.set(key, encode);
 	if (!depth && !queued) {
 		queued = true;
@@ -47,6 +70,7 @@ export function flushSaves(): Promise<void> {
 	pending.clear();
 	const failed = (error: unknown) => {
 		for (const [key, encode] of batch) if (!pending.has(key)) pending.set(key, encode);
+		reportFailure(true);
 		console.warn('Could not save Dragon Focus. Retrying.', error);
 		retry = setTimeout(() => { void flushSaves(); }, interval);
 	};
@@ -54,7 +78,7 @@ export function flushSaves(): Promise<void> {
 		const entries = Array.from(batch, ([key, encode]): [string, string] => [key, encode()]);
 		const request = AsyncStorage.multiSet(entries);
 		if (request) {
-			inFlight = request.catch(failed).finally(() => { inFlight = undefined; });
+			inFlight = request.then(() => reportFailure(false), failed).finally(() => { inFlight = undefined; });
 			return inFlight;
 		}
 	} catch (error) {
@@ -78,7 +102,7 @@ export function simulation<T>(advance: () => T, critical: () => boolean): T {
 export function saveStorage<T>(): PersistStorage<T> {
 	const json = createJSONStorage<T>(() => AsyncStorage)!;
 	return {
-		getItem: json.getItem,
+		getItem: key => afterRecovery(() => json.getItem(key)),
 		setItem: (key, value) => enqueue(key, () => JSON.stringify(value)),
 		removeItem: async key => {
 			await flushSaves();
@@ -121,13 +145,13 @@ export function productivityStorage(): PersistStorage<ProductivityStoreState> {
 		return snapshot;
 	}
 	return {
-		getItem(key) {
+		getItem: key => afterRecovery(() => {
 			const snapshot = json.getItem(key);
 			const raw = AsyncStorage.getItem(TIMER_KEY);
 			if (snapshot instanceof Promise || raw instanceof Promise)
 				return Promise.all([snapshot, raw]).then(([saved, timer]) => restore(saved, timer));
 			return restore(snapshot, raw);
-		},
+		}),
 		setItem(key, value) {
 			const state = value.state;
 			const { focusHistory, earthHistory, priorFocus, ...timer } = state.pomodoro;

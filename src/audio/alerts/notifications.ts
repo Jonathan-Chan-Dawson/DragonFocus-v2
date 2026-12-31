@@ -74,3 +74,17 @@ export const updateAlert = createAlertQueue({
 	},
 	failed,
 });
+
+const testId = 'dragon-focus.timer.test';
+export const cancelTestAlert = () => Notifications.cancelScheduledNotificationAsync(testId);
+
+export async function testLockScreenAlert() {
+	if (!await authorize(false)) return false;
+	await cancelTestAlert();
+	await Notifications.scheduleNotificationAsync({
+		identifier: testId,
+		content: { title: 'Dragon Focus', body: 'Lock screen test complete.', sound },
+		trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: new Date(Date.now() + 15000), channelId },
+	});
+	return (await Notifications.getAllScheduledNotificationsAsync()).some(item => item.identifier === testId);
+}

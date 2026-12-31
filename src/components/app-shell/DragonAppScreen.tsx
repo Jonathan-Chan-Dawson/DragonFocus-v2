@@ -1,7 +1,8 @@
+import { hasSaveError, watchSaveErrors } from '@/store/persistence';
 import { focusTime } from '@/components/pages/earth/living/week';
 import { localDay } from '@/store/store-productivity/focus-history';
 import { CuePressable } from '@/components/ui/CuePressable';
-import { ShellIcon } from './ShellIcon';
+import { ShellIcon, type ShellIconName } from './ShellIcon';
 import { formatDecimal } from '@/utils/decimal';
 import { useProductivityStore } from '@/store/store-productivity/_useProductivityStore';
 import { ActionButton } from '@/components/ui/DragonUI';
@@ -19,7 +20,7 @@ import { settleProgress } from '@/store/progress-clock';
 import { Modal, ScrollView, StyleSheet, Text, View, useWindowDimensions, type ScrollViewProps } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { FadeInDown, cancelAnimation, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
-import { Activity, createContext, useContext, useEffect, useRef, useState } from 'react';
+import { Activity, createContext, useContext, useEffect, useRef, useSyncExternalStore, useState } from 'react';
 
 const { colors, radius, space } = dragonTheme;
 const AnimatedSafeAreaView = Animated.createAnimatedComponent(SafeAreaView);
@@ -39,13 +40,13 @@ const menuItems = [
 	{ label: 'Snackbox market', href: '/(_tabs)/archives?tab=market', milestone: 3 },
 ] as const;
 
-const panelChoices: { id: PanelMode; label: string; milestone: number }[] = [
-	{ id: 'focus', label: 'Focus', milestone: 0 },
-	{ id: 'world', label: 'World', milestone: 0 },
-	{ id: 'population', label: 'Population', milestone: 0 },
-	{ id: 'resources', label: 'Production', milestone: 0.25 },
-	{ id: 'goals', label: 'Goals', milestone: 0 },
-	{ id: 'spells', label: 'Spells', milestone: 3 },
+const panelChoices: { id: PanelMode; label: string; icon: ShellIconName; hint: string; milestone: number }[] = [
+	{ id: 'focus', icon: 'timer', hint: 'Focus time · Sessions · Longest', label: 'Focus', milestone: 0 },
+	{ id: 'world', icon: 'earth', hint: 'Heart · Fury · Streak · Age', label: 'World', milestone: 0 },
+	{ id: 'population', icon: 'people', hint: 'Population · Growth · Deaths', label: 'Population', milestone: 0 },
+	{ id: 'resources', icon: 'energy', hint: 'Energy per second · Resources', label: 'Production', milestone: 0.25 },
+	{ id: 'goals', icon: 'tasks', hint: 'Habits · Tasks · Surveys · Streaks', label: 'Goals', milestone: 0 },
+	{ id: 'spells', icon: 'scrolls', hint: 'Stored · Active · Sizes', label: 'Spells', milestone: 3 },
 ];
 
 // A modal can blur a tab while it remains visible underneath. Only suspend
@@ -113,7 +114,7 @@ function Dashboard({ title, navigation, panel, children, scrollProps }: ScreenPr
 	const panelMode = available.find(choice => choice.id === chosenMode)?.id ?? 'world';
 	return (
 		<AnimatedSafeAreaView edges={['top', 'left', 'right']} style={[styles.safe, { backgroundColor: BACKGROUNDS[backgroundStyle] }, tremorStyle]}>
-			<DashboardHeader title={title} milestone={milestone} onMenu={() => setMenuOpen(true)}
+			<DashboardHeader title={title} onMenu={() => setMenuOpen(true)}
 				onConfigure={() => setPanelOpen(true)} />
 			{sessionActive && <ActionButton label="Return to session" onPress={() => router.navigate("/focus-session")} />}
 			{navigation && <View style={styles.frame}>{navigation}</View>}
@@ -130,6 +131,7 @@ function Dashboard({ title, navigation, panel, children, scrollProps }: ScreenPr
 						{spellsUnlocked && <SpellBackpack />}
 					</View>
 					{spellsUnlocked && <EffectsPanel />}
+					<MilestoneBar milestone={milestone} />
 				</Animated.View>}
 				<Animated.View entering={reduced ? undefined : FadeInDown.duration(260)} style={styles.content}>
 					{speed > 1 && <Text accessibilityRole="button" style={{ color: dragonTheme.colors.gold, padding: 12, textAlign: 'center' }}
@@ -154,24 +156,24 @@ function Dashboard({ title, navigation, panel, children, scrollProps }: ScreenPr
 					</CuePressable>
 				))}
 			</MenuModal>
-			<MenuModal visible={panelOpen && !lockedIn} title="Information panel" onClose={() => setPanelOpen(false)}>
-				<View style={styles.walletHelp}>
-					<Text style={styles.walletHint}>Energy buys buildings and upgrades.</Text>
-					<Text style={styles.walletHint}>Crimson Shards buy boosts and Market items.</Text>
-				</View>
+			<MenuModal visible={panelOpen && !lockedIn} centered title="Information panel" onClose={() => setPanelOpen(false)}>
 				{available.map(choice => (
 					<CuePressable
 						cue="select"
 						key={choice.id}
 						accessibilityRole="button"
 						accessibilityState={{ selected: choice.id === panelMode }}
-						style={[styles.menuRow, choice.id === panelMode && styles.menuRowSelected]}
+						style={[styles.menuRow, styles.panelRow, choice.id === panelMode && styles.menuRowSelected]}
 						onPress={() => {
 							setChoice({ scope, mode: choice.id });
 							scroll.current?.scrollTo({ y: 0, animated: !reduced });
 							setPanelOpen(false);
 						}}>
-						<Text style={styles.menuLabel}>{choice.label}</Text>
+						<ShellIcon name={choice.icon} size={20} color={choice.id === panelMode ? colors.gold : colors.muted} />
+						<View style={{ flex: 1, gap: 2 }}>
+							<Text style={styles.menuLabel}>{choice.label}</Text>
+							<Text style={styles.walletHint}>{choice.hint}</Text>
+						</View>
 						{choice.id === panelMode && <ShellIcon name="check" size={18} color={colors.gold} />}
 					</CuePressable>
 				))}
@@ -182,8 +184,20 @@ function Dashboard({ title, navigation, panel, children, scrollProps }: ScreenPr
 	);
 }
 
-function DashboardHeader({ title, milestone, onMenu, onConfigure }: {
-	title: string; milestone: number; onMenu: () => void; onConfigure: () => void;
+function MilestoneBar({ milestone }: { milestone: number }) {
+	const next = MILESTONES.find(item => item.id > milestone);
+	const percent = useWorldStore(state => next ? discoveryProgress(state.resourceStore, next) : 100);
+	return <View style={styles.milestone}>
+		<Text style={styles.level}>MILESTONE {milestoneLabel(milestone)}</Text>
+		<View accessibilityRole="progressbar" accessibilityLabel={next ? 'Progress to Milestone ' + milestoneLabel(next.id) : 'All milestones reached'}
+			accessibilityValue={{ min: 0, max: 100, now: Math.round(percent) }} style={styles.track}>
+			<View style={{ width: `${percent}%`, height: 4, backgroundColor: colors.gold }} />
+		</View>
+	</View>;
+}
+
+function DashboardHeader({ title, onMenu, onConfigure }: {
+	title: string; onMenu: () => void; onConfigure: () => void;
 }) {
 	const { width, fontScale } = useWindowDimensions();
 	const { left, right } = useSafeAreaInsets();
@@ -192,8 +206,7 @@ function DashboardHeader({ title, milestone, onMenu, onConfigure }: {
 	const focused = useIsFocused();
 	const energy = useWorldStore(state => focused && !lockedIn ? formatDecimal(state.resourceStore.resources.energy, 2, 'short') : '');
 	const shards = useWorldStore(state => focused && !lockedIn ? formatDecimal(state.resourceStore.resources.shards, 2, 'short') : '');
-	const next = MILESTONES.find(item => item.id > milestone);
-	const percent = useWorldStore(state => focused && !lockedIn && next ? discoveryProgress(state.resourceStore, next) : 100);
+	const failed = useSyncExternalStore(watchSaveErrors, hasSaveError, () => false);
 	return (
 		<View style={styles.header}>
 			<View style={styles.headerInner}>
@@ -203,7 +216,7 @@ function DashboardHeader({ title, milestone, onMenu, onConfigure }: {
 				</CuePressable>
 				<View style={styles.heading}>
 					<Text accessibilityRole="header" numberOfLines={compact && fontScale > 1.15 ? 2 : 1} adjustsFontSizeToFit style={[styles.headerTitle, compact && styles.compactTitle]}>{title}</Text>
-					<Text numberOfLines={1} adjustsFontSizeToFit style={styles.level}>{lockedIn ? 'LOCK-IN' : 'MILESTONE ' + milestoneLabel(milestone)}</Text>
+					{lockedIn && <Text style={styles.level}>LOCK-IN</Text>}
 				</View>
 				{lockedIn ? <FocusBalance /> : <CuePressable accessibilityRole="button"
 					accessibilityLabel={`${energy} Energy, ${shards} Shards. Switch stats panel`}
@@ -222,10 +235,7 @@ function DashboardHeader({ title, milestone, onMenu, onConfigure }: {
 					<ShellIcon name="sliders" color={colors.gold} size={15} />
 				</CuePressable>}
 			</View>
-			{!lockedIn && <View accessibilityRole="progressbar" accessibilityLabel={next ? "Progress toward next discovery" : "All milestones reached"}
-				accessibilityValue={{ min: 0, max: 100, now: Math.round(percent) }} style={styles.track}>
-				<View style={{ width: `${percent}%`, height: 2, backgroundColor: colors.gold }} />
-			</View>}
+			{failed && <Text accessibilityRole="alert" style={styles.saveError}>Save failed · Retrying. Check device storage.</Text>}
 		</View>
 	);
 }
@@ -238,13 +248,13 @@ function FocusBalance() {
 	</View>;
 }
 
-function MenuModal({ visible, title, onClose, children }: PropsWithChildren<{ visible: boolean; title: string; onClose: () => void }>) {
+function MenuModal({ visible, title, onClose, children, centered }: PropsWithChildren<{ centered?: boolean; visible: boolean; title: string; onClose: () => void }>) {
 	const reduced = useReducedMotion();
 	return (
 		<Modal visible={visible} transparent animationType={reduced ? 'none' : 'fade'} onRequestClose={onClose}>
-			<View style={styles.scrim}>
+			<View style={[styles.scrim, centered && { justifyContent: 'center', padding: 14 }]}>
 				<CuePressable accessible={false} style={StyleSheet.absoluteFill} onPress={onClose} />
-				<Animated.View entering={reduced ? undefined : FadeInDown.duration(240)} style={styles.drawer}>
+				<Animated.View entering={reduced ? undefined : FadeInDown.duration(240)} style={[styles.drawer, centered && { maxWidth: 420, borderRadius: 24, padding: 14, paddingBottom: 14 }]}>
 					<View style={styles.drawerHeader}>
 						<Text style={styles.drawerTitle}>{title}</Text>
 						<CuePressable accessibilityLabel="Close" accessibilityRole="button" style={styles.iconButton} onPress={onClose}>
@@ -266,9 +276,9 @@ const styles = StyleSheet.create({
 	heading: { flex: 1, minWidth: 0 },
 	headerTitle: { color: colors.ink, fontFamily: appFonts.display, fontSize: 21, letterSpacing: -0.35 },
 	compactTitle: { fontSize: 18 },
-	level: { color: colors.gold, fontFamily: appFonts.semibold, fontSize: 9, letterSpacing: 1.4 },
-	walletHelp: { gap: 3, marginBottom: 12 },
-	walletHint: { color: colors.muted, fontFamily: appFonts.regular, fontSize: 13 },
+	level: { color: colors.gold, fontFamily: appFonts.semibold, fontSize: 11, letterSpacing: 1 },
+	panelRow: { minHeight: 60, paddingVertical: 8, paddingHorizontal: 10, gap: 10 },
+	walletHint: { color: colors.muted, fontFamily: appFonts.regular, fontSize: 12 },
 	wallet: { maxWidth: '51%', borderRadius: 16, minHeight: 44, paddingHorizontal: 9, flexDirection: 'row', gap: 7, alignItems: 'center', backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line },
 	compactWallet: { width: '38%', maxWidth: 152, paddingHorizontal: space.sm, paddingVertical: space.xs, gap: space.xs },
 	walletActive: { borderColor: '#B7885B', backgroundColor: '#2D1F2F' },
@@ -277,7 +287,9 @@ const styles = StyleSheet.create({
 	currency: { flexShrink: 1, minWidth: 33, flexDirection: 'row', alignItems: 'center', gap: 3 },
 	amount: { color: colors.ink, fontFamily: appFonts.semibold, fontSize: 13, flexShrink: 1 },
 	divider: { height: 18, width: 1, backgroundColor: colors.line },
-	track: { height: 2, backgroundColor: colors.line },
+	milestone: { width: '86%', maxWidth: 480, alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 28 },
+	saveError: { color: colors.danger, textAlign: 'center', fontFamily: appFonts.medium, padding: 4 },
+	track: { flex: 1, height: 4, borderRadius: 2, overflow: 'hidden', backgroundColor: colors.line },
 	scroll: { flex: 1 },
 	metrics: { flexDirection: 'row', alignItems: 'center', borderColor: colors.line, borderBottomWidth: 1 },
 	frame: { width: '100%', maxWidth: 820, alignSelf: 'center', paddingHorizontal: space.md, paddingTop: 0 },

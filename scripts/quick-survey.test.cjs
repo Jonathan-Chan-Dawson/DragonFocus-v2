@@ -238,7 +238,7 @@ test('survey tooltips preview current rewards without granting them or offering 
 });
 
 test('survey tooltips respect the shared daily shard limit', () => {
-	const { localDay } = require('@/store/store-productivity/focus-history');
-	stores.productivity.setState({ goals: { ...goals(), shardHarvestDate: localDay(new Date()), shardsHarvestedToday: 10000 } });
+	const rewardDate = new Date().toISOString().slice(0, 10);
+	stores.productivity.setState({ goals: { ...goals(), shardHarvestDate: rewardDate, shardsHarvestedToday: 10000 } });
 	assert.equal(goals().previewSurveyReward('survey-check-in').shards, '0');
 });
