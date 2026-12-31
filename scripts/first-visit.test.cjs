@@ -131,30 +131,41 @@ test('rapid Earth taps show one combined gain matching the real population chang
 	burst.dispose();
 });
 
-test('stage changes immediately on earnings, survives spending and unlocks naming at Great Wyrm', () => {
-	const { growthStages } = require('@/data/world-data/dragon-growth');
+test('age ticks hatch the egg independently of Energy and unlock naming at Great Wyrm', () => {
 	beginJourney();
-	const { setDragon, addResource, spendResource, addResources } = world().resourceStore;
-	setDragon({ ageDays: 800 });
-	stores.online.getState().tickWorld(1);
-	assert.equal(world().resourceStore.dragon.stage, 'egg');
-	assert.equal(world().dragonStore.renameDragon('Cinder'), false);
-	addResource('energy', 49);
+	const { setDragon, addResource, addResources } = world().resourceStore;
+	addResource('energy', 50);
+	addResources({ energy: '1e444' });
 	world().dragonStore.clickDragon();
+	assert.equal(world().resourceStore.dragon.stage, 'egg');
+	setDragon({ ageDays: 1499 / 86400 });
+	stores.online.getState().tickWorld(1);
 	assert.equal(world().resourceStore.dragon.stage, 'hatchling');
-	spendResource('energy', 50);
-	assert.equal(world().resourceStore.dragon.stage, 'hatchling');
-	setDragon({ ageDays: 0 });
-	addResources({ energy: growthStages.find(item => item.id === 'great-wyrm').energy });
+	setDragon({ ageDays: 364 });
+	assert.equal(world().dragonStore.renameDragon('Cinder'), false);
+	setDragon({ ageDays: 365 });
 	assert.equal(world().dragonStore.renameDragon('Cinder'), true);
 	assert.equal(world().resourceStore.dragon.name, 'Cinder');
 });
 
-test('loading a legacy dragon keeps earned forms and names while advancing high Energy saves', () => {
+test('double age reaches the same hatch point in half the time and age labels stay readable', () => {
+	const { formatDragonAge } = require('@/data/world-data/dragon-growth');
+	beginJourney();
+	stores.production.setState({ isEffectActive: id => id === 'fates-timer' });
+	world().resourceStore.setDragon({ ageDays: 1498 / 86400 });
+	stores.online.getState().tickWorld(1);
+	assert.equal(world().resourceStore.dragon.stage, 'hatchling');
+	assert.equal(formatDragonAge(world().resourceStore.dragon.ageDays), '25m');
+	assert.equal(formatDragonAge(1.5), '1d 12h');
+	assert.equal(formatDragonAge(365), '365d');
+});
+
+test('loading a legacy dragon keeps earned forms and names and advances by age alone', () => {
 	const { merge } = stores.world.persist.getOptions();
 	const current = stores.world.getInitialState();
-	const restore = (stage, energy) => merge({ resourceStore: { dragon: { stage, name: 'Nova' }, totalAllTime: { energy } } }, current).resourceStore.dragon;
+	const restore = (stage, energy, ageDays = 0) => merge({ resourceStore: { dragon: { stage, ageDays, name: 'Nova' }, totalAllTime: { energy } } }, current).resourceStore.dragon;
 	assert.equal(restore('great-wyrm', '5').stage, 'great-wyrm');
 	assert.equal(restore('great-wyrm', '5').name, 'Nova');
-	assert.equal(restore('egg', '1e444').stage, 'absolute-chaos-overlord');
+	assert.equal(restore('egg', '1e444').stage, 'egg');
+	assert.equal(restore('egg', '0', 730).stage, 'absolute-chaos-overlord');
 });

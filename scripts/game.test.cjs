@@ -21,8 +21,8 @@ test('the Heart cools faster outside sessions, keeping session rates and activit
 	try {
 		for (const mode of ['idle', 'off-app', 'allowed-app', 'blocked-app', activity('countdown-break', 300), activity('countdown-active', 60, true)]) {
 			heart.setCharge(max);
-			assert.equal(heart.getDischargeRate(mode), 5);
-			assert.equal(heart.tick(mode, 10), max - 50);
+			assert.equal(heart.getDischargeRate(mode), 2);
+			assert.equal(heart.tick(mode, 10), max - 20);
 			assert.equal(heart.tick(mode, 3600), heart.getTargetCharge(mode));
 		}
 		for (const mode of [activity('countdown-break', 60), activity('count-up', 60)]) {
@@ -228,18 +228,18 @@ test('a short interrupted focus interval does not flash a ritual warning', () =>
 	assert.equal(timer().dailyFocusedSeconds, 11);
 });
 
-test('all twelve growth stages have artwork and growth follows lifetime Energy', () => {
+test('all twelve growth stages have artwork and growth follows dragon age', () => {
 	const { dragonArt } = require('@/constants/dragon-art');
-	const { dragonStageForEnergy, growthStages } = require('@/data/world-data/dragon-growth');
+	const { dragonStageForAge, growthStages } = require('@/data/world-data/dragon-growth');
 	const windows = new Set();
 	for (const stage of growthStages) {
-		assert.equal(dragonStageForEnergy(stage.energy), stage.id);
+		assert.equal(dragonStageForAge(stage.minimumAgeDays), stage.id);
 		assert.ok(dragonArt[stage.id]);
 		windows.add(JSON.stringify(dragonArt[stage.id]));
 	}
 	assert.equal(windows.size, 12);
-	assert.equal(dragonStageForEnergy(49), 'egg');
-	assert.equal(dragonStageForEnergy(50), 'hatchling');
+	assert.equal(dragonStageForAge(1499 / 86400), 'egg');
+	assert.equal(dragonStageForAge(25 / 1440), 'hatchling');
 });
 
 test('focus grants opening Energy only once and only for saved full minutes', () => {
@@ -427,8 +427,10 @@ test('producer discovery shows one mystery past Bio Reactor even with earlier lo
 	const { producerDiscovery } = require('@/components/pages/lair/producer-discovery');
 	const open = ['solar-panel', 'wind-turbine', 'bio-reactor'];
 	const result = producerDiscovery(PRODUCERS, id => open.includes(id), () => false);
-	assert.deepEqual(result.active.map(p => p.id), open);
-	assert.deepEqual(result.earlier.map(p => p.id), ['lunar-panel', 'crimson-thermal-plant', 'hydro-dam']);
+	assert.deepEqual(result.visible.map(p => p.id), ['solar-panel', 'lunar-panel', 'wind-turbine', 'crimson-thermal-plant', 'hydro-dam', 'bio-reactor']);
+	const unlocked = producerDiscovery(PRODUCERS, id => open.includes(id) || id === 'lunar-panel', () => false);
+	assert.deepEqual(unlocked.visible, result.visible);
+	assert.equal(unlocked.next, result.next);
 	assert.equal(result.next.id, 'energy-donation-center');
 	assert.deepEqual(result.next.unlocks, [{ metric: 'dragon-age', amount: 1 }]);
 });
@@ -437,10 +439,9 @@ test('temporary relocks preserve known buildings and the catalogue has a real en
 	const { PRODUCERS } = require('@/data/production-data');
 	const { producerDiscovery } = require('@/components/pages/lair/producer-discovery');
 	const result = producerDiscovery(PRODUCERS, id => id === 'solar-panel', id => id === 'lunar-panel');
-	assert.equal(result.earlier[0].id, 'lunar-panel');
+	assert.equal(result.visible[1].id, 'lunar-panel');
 	assert.equal(result.next.id, 'wind-turbine');
 	const complete = producerDiscovery(PRODUCERS, () => true, () => false);
 	assert.equal(complete.next, undefined);
-	assert.deepEqual(complete.earlier, []);
-	assert.deepEqual(complete.active, PRODUCERS);
+	assert.deepEqual(complete.visible, PRODUCERS);
 });

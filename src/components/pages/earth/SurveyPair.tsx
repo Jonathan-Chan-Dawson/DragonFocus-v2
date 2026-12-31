@@ -49,7 +49,10 @@ export function SurveyPair({ review, full = false }: { review: () => void; full?
 					<ShellIcon name={blocked ? 'lock' : done ? 'check' : morning ? 'sun' : 'moon'} color={color} size={17} />
 					<Text style={[styles.label, full && styles.heading, blocked && styles.locked]}>{label}</Text>
 				</View>
-				<Text style={styles.status}>{status}</Text>
+				<View style={styles.row}>
+					<Text style={styles.status}>{status}</Text>
+					{!blocked && <ShellIcon name="right" color={color} size={13} />}
+				</View>
 				{full && <Text style={[styles.streak, { color }]}>{streak} day streak</Text>}
 				</CuePressable>
 				{full && <View style={styles.info}><InfoTip title={label} effect={effect}
@@ -64,8 +67,8 @@ export function SurveyPair({ review, full = false }: { review: () => void; full?
 const styles = StyleSheet.create({
 	pair: { flexDirection: 'row', gap: space.sm },
 	stack: { gap: 10 },
-	hit: { justifyContent: 'center', paddingVertical: 12, paddingHorizontal: space.sm },
-	fullHit: { padding: 16, paddingRight: 56, gap: 3 },
+	hit: { justifyContent: 'center', minHeight: 84, gap: 4, paddingVertical: 12, paddingHorizontal: space.sm },
+	fullHit: { minHeight: 122, padding: 16, paddingRight: 56, gap: 3 },
 	large: { flex: 0, minHeight: 106 },
 	heading: { fontSize: 21 },
 	streak: { fontFamily: appFonts.medium, fontSize: 12, marginTop: 4 },
@@ -73,8 +76,8 @@ const styles = StyleSheet.create({
 	card: { flex: 1, backgroundColor: colors.canvasRaised, justifyContent: 'center',
 		borderWidth: 1, borderColor: colors.lineStrong, borderRadius: radius.small, overflow: 'hidden' },
 	row: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-	label: { fontFamily: appFonts.semibold, color: colors.ink, flexShrink: 1, fontSize: 15 },
-	status: { textShadowColor: '#090710', textShadowRadius: 4, fontFamily: appFonts.medium, fontSize: 12, color: '#E4DAEE' },
+	label: { textShadowColor: colors.canvas, textShadowRadius: 4, fontFamily: appFonts.semibold, color: colors.ink, flexShrink: 1, fontSize: 15 },
+	status: { flexShrink: 1, textShadowColor: '#090710', textShadowRadius: 4, fontFamily: appFonts.medium, fontSize: 12, color: '#E4DAEE' },
 	locked: { color: colors.muted },
 	pressed: { opacity: 0.76 },
 	progress: { position: 'absolute', bottom: 0, left: 0, right: 0, height: 2 },

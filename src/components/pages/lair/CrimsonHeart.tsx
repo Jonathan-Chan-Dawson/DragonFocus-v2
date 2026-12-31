@@ -1,3 +1,4 @@
+import { WORLD_CONSTANTS } from '@/constants/world.constants';
 import { ShellIcon } from '@/components/app-shell/ShellIcon';
 import { CuePressable } from '@/components/ui/CuePressable';
 import { InfoTip } from '@/components/ui/InfoTip';
@@ -70,7 +71,7 @@ export function CrimsonHeart() {
 				<Text style={styles.heartChargeDetail}>{heart.charge.toFixed(1)} / {maximumCharge.toFixed(1)} ticks per second</Text>
 				<ProgressBar value={heart.charge} max={maximumCharge} />
 				<LairDetails icon="timer" label="Target speeds" summary={pomodoro.toFixed(1) + '/s in Pomodoro'}>
-					<Text style={styles.heartChargeDetail}>Charge rises by 0.5 per second. At rest, excess charge falls by 5 per second.</Text>
+					<Text style={styles.heartChargeDetail}>Charge rises by 0.5 per second. At rest, excess charge falls by {WORLD_CONSTANTS.crimsonHeartDischargeRatePerSecond} per second.</Text>
 					<View style={styles.heartStatsRow}>
 						<Stat label="Idle" value={`${onApp.toFixed(1)}/s`} tone="crimson" />
 						<Stat label="Allowed app" value={`${onPhone.toFixed(1)}/s`} tone="blue" />

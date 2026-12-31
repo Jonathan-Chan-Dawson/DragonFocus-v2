@@ -1,3 +1,4 @@
+import { WORLD_CONSTANTS } from '@/constants/world.constants';
 import type { ShellIconName } from '@/components/app-shell/ShellIcon';
 
 type Chapter = {
@@ -17,7 +18,7 @@ export const TUTORIAL_CHAPTERS: readonly Chapter[] = [
 			['Focus for five minutes', 'Start a timer and save your time. Each full minute earns 10 Energy until you reach 50.'],
 			['Build a Solar Panel', 'Open Lair → Production → Producers. Spend 10 Energy on a panel. Focus again and watch its Energy per second rise.'],
 		],
-		detail: ['When does my dragon hatch?', 'At 50 lifetime Energy. Spending Energy never reverses growth. Reach Great Wyrm at Milestone 35 to name your dragon in the Nexus.'],
+		detail: ['When does my dragon hatch?', 'At 25 minutes of dragon age. Age boosts speed up growth. Name your dragon at Great Wyrm (365 days) in the Nexus.'],
 	},
 	{
 		id: 'surveys', icon: 'check', label: 'Daily surveys', title: 'Bookend your day',
@@ -76,7 +77,7 @@ export const TUTORIAL_CHAPTERS: readonly Chapter[] = [
 		steps: [
 			['Give it five seconds', 'The Heart takes a moment to respond. It then gains 0.5 charge per second toward its target.'],
 			['Watch the pulse', 'At 20 charge your buildings run 20 ticks each second. At zero they rest.'],
-			['Take a break', 'During the first five minutes of a break, the target is half charge. Idle charge drops by 5 per second above its target.'],
+			['Take a break', 'During the first five minutes of a break, the target is half charge. Idle charge drops by ' + WORLD_CONSTANTS.crimsonHeartDischargeRatePerSecond + ' per second above its target.'],
 		],
 		detail: ['Why is production paused?', 'Check Fury and your game mode. An angry dragon, a blocked activity or Lock-In can stop Energy even with a charged Heart.'],
 	},

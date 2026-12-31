@@ -25,7 +25,7 @@ import { AppState, BackHandler, Keyboard, KeyboardAvoidingView, Platform, Scroll
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { QuickMood } from './QuickMood';
 import { CompletedGoals, SurveyGoals } from './SurveyGoals';
-import { submitSurvey, surveySteps } from './quick-actions';
+import { submitSurvey, surveyStepAction, surveySteps } from './quick-actions';
 
 const { colors, radius, space } = dragonTheme;
 const closeSurvey = () => router.canGoBack() ? router.back() : router.replace('/(_tabs)/earth?tab=command');
@@ -123,7 +123,10 @@ function SurveyForm({ kind }: { kind: SurveyKind }) {
 	const last = index === steps.length - 1;
 	const guided = preferences.layout === 'guided';
 	const reviewing = questions.includes('review-goals') || (!preferences.enabledQuestions['review-goals'] && first);
-	const title = guided && questions.includes('mood') ? 'Your mood'
+	const accent = morning ? colors.gold : '#D7BAFF';
+	const stepAction = surveyStepAction(questions, { mood, reflection, priority, newTask, goalsAdded, completed, undoIds, carry });
+	const title = !questions.some(id => id !== 'advice') ? morning ? 'Start your day' : 'Close your day'
+		: guided && questions.includes('mood') ? 'Your mood'
 		: guided && questions.includes('journal') ? 'Leave a note'
 		: guided && questions.some(id => id === 'create-habit' || id === 'create-task' || id === 'review-goals')
 			? morning ? 'Plan your day' : 'Review your goals'
@@ -156,6 +159,9 @@ function SurveyForm({ kind }: { kind: SurveyKind }) {
 	const count = finished.length + completed.length + pending.filter(goal => !undoIds.includes(goal.id) && goal.completedAt && localDay(new Date(goal.completedAt)) === day).length;
 	const collect = !morning && !lockedIn && (completed.length > 0 || goals.pendingHarvestIds.some(id => !undoIds.includes(id)));
 	const newPriority = !!newTask.trim() && prioritizeNewTask;
+	const promptHint = questions.includes('create-task') || (questions.includes('review-goals') && choices.length)
+		? initialPriority && initialPriority === activeSession.suggestedGoalId && !previous ? 'Continue yesterday’s task or choose another.' : 'Choose a priority or leave it open.'
+		: 'All answers are optional.';
 	const label = morning ? previous ? 'Save changes' : 'Check in' : collect ? 'Check out & collect' : 'Check out';
 	const save = (focus = false) => {
 		if (saving.current) return;
@@ -206,21 +212,19 @@ function SurveyForm({ kind }: { kind: SurveyKind }) {
 			</CuePressable>
 		</View>
 		<ScrollView key={index} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
-			<View style={[styles.intro, compact && styles.compactIntro]}>
+			<View style={[styles.intro, scenery && styles.landscape, compact && styles.compactIntro]}>
 				{scenery && <SurveyArtwork morning={morning} />}
 				<View style={[styles.date, scenery && styles.copy]}>
-					<ShellIcon name={morning ? 'sun' : 'moon'} color={colors.gold} size={19} />
-					<Text style={styles.dateText}>{now.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })}</Text>
+					<ShellIcon name={morning ? 'sun' : 'moon'} color={accent} size={19} />
+					<Text style={[styles.dateText, { color: accent }]}>{now.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })}</Text>
 				</View>
 				<Text accessibilityRole="header" style={[styles.title, scenery && styles.copy, compact && styles.compactTitle]}>{title}</Text>
-				<Text style={[uiStyles.muted, scenery && styles.caption]}>{morning
-					? questions.includes('create-task') || (questions.includes('review-goals') && choices.length)
-						? initialPriority && initialPriority === activeSession.suggestedGoalId && !previous ? 'Carry on from yesterday or choose a new priority.' : 'Pick one task or start with open focus.' : 'Every answer is optional.'
-					: focusTime(seconds) + ' focused  ·  ' + count + (count === 1 ? ' goal done' : ' goals done') + '  ·  All answers optional'}</Text>
+				<Text style={[uiStyles.muted, scenery && styles.caption]}>{morning ? promptHint
+					: focusTime(seconds) + ' focused  ·  ' + count + (count === 1 ? ' goal done' : ' goals done')}</Text>
 				{steps.length > 1 && <View style={styles.track} accessibilityRole="progressbar" accessibilityLabel={`Survey progress, step ${index + 1} of ${steps.length}`}
 					accessibilityValue={{ min: 0, now: index + 1, max: steps.length }}>
-					<Text style={styles.step}>Step {index + 1} of {steps.length}</Text>
-					{steps.map((step, i) => <View key={stepAnchor(step)} style={[styles.segment, i <= index && styles.lit]} />)}
+					<Text style={[styles.step, { color: accent }]}>Step {index + 1} of {steps.length}</Text>
+					{steps.map((step, i) => <View key={stepAnchor(step)} style={[styles.segment, i <= index && { backgroundColor: accent }]} />)}
 				</View>}
 			</View>
 			{morning && first && suggested?.type === 'task' && suggested.nextFocusNote && <View style={styles.note}>
@@ -293,7 +297,10 @@ function SurveyForm({ kind }: { kind: SurveyKind }) {
 			{last && preferences.quotePosition === 'end' && quoteList}
 		</ScrollView>
 		<View style={styles.footer}>
-			{dirty && <Text style={styles.collect}>Close to keep your draft until midnight.</Text>}
+			{!error && last && !morning && !previous && <Text style={styles.collect}>Checking out skips today’s check-in.</Text>}
+			{!error && !last && dirty && <Text style={styles.collect}>Close to keep your draft until midnight.</Text>}
+			{!error && last && guided && steps.length > 1 && stepAction === 'Skip' && !collect &&
+				<Text style={styles.collect}>You can finish without answering this step.</Text>}
 			{last && morning && available && !lockedIn && (newPriority || priority) && <ActionButton tone="secondary" icon="play"
 				label={'Save & focus · ' + minutes + ' min'} onPress={() => save(true)} />}
 			{!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
@@ -301,8 +308,8 @@ function SurveyForm({ kind }: { kind: SurveyKind }) {
 			<View style={uiStyles.row}>
 				{previousStep && <ActionButton label="Back" tone="quiet" icon="left" onPress={() => changeStep(previousStep)} />}
 				<View style={styles.primary}>
-					{last ? <ActionButton label={label} cue="select" onPress={() => save()} />
-						: <ActionButton label="Next" onPress={() => changeStep(stepAnchor(steps[index + 1]))} />}
+					{last ? <ActionButton icon="check" label={label} cue="select" onPress={() => save()} />
+						: <ActionButton label={stepAction} icon="right" onPress={() => changeStep(stepAnchor(steps[index + 1]))} />}
 				</View>
 			</View>
 		</View>
@@ -325,9 +332,10 @@ const styles = StyleSheet.create({
 	action: { color: colors.gold, fontFamily: appFonts.medium, fontSize: 13 },
 	content: { paddingHorizontal: space.lg, paddingBottom: space.xl, gap: space.lg },
 	intro: { overflow: 'hidden', backgroundColor: colors.canvasRaised, gap: space.xs, marginHorizontal: -space.lg, padding: space.lg },
+	landscape: { minHeight: 158, justifyContent: 'flex-end' },
 	compactIntro: { paddingVertical: space.md },
 	compactTitle: { width: '76%', fontSize: 22, textShadowRadius: 4, textShadowColor: colors.canvas },
-	copy: { width: '66%' },
+	copy: { width: '84%', textShadowRadius: 5, textShadowColor: colors.canvas },
 	caption: { marginTop: space.sm, color: colors.ink, textShadowColor: '#090710', textShadowRadius: 4 },
 	date: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
 	dateText: { flex: 1, color: colors.gold, fontFamily: appFonts.semibold, fontSize: 13 },
@@ -335,7 +343,6 @@ const styles = StyleSheet.create({
 	step: { color: colors.gold, fontFamily: appFonts.semibold, fontSize: 12 },
 	track: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginTop: space.xs },
 	segment: { flex: 1, height: 4, backgroundColor: colors.lineStrong, borderRadius: radius.pill },
-	lit: { backgroundColor: colors.gold },
 	primary: { flex: 1 },
 	group: { gap: space.sm },
 	heading: { fontFamily: appFonts.semibold, fontSize: 16, color: colors.ink },

@@ -1,14 +1,14 @@
-import { CuePressable } from '@/components/ui/CuePressable';
-import { ActionButton, uiStyles } from '@/components/ui/DragonUI';
+import { CenteredDialog } from '@/components/ui/CenteredDialog';
+import { ActionButton } from '@/components/ui/DragonUI';
 import { appFonts, dragonTheme } from '@/constants/dragon-theme';
 import { useWorldStore } from '@/store/store-world/_useWorldStore';
 import type { ResourceAmounts } from '@/types/resources.types';
 import { formatDecimal } from '@/utils/decimal';
 import type Decimal from 'break_infinity.js';
 import { useState } from 'react';
-import { Modal, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
-const { colors, radius, space } = dragonTheme;
+const { colors, space } = dragonTheme;
 
 const resourceNames: Record<string, string> = {
 	energy: 'Energy',
@@ -48,16 +48,10 @@ export function LairPurchaseButton({ label, itemName, compact = false, disabled 
 	return (
 		<>
 			<ActionButton accessibilityLabel={itemName ? label + ', ' + itemName : label} cue="purchase" compact={compact} label={label} disabled={disabled} onDisabledPress={() => setVisible(true)} onPress={onPress} />
-			{visible && <Modal transparent animationType="fade" onRequestClose={() => setVisible(false)}>
-				<CuePressable style={styles.scrim} onPress={() => setVisible(false)}>
-					<CuePressable cue={false} style={styles.dialog} onPress={event => event.stopPropagation()}>
-						<Text style={styles.title}>{disabled ? 'Cannot purchase yet' : 'Ready to purchase'}</Text>
-						<Text style={uiStyles.muted}>{itemName || 'Purchase requirements'}</Text>
-						<Requirements costs={costs} missing={missing} disabled={disabled} />
-						<ActionButton compact label="Close" onPress={() => setVisible(false)} />
-					</CuePressable>
-				</CuePressable>
-			</Modal>}
+			{visible && <CenteredDialog title={disabled ? 'Cannot purchase yet' : 'Ready to purchase'}
+				detail={itemName || 'Purchase requirements'} icon="lock" onClose={() => setVisible(false)} maxWidth={440}>
+				<Requirements costs={costs} missing={missing} disabled={disabled} />
+			</CenteredDialog>}
 		</>
 	);
 }
@@ -73,9 +67,6 @@ function Requirements({ costs, missing, disabled }: Pick<PurchaseButtonProps, 'c
 }
 
 const styles = StyleSheet.create({
-	scrim: { flex: 1, backgroundColor: '#050308E8', justifyContent: 'center', padding: space.lg },
-	dialog: { backgroundColor: colors.canvasRaised, borderColor: colors.lineStrong, borderWidth: 1, borderRadius: radius.large, width: '100%', maxWidth: 440, alignSelf: 'center', padding: space.lg, gap: space.md },
-	title: { color: colors.ink, fontFamily: appFonts.bold, fontSize: 19 },
 	requirements: { gap: space.xs },
 	requirement: { color: colors.gold, fontFamily: appFonts.semibold, fontSize: 13, lineHeight: 19 },
 });

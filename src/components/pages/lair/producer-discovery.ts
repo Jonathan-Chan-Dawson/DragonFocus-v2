@@ -4,15 +4,13 @@ import type { ProductionItem } from '@/types/production.types';
 export function producerDiscovery<T extends Pick<ProductionItem, 'id'>>(
 	items: readonly T[], available: (id: string) => boolean, known: (id: string) => boolean,
 ) {
-	const active: T[] = [];
-	const locked: T[] = [];
 	let lastSeen = -1;
-	items.forEach((item, index) => {
-		const open = available(item.id);
-		if (open || known(item.id)) lastSeen = index;
-		(open ? active : locked).push(item);
-	});
-	const next = items[lastSeen + 1];
-	const earlier = locked.slice(0, lastSeen + 1 - active.length);
-	return { active, earlier, next };
+	for (let index = items.length - 1; index >= 0; index--) {
+		const id = items[index].id;
+		if (available(id) || known(id)) {
+			lastSeen = index;
+			break;
+		}
+	}
+	return { visible: items.slice(0, lastSeen + 1), next: items[lastSeen + 1] };
 }

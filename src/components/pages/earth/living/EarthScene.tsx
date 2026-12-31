@@ -3,7 +3,8 @@ import { ResourceTotal } from '@/components/ui/TapReward';
 import { useEffect, useState } from 'react';
 import { Platform, StyleSheet, Text, View } from 'react-native';
 import { ShellIcon } from '@/components/app-shell/ShellIcon';
-import { Scenery, useMinimalArtwork } from '@/components/ui/Scenery';
+import { useMinimalArtwork } from '@/components/ui/Scenery';
+import { Image } from 'expo-image';
 import { appFonts, dragonTheme } from '@/constants/dragon-theme';
 import { useAppStore } from '@/store/useAppStore';
 import { useProductivityStore } from '@/store/store-productivity/_useProductivityStore';
@@ -31,9 +32,13 @@ function useDaylight() {
 
 export function EarthScene({ children }: PropsWithChildren) {
 	const minimal = useMinimalArtwork();
+	const scenery = useAppStore(state => state.showScenery);
 	const sky = useDaylight();
 	return <View style={styles.scene}>
-		{!minimal && <><Scenery sky={sky} /><View pointerEvents="none" style={styles.tint} /></>}
+		{scenery && !minimal && <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+			<Image accessible={false} source={require('@/assets/images/world/orbit.png')} contentFit="cover" style={StyleSheet.absoluteFill} />
+			<View style={[styles.tint, sky === 'dawn' && styles.dawn, sky === 'night' && styles.night]} />
+		</View>}
 		{children}
 	</View>;
 }
@@ -48,6 +53,10 @@ export function EarthOrbit({ unlocked, size, lockedIn }: { unlocked: boolean; si
 		: lights.filter(light => count >= light.at).length + ' / ' + lights.length + ' landmarks lit';
 	if (minimal && lockedIn) return null;
 	return <View style={styles.stage}>
+		<View style={styles.identity}>
+			<ShellIcon name="earth" size={19} color={colors.blue} />
+			<Text accessibilityRole="header" style={styles.title}>Earth</Text>
+		</View>
 		{!lockedIn && <ResourceTotal resource="population" />}
 		<View style={styles.orbit}>
 			{!minimal && <>
@@ -66,11 +75,18 @@ export function EarthOrbit({ unlocked, size, lockedIn }: { unlocked: boolean; si
 		</View>}
 	</View>;
 }
-const shade = 'linear-gradient(180deg, #09070DBB 0%, #09070D10 25%, #09070D25 45%, #120B1BF0 78%, #120B1BFF 100%)';
+const tint = (color: string) => {
+	const shade = `linear-gradient(180deg, #09070D70 0%, #09070D00 25%, ${color} 56%, #120B1B99 100%)`;
+	return Platform.OS === 'web' ? { backgroundImage: shade } : { experimental_backgroundImage: shade };
+};
 const styles = StyleSheet.create({
 	scene: { backgroundColor: colors.canvasRaised, overflow: 'hidden', borderRadius: radius.medium, borderWidth: 1, borderColor: colors.line },
 	stage: { alignItems: 'center', justifyContent: 'center', gap: 12, paddingTop: 16, paddingBottom: 8 },
-	tint: { ...StyleSheet.absoluteFill, ...(Platform.OS === 'web' ? { backgroundImage: shade } : { experimental_backgroundImage: shade }) },
+	tint: { ...StyleSheet.absoluteFill, ...tint('#377ADB12') },
+	dawn: tint('#F672502D'),
+	night: tint('#4823A01F'),
+	identity: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+	title: { color: colors.ink, fontFamily: appFonts.display, fontSize: 27 },
 	orbit: { alignItems: 'center', justifyContent: 'center' },
 	ring: { position: 'absolute', borderRadius: 999, borderWidth: 1, borderColor: '#FFE6AF8C' },
 	faint: { borderColor: '#FFDE9A40' },

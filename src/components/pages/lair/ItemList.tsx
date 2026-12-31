@@ -1,11 +1,9 @@
 import { producerActivity } from './producer-activity';
 import { producerPatrons, specialInterval } from '@/data/calculations/producer-bonuses';
 import { producerDiscovery } from './producer-discovery';
-import { ShellIcon } from '@/components/app-shell/ShellIcon';
 import { ItemIcon } from './icons/ItemIcon';
 import { itemDetails, itemEffect } from './item-help';
 import { InfoTip } from '@/components/ui/InfoTip';
-import { CuePressable } from '@/components/ui/CuePressable';
 import { LairPurchaseButton, formatPurchaseCosts } from './LairPurchaseButton';
 import { styles } from './lair.styles';
 import { ActionButton, Card, ProgressBar, uiStyles } from '@/components/ui/DragonUI';
@@ -23,7 +21,7 @@ import type { ProductionItem, UnlockRequirement } from '@/types/production.types
 import type { ResourceAmounts } from '@/types/resources.types';
 import { decimal, formatDecimal } from '@/utils/decimal';
 import { useIsFocused } from 'expo-router';
-import { memo, useMemo, useState } from 'react';
+import { memo, useMemo } from 'react';
 import { Text, View } from 'react-native';
 import { useProductivityStore } from '@/store/store-productivity/_useProductivityStore';
 import { useShallow } from 'zustand/react/shallow';
@@ -64,17 +62,16 @@ export const ItemList = memo(function ItemList({ items, quantity = 1, revealSequ
 	// Watch unlock transitions, not every change to age, earned resources or population.
 	useProductionStore(useShallow(state => items.map(item => state.isItemUnlocked(item.id))));
 	const worldGates = useMemo(() => items.filter(item => item.unlocks?.some(({ metric }) =>
-		metric === 'population' || metric === 'resource-earned' || metric === 'resource-amount')), [items]);
+		metric === 'dragon-age' || metric === 'population' || metric === 'resource-earned' || metric === 'resource-amount')), [items]);
 	useWorldStore(useShallow(() => focused ? worldGates.map(item => store.isItemUnlocked(item.id)) : []));
 	// Producer shares respond to live resources. Static rows and other shops stay independent.
 	useWorldStore(state => focused && producers ? state.resourceStore.resources : undefined);
 	useProductivityStore(state => focused && producers ? state.pomodoro : undefined);
-	const [showEarlier, setShowEarlier] = useState(false);
 	const known = (id: string) => (store.levels[id] ?? 0) > 0 || store.unlockedItemIds.includes(id);
 	const contributions = items[0]?.kind === 'producer' || items[0]?.kind === 'amplifier' ? fleetContributions(currentAppActivity()) : undefined;
 	const discovery = items[0]?.kind === 'producer' ? producerDiscovery(items, store.isItemUnlocked, known) : undefined;
 	const firstLockedIndex = discovery ? -1 : items.findIndex(item => !store.isItemUnlocked(item.id));
-	const visibleItems = discovery ? discovery.active : revealSequentially
+	const visibleItems = discovery ? discovery.visible : revealSequentially
 		? items.filter((_, index) => index === 0 || (store.levels[items[index - 1]!.id] ?? 0) > 0)
 		: items.filter((item, index) => store.isItemUnlocked(item.id) || index === firstLockedIndex);
 	const blueprint = (item: ProductionItem, next = false) => (
@@ -83,7 +80,7 @@ export const ItemList = memo(function ItemList({ items, quantity = 1, revealSequ
 	return (
 		<View style={styles.itemList}>
 			{visibleItems.map(item => {
-				if (!discovery && !store.isItemUnlocked(item.id)) return blueprint(item);
+				if (!store.isItemUnlocked(item.id)) return blueprint(item);
 				const contribution = (item.kind === 'producer' ? contributions?.producers : contributions?.amplifiers)?.[item.id];
 				const activity = item.kind === 'producer' && 'baseProduction' in item ? producerActivity(item, store.levels[item.id + '-special-upgrade'] ?? 0) : undefined;
 				return <ItemRow key={item.id} item={item} quantity={quantity} store={store} reverseItemLayout={reverseItemLayout}
@@ -92,14 +89,6 @@ export const ItemList = memo(function ItemList({ items, quantity = 1, revealSequ
 					share={contribution && formatShare(contribution.percent)} purchaseItem={purchaseItem} />;
 			})}
 			{discovery?.next && blueprint(discovery.next, true)}
-			{!!discovery?.earlier.length && <>
-				<CuePressable accessibilityRole="button" accessibilityState={{ expanded: showEarlier }} onPress={() => setShowEarlier(!showEarlier)} style={styles.earlier}>
-					<ShellIcon name="lock" size={16} color={colors.muted} />
-					<Text style={styles.blueprintRequirementLabel}>Earlier blueprints ({discovery.earlier.length})</Text>
-					<ShellIcon name={showEarlier ? 'up' : 'down'} size={16} color={colors.muted} />
-				</CuePressable>
-				{showEarlier && discovery.earlier.map(item => blueprint(item))}
-			</>}
 		</View>
 	);
 });

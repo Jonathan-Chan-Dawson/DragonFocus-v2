@@ -11,7 +11,7 @@ import type { SpecialRewardNotification } from '@/store/store-productivity/creat
 import { useSegments } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useEffect, useState, useSyncExternalStore } from 'react';
-import { AppState, Modal, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { AppState, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { formatDecimal, setDefaultDecimalFormat } from '@/utils/decimal';
 import { declassifiedLogs } from '@/data/world-data/government-logs';
 import { ReportText } from '@/components/pages/archives/ReportText';
@@ -147,7 +147,7 @@ export function AppManagers() {
 	const lifecycleCopy = lifecyclePhase === 'spawn' ? {
 		eyebrow: 'RIVERSIDE  /  NIGHT WATCH',
 		title: 'A spark in the shell',
-		body: 'Tap the egg or focus to hatch it at 50 lifetime Energy.',
+		body: 'The egg hatches at 25 minutes of dragon age. Tap to gather Energy.',
 		button: 'Begin together',
 	} : lifecyclePhase === 'bury' && dragon ? {
 		eyebrow: 'DRAGON FALLEN',
@@ -186,6 +186,7 @@ export function AppManagers() {
 			</Modal>
 			<Modal visible={unlockStoresHydrated && !lockedIn && !focusing && !lifecycleCopy && Boolean(log)} transparent animationType="fade" onRequestClose={closeReport}>
 				<ScrollView contentContainerStyle={[managerStyles.scrim, { flex: undefined, flexGrow: 1 }]}>
+					<Pressable accessible={false} style={StyleSheet.absoluteFill} onPress={closeReport} />
 					<View style={managerStyles.card}>
 						<View style={managerStyles.reportHeader}>
 							<Text style={[managerStyles.eyebrow, { flex: 1 }]}>{log?.milestone ? 'MILESTONE ' + milestoneLabel(log.milestone) + ' REACHED' : 'MINISTRY BRIEFING'}</Text>
@@ -207,6 +208,7 @@ export function AppManagers() {
 			)}
 			<Modal visible={showSpecialReward && !surveyKind} transparent animationType="fade" onRequestClose={() => useProductivityStore.getState().goals.dismissSpecialRewardNotification()}>
 				<View style={managerStyles.scrim}>
+					<Pressable accessible={false} style={StyleSheet.absoluteFill} onPress={() => useProductivityStore.getState().goals.dismissSpecialRewardNotification()} />
 					<View style={managerStyles.card}>
 						<Text style={managerStyles.eyebrow}>SPECIAL REWARD HARVESTED</Text>
 						<Text style={managerStyles.title}>{specialReward?.title}</Text>
@@ -218,6 +220,7 @@ export function AppManagers() {
 			</Modal>
 			<Modal visible={unlockStoresHydrated && !lockedIn && !focusing && !lifecycleCopy && !specialReward && Boolean(harvestReward) && !log} transparent animationType="fade" onRequestClose={() => useProductivityStore.getState().goals.dismissHarvestRewardNotification()}>
 				<View style={managerStyles.scrim}>
+					<Pressable accessible={false} style={StyleSheet.absoluteFill} onPress={() => useProductivityStore.getState().goals.dismissHarvestRewardNotification()} />
 					<View style={managerStyles.card}>
 						<Text style={managerStyles.eyebrow}>GOAL REWARDS HARVESTED</Text>
 						<Text style={managerStyles.title}>{harvestReward?.title}</Text>

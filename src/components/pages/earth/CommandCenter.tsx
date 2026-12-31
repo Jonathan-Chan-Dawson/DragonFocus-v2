@@ -1,3 +1,4 @@
+import { MilestonePreview } from '@/components/pages/lair/MilestonePreview';
 import { ShellIcon } from '@/components/app-shell/ShellIcon';
 import { CuePressable } from '@/components/ui/CuePressable';
 import { ActionButton, uiStyles } from '@/components/ui/DragonUI';
@@ -34,7 +35,7 @@ export function CommandCenter({ open, plan, milestone, showReview }: Props) {
 	const timer = useProductivityStore(state => state.pomodoro);
 	const pending = useProductivityStore(state => lockedIn ? state.goals.completed.filter(goal => goal.type !== 'special-habit').length : state.goals.pendingHarvestIds.length);
 	const seconds = timer.dailyFocusDate === localDay(new Date()) ? timer.dailyFocusedSeconds : 0;
-	const size = Math.round(Math.min(width - 92, Math.max(140, Math.min(264, height * .265))));
+	const size = Math.round(Math.max(72, Math.min(width - 64, Math.max(140, Math.min(286, height * .29)))));
 	const running = timer.status !== 'idle';
 	const { primary, minutes } = plan;
 	const focus = () => {
@@ -49,6 +50,7 @@ export function CommandCenter({ open, plan, milestone, showReview }: Props) {
 	return <>
 		<EarthScene>
 			<EarthOrbit unlocked={world} size={size} lockedIn={lockedIn} />
+			{!lockedIn && <View style={styles.progress}><MilestonePreview milestone={milestone} /></View>}
 			<View style={styles.deck}>
 				<SurveyPair review={() => setOverview(true)} />
 				{!running && <View style={[styles.launch, width < 460 && styles.stack]}>
@@ -74,6 +76,7 @@ export function CommandCenter({ open, plan, milestone, showReview }: Props) {
 }
 
 const styles = StyleSheet.create({
+	progress: { paddingHorizontal: space.md, paddingVertical: space.sm },
 	deck: { backgroundColor: '#120B1BE6', padding: space.md, gap: space.sm },
 	launch: { flexDirection: 'row', alignItems: 'center', gap: space.md },
 	stack: { flexDirection: 'column', alignItems: 'stretch', gap: 4 },

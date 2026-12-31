@@ -1,3 +1,4 @@
+import { formatDragonAge } from '@/data/world-data/dragon-growth';
 import { focusTime } from '@/components/pages/earth/living/week';
 import { useStatsStore } from '@/store/useStatsStore';
 import { CuePressable } from '@/components/ui/CuePressable';
@@ -130,7 +131,7 @@ function PopulationPanel() {
 function WorldPanel() {
 	const { fury, ageDays, angerShields, getFuryBand } = useWorldStore(useShallow(state => ({
 		fury: formatFury(state.resourceStore.resources.fury.toNumber()),
-		ageDays: state.resourceStore.dragon.ageDays.toFixed(1),
+		ageDays: state.resourceStore.dragon.ageDays < 1 / 1440 ? '<1m' : formatDragonAge(state.resourceStore.dragon.ageDays).split(' ')[0],
 		angerShields: state.dragonStore.angerShields, getFuryBand: state.dragonStore.getFuryBand,
 	})));
 	const goals = useProductivityStore(state => state.goals);
@@ -162,7 +163,7 @@ function WorldPanel() {
 		...(milestone >= 0.5 ? [
 			{ id: 'streak', label: 'Streak', value: `${surveys.checkInStreak} · ${surveys.checkOutStreak}`, icon: 'loop', color: colors.gold, description: `Survey streaks: ${surveys.checkInStreak} check-in and ${surveys.checkOutStreak} check-out. Complete the daily survey cycle to keep both streaks moving.` },
 		] as const : []),
-		{ id: 'important', label: 'Age', value: `${ageDays}d`, icon: 'info', color: colors.violet, description: `Current activity: ${activityLabel(activity)}. Stored offline time: ${durationLabel(offlineSeconds)}. ${pendingGoals} completed goal${pendingGoals === 1 ? '' : 's'} waiting to be harvested.` },
+		{ id: 'important', label: 'Age', value: ageDays, icon: 'info', color: colors.violet, description: `Dragon age determines growth. Current activity: ${activityLabel(activity)}. Stored offline time: ${durationLabel(offlineSeconds)}. ${pendingGoals} completed goal${pendingGoals === 1 ? '' : 's'} waiting to be harvested.` },
 	]} />;
 }
 

@@ -27,7 +27,7 @@ export function GeneralSettings({ group }: { group: 'appearance' | 'audio' | 'de
 				</View>
 				<SettingSlider label="Brightness" value={(app.brightness - 0.5) / 0.7} onChange={value => app.setBrightness(0.5 + value * 0.7)} />
 				<ToggleRow label="Painted scenery" detail="Show landscapes on Earth, in the Lair and behind the timer." value={app.showScenery} onChange={app.setShowScenery} />
-				{app.showScenery && <ToggleRow label="Follow local time on Earth" detail="See sunrise in the morning and the Observatory at night." value={app.followDaylight} onChange={app.setFollowDaylight} />}
+				{app.showScenery && <ToggleRow label="Follow local time on Earth" detail="Warm starlight at dawn, violet skies at night." value={app.followDaylight} onChange={app.setFollowDaylight} />}
 				<Text style={styles.fieldLabel}>Landscape</Text>
 				<View style={styles.choices}>{(['nexus', 'ember', 'void'] as const).map(background => <Chip key={background} label={background === "nexus" ? "Cavern" : background === "ember" ? "Ember" : "Moonrise"} selected={app.backgroundStyle === background} onPress={() => app.setBackgroundStyle(background)} />)}</View>
 				<Text style={styles.fieldLabel}>Dragon cosmetic</Text>

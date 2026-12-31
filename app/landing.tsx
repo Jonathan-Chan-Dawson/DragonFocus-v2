@@ -24,7 +24,7 @@ export default function LandingRoute() {
 				<Animated.View entering={reduced ? undefined : FadeInDown.duration(280)} style={[styles.content, wide && { flex: 1, padding: 36 }]}>
 					<Text style={styles.kicker}>RIVERSIDE POWER STATION</Text>
 					<Text accessibilityRole="header" style={styles.title}>Dragon Focus</Text>
-					<Text style={styles.copy}>An egg stirs beneath Riverside. Tap or focus to hatch it.</Text>
+					<Text style={styles.copy}>An egg stirs beneath Riverside. Tap to gather Energy while it grows.</Text>
 					<ActionButton icon="lair" label="Enter Lair" onPress={enter} />
 					<Text style={[uiStyles.muted, { textAlign: 'center' }]}>Progress saves on this device.</Text>
 				</Animated.View>

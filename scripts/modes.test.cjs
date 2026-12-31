@@ -65,7 +65,7 @@ for (const [mode, scale] of Object.entries({ easy: 1, medium: 2, hard: 4, 'hard-
 		select(mode);
 		const paused = mode === 'invincible';
 		assert.equal(special().crimsonHeart.getTargetCharge('pomodoro'), 100 * scale);
-		assert.equal(special().crimsonHeart.getDischargeRate('idle'), 5);
+		assert.equal(special().crimsonHeart.getDischargeRate('idle'), 2);
 		online().tickWorld(3600);
 		assert.ok(wallet().dragon.maxFury.eq(300 * (paused ? 1 : scale)));
 		assert.ok(Math.abs(wallet().dragon.fury.toNumber() - (paused ? 0 : scale)) < 1e-10);

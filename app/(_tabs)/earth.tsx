@@ -35,7 +35,7 @@ function EarthContent({ tab, pillar, surveys }: { surveys: boolean; tab?: EarthD
 		actionWarning: item.id === 'active' && !lockIn && pending > 0,
 	}));
 	return <DragonAppScreen title={lockIn ? 'Focus' : 'Earth'} panel={section === 'active' ? 'goals' : section === 'command' ? 'population' : 'focus'}
-		navigation={<TabStrip tabs={tabs} value={section} onChange={open} milestone={milestone} />}
+		sceneMilestone={section === 'command'} navigation={<TabStrip tabs={tabs} value={section} onChange={open} milestone={milestone} />}
 		scrollProps={{ automaticallyAdjustKeyboardInsets: true }}>
 		{section === 'command' && <CommandCenter plan={plan} open={open} milestone={milestone} showReview={tab === 'surveys'} />}
 		{section === 'active' && <GoalBoard key={String(lockIn) + surveys} surveys={surveys} completed={tab === 'finished'} onReview={() => open(tab === 'finished' ? 'active' : 'finished')} />}

@@ -46,6 +46,24 @@ export function surveySteps(kind: SurveyKind, preferences: SurveyPreferencesStor
 	return steps;
 }
 
+// A blank prompt can always be passed. Only the final button submits the day.
+export function surveyStepAction(questions: SurveyQuestionId[], answers: {
+	mood: string; reflection: string; newTask: string; priority?: string; goalsAdded: number;
+	completed: string[]; undoIds: string[]; carry?: string;
+}) {
+	const answered = questions.some(question => {
+		switch (question) {
+			case 'mood': return answers.mood;
+			case 'journal': return answers.reflection.trim();
+			case 'create-task': return answers.newTask.trim() || answers.goalsAdded;
+			case 'create-habit': return answers.goalsAdded;
+			case 'review-goals': return answers.priority || answers.completed.length || answers.undoIds.length || answers.carry;
+			default: return false;
+		}
+	});
+	return answered ? 'Next' : 'Skip';
+}
+
 interface SurveyDraft {
 	kind: SurveyKind;
 	sessionId: string;

@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 require('./test-runtime.cjs');
 
 const { appStoreSlices: stores, useAppStore } = require('@/store/useAppStore');
-const { submitSurvey, surveyQuestions, surveySteps } = require('@/components/features/surveys/quick-actions');
+const { submitSurvey, surveyQuestions, surveySteps, surveyStepAction } = require('@/components/features/surveys/quick-actions');
 const { migrateSurveyPreferences } = require('@/store/store-productivity/createSurveyPreferencesSlice');
 const surveys = () => stores.productivity.getState().surveys;
 const goals = () => stores.productivity.getState().goals;
@@ -21,6 +21,22 @@ function selectMode(mode) {
 	wallet().addResource('energy', 100_000);
 	assert.ok(stores.world.getState().optionsStore.setGameMode(mode));
 }
+
+test('Skip follows the visible prompt, including reordered questions and unselected answers', () => {
+	const empty = { mood: '', reflection: '  ', newTask: '', goalsAdded: 0, completed: [], undoIds: [] };
+	const action = (questions, values = {}) => surveyStepAction(questions, { ...empty, ...values });
+	assert.equal(action(['advice', 'mood'], { newTask: 'Read' }), 'Skip');
+	assert.equal(action(['mood'], { mood: 'Calm' }), 'Next');
+	assert.equal(action(['journal'], { mood: 'Calm' }), 'Skip');
+	assert.equal(action(['journal'], { reflection: 'Great day' }), 'Next');
+	assert.equal(action(['create-task', 'review-goals'], { newTask: '  ' }), 'Skip');
+	assert.equal(action(['create-task', 'review-goals'], { newTask: 'Read' }), 'Next');
+	assert.equal(action(['create-habit'], { goalsAdded: 1 }), 'Next');
+	for (const values of [{ priority: 'a' }, { completed: ['b'] }, { undoIds: ['c'] }, { carry: 'd' }]) {
+		assert.equal(action(['review-goals'], values), 'Next');
+		assert.equal(action(['mood'], values), 'Skip');
+	}
+});
 
 test('a check-in needs no mood, note or task', () => {
 	assert.equal(submit('check-in'), undefined);

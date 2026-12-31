@@ -7,7 +7,6 @@ const { colors, radius, space } = dragonTheme;
 export const styles = StyleSheet.create({
 	itemList: { gap: space.sm },
 	itemCard: { padding: space.md, borderRadius: 18 },
-	earlier: { minHeight: 48, flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.md, gap: space.sm },
 	lockedLabel: { color: colors.muted, fontFamily: appFonts.bold, fontSize: 10, letterSpacing: 1 },
 	lockedName: { color: '#D1C6DB', fontFamily: appFonts.semibold, fontSize: 15 },
 	blueprintCard: { padding: space.md, gap: space.sm, borderRadius: 18, backgroundColor: '#14101C', borderColor: '#393046' },

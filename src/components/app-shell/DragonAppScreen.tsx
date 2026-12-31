@@ -1,6 +1,7 @@
 import { hasSaveError, watchSaveErrors } from '@/store/persistence';
 import { focusTime } from '@/components/pages/earth/living/week';
 import { localDay } from '@/store/store-productivity/focus-history';
+import { CenteredDialog } from '@/components/ui/CenteredDialog';
 import { CuePressable } from '@/components/ui/CuePressable';
 import { ShellIcon, type ShellIconName } from './ShellIcon';
 import { formatDecimal } from '@/utils/decimal';
@@ -17,7 +18,7 @@ import { router, useIsFocused, useLocalSearchParams, useRoute, useScrollToTop } 
 import type { PropsWithChildren } from 'react';
 import { setTestSpeed, useTestClock } from '@/store/store-development/test-clock';
 import { settleProgress } from '@/store/progress-clock';
-import { Modal, ScrollView, StyleSheet, Text, View, useWindowDimensions, type ScrollViewProps } from 'react-native';
+import { ScrollView, StyleSheet, Text, View, useWindowDimensions, type ScrollViewProps } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { FadeInDown, cancelAnimation, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
 import { Activity, createContext, useContext, useEffect, useRef, useSyncExternalStore, useState } from 'react';
@@ -27,17 +28,18 @@ const AnimatedSafeAreaView = Animated.createAnimatedComponent(SafeAreaView);
 const BACKGROUNDS = { nexus: colors.canvas, ember: '#1C0C0D', void: '#090713' } as const;
 
 const menuItems = [
-	{ label: 'Command Center', href: '/(_tabs)/earth?tab=command', milestone: 0 },
-	{ label: 'Focus timers', href: '/(_tabs)/earth?tab=focus', milestone: 0 },
-	{ label: 'Tasks & habits', href: '/(_tabs)/earth?tab=active', milestone: 0 },
-	{ label: 'Surveys & history', href: '/(_tabs)/earth?tab=active&filter=surveys', milestone: 0 },
-	{ label: 'Crimson Heart', href: '/(_tabs)/lair?tab=upgrades&view=heart', milestone: 0.25 },
-	{ label: 'Hoard’s Cave', href: '/(_tabs)/earth?tab=hoard', milestone: 0.75 },
-	{ label: 'Goal Multipliers', href: '/(_tabs)/lair?tab=production&view=goals', milestone: 3 },
-	{ label: 'Dragon Pact', href: '/(_tabs)/archives?tab=pact', milestone: 2 },
-	{ label: 'Game modes', href: '/(_tabs)/options?tab=modes', milestone: 0 },
-	{ label: 'Tutorial', href: '/tutorial', milestone: 0 },
-	{ label: 'Snackbox market', href: '/(_tabs)/archives?tab=market', milestone: 3 },
+	{ icon: 'earth', label: 'Command Center', href: '/(_tabs)/earth?tab=command', milestone: 0 },
+	{ icon: 'timer', label: 'Focus timers', href: '/(_tabs)/earth?tab=focus', milestone: 0 },
+	{ icon: 'tasks', label: 'Tasks & habits', href: '/(_tabs)/earth?tab=active', milestone: 0 },
+	{ icon: 'book', label: 'Surveys & history', href: '/(_tabs)/earth?tab=active&filter=surveys', milestone: 0 },
+	{ icon: 'settings', label: 'Settings', href: '/(_tabs)/options?tab=general', milestone: 0 },
+	{ icon: 'heart', label: 'Crimson Heart', href: '/(_tabs)/lair?tab=upgrades&view=heart', milestone: 0.25 },
+	{ icon: 'gem', label: 'Hoard’s Cave', href: '/(_tabs)/earth?tab=hoard', milestone: 0.75 },
+	{ icon: 'growth', label: 'Goal Multipliers', href: '/(_tabs)/lair?tab=production&view=goals', milestone: 3 },
+	{ icon: 'crown', label: 'Dragon Pact', href: '/(_tabs)/archives?tab=pact', milestone: 2 },
+	{ icon: 'shield', label: 'Game modes', href: '/(_tabs)/options?tab=modes', milestone: 0 },
+	{ icon: 'scrolls', label: 'Tutorial', href: '/tutorial', milestone: 0 },
+	{ icon: 'backpack', label: 'Snackbox market', href: '/(_tabs)/archives?tab=market', milestone: 3 },
 ] as const;
 
 const panelChoices: { id: PanelMode; label: string; icon: ShellIconName; hint: string; milestone: number }[] = [
@@ -53,7 +55,7 @@ const panelChoices: { id: PanelMode; label: string; icon: ShellIconName; hint: s
 // subscriptions when another tab is selected, preserving drafts and scroll state.
 export const SelectedTab = createContext<string | undefined>(undefined);
 
-type ScreenProps = PropsWithChildren<{ title: string; navigation?: React.ReactNode; panel: PanelMode; scrollProps?: ScrollViewProps }>;
+type ScreenProps = PropsWithChildren<{ title: string; navigation?: React.ReactNode; sceneMilestone?: boolean; panel: PanelMode; scrollProps?: ScrollViewProps }>;
 
 export function DragonAppScreen(props: ScreenProps) {
 	const selected = useContext(SelectedTab);
@@ -63,7 +65,7 @@ export function DragonAppScreen(props: ScreenProps) {
 	</Activity>;
 }
 
-function Dashboard({ title, navigation, panel, children, scrollProps }: ScreenProps) {
+function Dashboard({ title, navigation, panel, children, scrollProps, sceneMilestone }: ScreenProps) {
 	const speed = useTestClock(state => state.speed);
 	const milestone = useWorldStore(worldMilestone);
 	const backgroundStyle = useAppStore(state => state.backgroundStyle);
@@ -131,7 +133,7 @@ function Dashboard({ title, navigation, panel, children, scrollProps }: ScreenPr
 						{spellsUnlocked && <SpellBackpack />}
 					</View>
 					{spellsUnlocked && <EffectsPanel />}
-					<MilestoneBar milestone={milestone} />
+					{!sceneMilestone && <MilestoneBar milestone={milestone} />}
 				</Animated.View>}
 				<Animated.View entering={reduced ? undefined : FadeInDown.duration(260)} style={styles.content}>
 					{speed > 1 && <Text accessibilityRole="button" style={{ color: dragonTheme.colors.gold, padding: 12, textAlign: 'center' }}
@@ -140,9 +142,8 @@ function Dashboard({ title, navigation, panel, children, scrollProps }: ScreenPr
 
 				</Animated.View>
 			</ScrollView>
-			<MenuModal visible={menuOpen} title="Dragon Focus" onClose={() => setMenuOpen(false)}>
-
-				{menuItems.filter(item => milestone >= item.milestone && (!lockedIn || item.milestone === 0)).map(({ label, href }) => (
+			<CenteredDialog visible={menuOpen} title="Dragon Focus" icon="menu" onClose={() => setMenuOpen(false)} maxWidth={440}>
+				{menuItems.filter(item => milestone >= item.milestone && (!lockedIn || item.milestone === 0)).map(({ icon, label, href }) => (
 					<CuePressable
 						key={label}
 						accessibilityRole="button"
@@ -151,12 +152,13 @@ function Dashboard({ title, navigation, panel, children, scrollProps }: ScreenPr
 							setMenuOpen(false);
 							router.navigate(href);
 						}}>
+						<View style={styles.menuIcon}><ShellIcon name={icon} size={19} color={colors.gold} /></View>
 						<Text style={styles.menuLabel}>{label}</Text>
 						<ShellIcon name="right" size={16} color={colors.gold} />
 					</CuePressable>
 				))}
-			</MenuModal>
-			<MenuModal visible={panelOpen && !lockedIn} centered title="Information panel" onClose={() => setPanelOpen(false)}>
+			</CenteredDialog>
+			<CenteredDialog visible={panelOpen && !lockedIn} title="Information panel" icon="sliders" onClose={() => setPanelOpen(false)}>
 				{available.map(choice => (
 					<CuePressable
 						cue="select"
@@ -169,7 +171,7 @@ function Dashboard({ title, navigation, panel, children, scrollProps }: ScreenPr
 							scroll.current?.scrollTo({ y: 0, animated: !reduced });
 							setPanelOpen(false);
 						}}>
-						<ShellIcon name={choice.icon} size={20} color={choice.id === panelMode ? colors.gold : colors.muted} />
+						<View style={styles.menuIcon}><ShellIcon name={choice.icon} size={19} color={colors.gold} /></View>
 						<View style={{ flex: 1, gap: 2 }}>
 							<Text style={styles.menuLabel}>{choice.label}</Text>
 							<Text style={styles.walletHint}>{choice.hint}</Text>
@@ -177,7 +179,7 @@ function Dashboard({ title, navigation, panel, children, scrollProps }: ScreenPr
 						{choice.id === panelMode && <ShellIcon name="check" size={18} color={colors.gold} />}
 					</CuePressable>
 				))}
-			</MenuModal>
+			</CenteredDialog>
 			{weatherEffects.rain ? <Text pointerEvents="none" accessibilityElementsHidden style={styles.rain}>· ︙ · ︙ · ︙ · ︙ · ︙ ·{`\n`}︙ · ︙ · ︙ · ︙ · ︙{`\n`}· ︙ · ︙ · ︙ · ︙ ·{`\n`}︙ · ︙ · ︙ · ︙ · ︙</Text> : null}
 			{brightness !== 1 || weatherEffects.brightness ? <Animated.View pointerEvents="none" style={[styles.brightnessOverlay, { backgroundColor: brightness > 1 || weatherEffects.brightness ? '#FFF4D7' : '#000' }, brightnessOverlayStyle]} /> : null}
 		</AnimatedSafeAreaView>
@@ -211,8 +213,9 @@ function DashboardHeader({ title, onMenu, onConfigure }: {
 		<View style={styles.header}>
 			<View style={styles.headerInner}>
 				<CuePressable accessibilityRole="button" accessibilityLabel="Open menu" onPress={onMenu}
-					style={({ pressed }) => [styles.iconButton, pressed && styles.menuRowSelected]}>
-					<ShellIcon name="menu" color={colors.gold} />
+					style={({ pressed }) => [styles.menuButton, pressed && styles.walletActive]}>
+					<ShellIcon name="menu" color={colors.gold} size={21} />
+					{!compact && <Text style={styles.menuButtonLabel}>Menu</Text>}
 				</CuePressable>
 				<View style={styles.heading}>
 					<Text accessibilityRole="header" numberOfLines={compact && fontScale > 1.15 ? 2 : 1} adjustsFontSizeToFit style={[styles.headerTitle, compact && styles.compactTitle]}>{title}</Text>
@@ -248,38 +251,19 @@ function FocusBalance() {
 	</View>;
 }
 
-function MenuModal({ visible, title, onClose, children, centered }: PropsWithChildren<{ centered?: boolean; visible: boolean; title: string; onClose: () => void }>) {
-	const reduced = useReducedMotion();
-	return (
-		<Modal visible={visible} transparent animationType={reduced ? 'none' : 'fade'} onRequestClose={onClose}>
-			<View style={[styles.scrim, centered && { justifyContent: 'center', padding: 14 }]}>
-				<CuePressable accessible={false} style={StyleSheet.absoluteFill} onPress={onClose} />
-				<Animated.View entering={reduced ? undefined : FadeInDown.duration(240)} style={[styles.drawer, centered && { maxWidth: 420, borderRadius: 24, padding: 14, paddingBottom: 14 }]}>
-					<View style={styles.drawerHeader}>
-						<Text style={styles.drawerTitle}>{title}</Text>
-						<CuePressable accessibilityLabel="Close" accessibilityRole="button" style={styles.iconButton} onPress={onClose}>
-							<ShellIcon name="close" color={colors.gold} />
-						</CuePressable>
-					</View>
-					<ScrollView>{children}</ScrollView>
-				</Animated.View>
-			</View>
-		</Modal>
-	);
-}
-
 const styles = StyleSheet.create({
 	safe: { flex: 1, backgroundColor: colors.canvas },
-	header: { backgroundColor: colors.canvas },
-	headerInner: { width: '100%', maxWidth: 820, alignSelf: 'center', minHeight: 60, flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.md, paddingVertical: 6, gap: 6 },
-	iconButton: { width: 44, height: 44, borderRadius: radius.small, alignItems: 'center', justifyContent: 'center' },
+	header: { backgroundColor: colors.canvasRaised, borderBottomWidth: 1, borderBottomColor: colors.lineStrong },
+	headerInner: { width: '100%', maxWidth: 820, alignSelf: 'center', minHeight: 66, flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.md, paddingVertical: 8, gap: space.md },
+	menuButton: { minWidth: 44, minHeight: 44, borderRadius: radius.medium, flexDirection: 'row', gap: space.sm, paddingHorizontal: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.goldSoft, borderWidth: 1, borderColor: '#78503A' },
+	menuButtonLabel: { color: colors.gold, fontFamily: appFonts.semibold, fontSize: 13 },
 	heading: { flex: 1, minWidth: 0 },
-	headerTitle: { color: colors.ink, fontFamily: appFonts.display, fontSize: 21, letterSpacing: -0.35 },
-	compactTitle: { fontSize: 18 },
+	headerTitle: { color: colors.ink, fontFamily: appFonts.display, fontSize: 24, letterSpacing: -0.45 },
+	compactTitle: { fontSize: 19 },
 	level: { color: colors.gold, fontFamily: appFonts.semibold, fontSize: 11, letterSpacing: 1 },
 	panelRow: { minHeight: 60, paddingVertical: 8, paddingHorizontal: 10, gap: 10 },
 	walletHint: { color: colors.muted, fontFamily: appFonts.regular, fontSize: 12 },
-	wallet: { maxWidth: '51%', borderRadius: 16, minHeight: 44, paddingHorizontal: 9, flexDirection: 'row', gap: 7, alignItems: 'center', backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line },
+	wallet: { maxWidth: '51%', borderRadius: 16, minHeight: 44, paddingHorizontal: 9, flexDirection: 'row', gap: 7, alignItems: 'center', backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.lineStrong },
 	compactWallet: { width: '38%', maxWidth: 152, paddingHorizontal: space.sm, paddingVertical: space.xs, gap: space.xs },
 	walletActive: { borderColor: '#B7885B', backgroundColor: '#2D1F2F' },
 	balances: { flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: 7 },
@@ -294,13 +278,10 @@ const styles = StyleSheet.create({
 	metrics: { flexDirection: 'row', alignItems: 'center', borderColor: colors.line, borderBottomWidth: 1 },
 	frame: { width: '100%', maxWidth: 820, alignSelf: 'center', paddingHorizontal: space.md, paddingTop: 0 },
 	content: { paddingHorizontal: space.md, paddingTop: 0, width: '100%', maxWidth: 820, alignSelf: 'center', gap: space.md },
-	scrim: { flex: 1, backgroundColor: '#050308D9', justifyContent: 'flex-end' },
-	drawer: { width: '100%', maxWidth: 540, alignSelf: 'center', maxHeight: '90%', backgroundColor: colors.surface, borderTopLeftRadius: 28, borderTopRightRadius: 28, borderWidth: 1, borderColor: colors.line, padding: space.lg, paddingBottom: 34, gap: 5 },
-	drawerHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingBottom: space.md },
-	drawerTitle: { color: colors.ink, fontFamily: appFonts.bold, fontSize: 21 },
-	menuRow: { minHeight: 50, borderRadius: radius.medium, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: space.md },
-	menuRowSelected: { backgroundColor: colors.surfaceRaised },
-	menuLabel: { color: colors.ink, fontFamily: appFonts.medium, fontSize: 14 },
+	menuRow: { minHeight: 48, borderRadius: radius.medium, flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.sm, paddingVertical: space.xs, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.canvasRaised },
+	menuIcon: { width: 36, height: 36, borderRadius: radius.small, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.goldSoft },
+	menuRowSelected: { backgroundColor: colors.surfaceRaised, borderColor: colors.lineStrong },
+	menuLabel: { flexShrink: 1, flexGrow: 1, color: colors.ink, fontFamily: appFonts.semibold, fontSize: 14 },
 	rain: { position: 'absolute', zIndex: 20, top: 52, left: 0, right: 0, bottom: 0, color: '#A8CBFF55', fontSize: 34, lineHeight: 78, letterSpacing: 18, textAlign: 'center' },
 	brightnessOverlay: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, zIndex: 21 },
 });
